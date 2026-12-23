@@ -200,7 +200,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
 
                   <label className="fw-field">
                     <span className="fw-small fw-muted">
-                      Include regexes — host:port/path, no scheme (optional, overrides target-host filter)
+                      Include regexes: host:port/path, no scheme (optional, overrides target-host filter)
                     </span>
                     <textarea
                       className="fw-input"
@@ -326,7 +326,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
 
               <div className="fw-card" style={{ maxHeight: '180px', overflowY: 'auto' }}>
                 <div className="fw-small fw-muted" style={{ marginBottom: '4px' }}>
-                  Live status: <strong>{status?.state}</strong> — {status?.sampleCount ?? 0} sampler(s) captured
+                  Live status: <strong>{status?.state}</strong>, {status?.sampleCount ?? 0} sampler(s) captured
                 </div>
                 {(status?.progress ?? []).map((line, i) => (
                   <div key={i} className="fw-small fw-mono" style={{ padding: '1px 0' }}>

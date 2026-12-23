@@ -1,8 +1,13 @@
 {
   "name": "feather-wand-jmeter",
-  "displayName": "Feather Wand — JMeter AI Agent",
-  "description": "Build, debug, review, and run Apache JMeter test plans with Feather Wand Agent View directly inside VS Code.",
+  "displayName": "Feather Wand: JMeter AI Agent",
+  "description": "AI agent for Apache JMeter in VS Code. Build, debug, correlate, record, and smoke test JMX test plans with Claude, OpenAI, Gemini, DeepSeek, and more.",
   "version": "0.1.0",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
   "publisher": "qainsights",
   "license": "MIT",
   "repository": {
@@ -28,7 +33,12 @@
     "performance testing",
     "ai agent",
     "mcp",
-    "feather wand"
+    "feather wand",
+    "recording",
+    "correlation",
+    "claude",
+    "openai",
+    "deepseek"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [

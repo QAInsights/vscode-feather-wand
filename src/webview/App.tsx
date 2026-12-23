@@ -739,7 +739,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               ) : (
                 preflightFindings.slice(0, 6).map((f, i) => (
                   <div key={`${f.title}-${i}`} className="fw-small">
-                    <strong>{f.severity}:</strong> {f.title} — {f.detail}
+                    <strong>{f.severity}:</strong> {f.title}: {f.detail}
                   </div>
                 ))
               )}

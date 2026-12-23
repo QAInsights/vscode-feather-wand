@@ -1,4 +1,4 @@
-/* Feather Wand Agent View — H3 Design System mapped to VS Code theme tokens.
+/* Feather Wand Agent View: H3 Design System mapped to VS Code theme tokens.
  * Adapts automatically to Dark, Light, and High-Contrast themes.
  */
 
@@ -533,6 +533,17 @@ select:focus-visible,
   border: 1px solid var(--fw-border);
   background: var(--fw-bg-surface);
   font-weight: 500;
+}
+
+.fw-provider-logo {
+  display: inline-flex;
+  flex: none;
+}
+
+.fw-provider-logo svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
 }
 
 .fw-model-btn:hover {

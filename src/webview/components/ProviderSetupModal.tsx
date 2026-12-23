@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { ProvidersResponse } from '../../daemon/types';
+import { ProviderLogo } from './ProviderLogo';
 import { CheckIcon, CloseIcon, PlugIcon } from './Icons';
 
 export interface ProviderTestResult {
@@ -76,7 +77,10 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
                   className={`fw-provider-item ${selected?.id === p.id ? 'active' : ''}`}
                   onClick={() => setSelectedId(p.id)}
                 >
-                  <span>{p.displayName}</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                    <ProviderLogo provider={p.id} />
+                    <span>{p.displayName}</span>
+                  </span>
                   {p.configured && (
                     <span className="fw-badge fw-badge-success" style={{ padding: '1px 5px', fontSize: '10px' }}>
                       <CheckIcon size={10} />

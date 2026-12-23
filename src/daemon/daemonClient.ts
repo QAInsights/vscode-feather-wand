@@ -19,7 +19,7 @@ export interface SseEvent {
 
 /**
  * Authenticated loopback HTTP + SSE client talking to FeatherWandDaemonMain.
- * Kept strictly inside the Extension Host — the Bearer token never enters a Webview.
+ * Kept strictly inside the Extension Host: the Bearer token never enters a Webview.
  */
 export class DaemonClient {
   private readonly baseUrl: string;
