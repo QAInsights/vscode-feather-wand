@@ -52,6 +52,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   private readonly reconnectCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
+  private lastCorrelationScanPanelId: number | null = null;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -67,6 +68,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   /** Reconnects all open Agent View panels after a daemon restart or runtime change. */
   async reconnectAll(): Promise<void> {
     this.inFlightTurn = null;
+    this.lastCorrelationScanPanelId = null;
     await Promise.allSettled(Array.from(this.reconnectCallbacks.values(), (fn) => fn()));
   }
 
@@ -681,6 +683,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             }
             await ensureDocumentActiveOnDaemon(activeClient);
             const result = await activeClient.scanCorrelation();
+            this.lastCorrelationScanPanelId = panelId;
             post({ type: 'correlationCandidates', candidates: result.candidates });
             break;
           }
@@ -689,9 +692,17 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             if (!activeClient) {
               break;
             }
+            if (this.lastCorrelationScanPanelId !== panelId) {
+              post({
+                type: 'toastError',
+                error: 'Correlation scan results are stale or belong to another plan. Please click Scan plan again.',
+              });
+              break;
+            }
             await ensureDocumentActiveOnDaemon(activeClient);
             const indices = Array.isArray(msg.indices) ? msg.indices.map(Number) : [];
             const result = await activeClient.applyCorrelation(indices);
+            this.lastCorrelationScanPanelId = null;
             post({ type: 'correlationApplied', applied: result.applied });
             break;
           }
