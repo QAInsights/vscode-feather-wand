@@ -290,15 +290,18 @@ export const App: React.FC = () => {
           break;
         }
         case 'chat_completed': {
-          // Replace streamed buffer cleanly with data.text and strip any residual
-          // <next>...</next> tags that survived daemon-side parsing.
+          // Replace streamed buffer cleanly with data.text and strip any trailing
+          // <next>...</next> follow-up tags that survived daemon-side parsing
+          // (only at the end of the reply so literal XML in prose/code blocks is preserved).
           const rawText = String(data.text ?? '');
           const suggestions = Array.isArray(data.suggestions) ? data.suggestions.map(String) : [];
           const finalText = rawText
-            .replace(/<next>([\s\S]*?)<\/next>/gi, (_match, inner: string) => {
-              const trimmed = inner.trim();
-              if (trimmed && !suggestions.includes(trimmed)) {
-                suggestions.push(trimmed);
+            .replace(/(?:\s*<next>[\s\S]*?<\/next>)+\s*$/i, (block) => {
+              for (const match of block.matchAll(/<next>([\s\S]*?)<\/next>/gi)) {
+                const trimmed = match[1].trim();
+                if (trimmed && !suggestions.includes(trimmed)) {
+                  suggestions.push(trimmed);
+                }
               }
               return '';
             })
