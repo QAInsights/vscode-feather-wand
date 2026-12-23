@@ -47,6 +47,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
 
   const isActive = Boolean(status?.active);
   const effectiveMode = isActive ? (status?.mode === 'ai' ? 'ai' : 'manual') : mode;
+  const hasCustomIncludes = includeRegex.trim().length > 0;
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,7 +69,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
         mode: 'manual',
         baseUri: baseUri.trim() === 'https://' ? '' : baseUri.trim(),
         port: Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 0,
-        restrictToBaseHost: restrictToHost,
+        restrictToBaseHost: includes.length === 0 ? restrictToHost : false,
         includePatterns: includes,
       });
     }
@@ -173,11 +174,24 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                     </label>
                     <label
                       className="fw-field"
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', alignSelf: 'end', paddingBottom: '6px' }}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: '8px',
+                        alignSelf: 'end',
+                        paddingBottom: '6px',
+                        opacity: hasCustomIncludes ? 0.55 : 1,
+                      }}
+                      title={
+                        hasCustomIncludes
+                          ? 'Custom include regexes override target-host restriction'
+                          : 'Restrict recording to the target base URL host'
+                      }
                     >
                       <input
                         type="checkbox"
-                        checked={restrictToHost}
+                        checked={!hasCustomIncludes && restrictToHost}
+                        disabled={hasCustomIncludes}
                         onChange={(e) => setRestrictToHost(e.target.checked)}
                       />
                       <span className="fw-small">Only capture target host</span>
@@ -185,13 +199,15 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                   </div>
 
                   <label className="fw-field">
-                    <span className="fw-small fw-muted">Include URL regexes (optional, one per line)</span>
+                    <span className="fw-small fw-muted">
+                      Include regexes — host:port/path, no scheme (optional, overrides target-host filter)
+                    </span>
                     <textarea
                       className="fw-input"
                       rows={2}
                       value={includeRegex}
                       onChange={(e) => setIncludeRegex(e.target.value)}
-                      placeholder="https?://api\.example\.com/.*"
+                      placeholder="api\.example\.com(?::\d+)?/.*"
                     />
                   </label>
                 </>
