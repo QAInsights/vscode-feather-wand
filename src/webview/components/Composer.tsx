@@ -70,16 +70,19 @@ export const Composer: React.FC<ComposerProps> = ({
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       if (item.type.startsWith('image/')) {
+        const mimeType = item.type || 'image/png';
         const file = item.getAsFile();
         if (!file) continue;
+        const resolvedMime = file.type || mimeType;
+        const fileName = file.name;
         e.preventDefault();
         const reader = new FileReader();
         reader.onload = () => {
           const dataUrl = String(reader.result ?? '');
           const comma = dataUrl.indexOf(',');
           if (comma >= 0) {
-            const ext = item.type.split('/')[1] || 'png';
-            onPasteImage(file.name || `pasted-image.${ext}`, item.type, dataUrl.slice(comma + 1));
+            const ext = resolvedMime.split('/')[1] || 'png';
+            onPasteImage(fileName || `pasted-image.${ext}`, resolvedMime, dataUrl.slice(comma + 1));
           }
         };
         reader.readAsDataURL(file);
