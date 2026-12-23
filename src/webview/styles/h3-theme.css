@@ -491,8 +491,19 @@ select:focus-visible,
 
 .fw-session-actions {
   display: none;
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
   align-items: center;
   gap: 2px;
+  padding: 2px 2px 2px 8px;
+  border-radius: var(--fw-radius-sm);
+  background: var(--fw-bg-hover);
+}
+
+.fw-session-item.active .fw-session-actions {
+  background: var(--fw-bg-active);
 }
 
 .fw-session-item:hover .fw-session-actions,
@@ -500,8 +511,36 @@ select:focus-visible,
   display: flex;
 }
 
-.fw-session-item.active .fw-session-actions {
-  display: flex;
+.fw-header-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fw-header-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--fw-border);
+  margin: 0 4px;
+}
+
+.fw-model-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--fw-border);
+  background: var(--fw-bg-surface);
+  font-weight: 500;
+}
+
+.fw-model-btn:hover {
+  border-color: var(--fw-accent);
+}
+
+@media (max-width: 1100px) {
+  .fw-toolbar-label {
+    display: none;
+  }
 }
 
 /* Center Agent pane */

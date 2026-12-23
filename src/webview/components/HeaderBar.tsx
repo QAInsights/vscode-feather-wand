@@ -105,6 +105,64 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
 
       <div className="fw-header-group">
+        <div className="fw-header-tools" role="toolbar" aria-label="Feather Wand tools">
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm"
+            disabled={!runtimeReady}
+            onClick={onOpenWorkload}
+            title="Workload Designer"
+          >
+            <SlidersIcon size={13} />
+            <span className="fw-toolbar-label">Workload</span>
+          </button>
+
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm"
+            disabled={!runtimeReady}
+            onClick={onOpenCorrelation}
+            title="Correlation Finder"
+          >
+            <LinkIcon size={13} />
+            <span className="fw-toolbar-label">Correlate</span>
+          </button>
+
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm"
+            disabled={!runtimeReady}
+            onClick={onRunPreflight}
+            title="Run preflight check"
+          >
+            <ShieldCheckIcon size={13} />
+            <span className="fw-toolbar-label">Preflight</span>
+          </button>
+
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm"
+            disabled={!runtimeReady}
+            onClick={onOpenSpend}
+            title="Spend limits & usage"
+          >
+            <DollarIcon size={13} />
+            <span className="fw-toolbar-label">Spend</span>
+          </button>
+
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm"
+            onClick={onOpenProviders}
+            title="Connect AI providers & API keys"
+          >
+            <PlugIcon size={13} />
+            <span className="fw-toolbar-label">Providers</span>
+          </button>
+        </div>
+
+        <span className="fw-header-divider" aria-hidden="true" />
+
         <div className="fw-segmented" role="group" aria-label="Editor mode">
           <button type="button" className="fw-segmented-btn active" aria-pressed="true">
             Agent

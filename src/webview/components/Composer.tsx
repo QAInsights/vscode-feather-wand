@@ -3,6 +3,7 @@ import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import {
   BrainIcon,
+  ChevronDownIcon,
   CloseIcon,
   PaperclipIcon,
   SendIcon,
@@ -231,11 +232,13 @@ export const Composer: React.FC<ComposerProps> = ({
 
             <button
               type="button"
-              className="fw-btn fw-btn-sm"
+              className="fw-btn fw-btn-sm fw-model-btn"
               onClick={onOpenModelPicker}
-              title="Select AI model"
+              aria-haspopup="dialog"
+              title="Select AI model or connect a provider"
             >
               <span>{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
+              <ChevronDownIcon size={11} />
             </button>
 
             {selectedModel?.thinking && (
