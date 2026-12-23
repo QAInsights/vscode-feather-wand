@@ -40,6 +40,37 @@
   --fw-radius-pill: 999px;
 }
 
+/* Host-neutral presets for IntelliJ JCEF (Darcula / Light) and standalone preview */
+[data-fw-theme='light'] {
+  --fw-bg: #ffffff;
+  --fw-bg-elevated: #f6f8fa;
+  --fw-bg-surface: #ffffff;
+  --fw-bg-input: #f9fafb;
+  --fw-bg-hover: rgba(15, 23, 42, 0.05);
+  --fw-bg-active: rgba(37, 99, 235, 0.12);
+  --fw-fg: #1f2328;
+  --fw-fg-muted: #57606a;
+  --fw-fg-active: #1f2328;
+  --fw-border: rgba(15, 23, 42, 0.14);
+  --fw-border-strong: rgba(15, 23, 42, 0.24);
+  --fw-code-bg: #f3f4f6;
+}
+
+[data-fw-theme='darcula'] {
+  --fw-bg: #1e1f22;
+  --fw-bg-elevated: #2b2d30;
+  --fw-bg-surface: #26282e;
+  --fw-bg-input: #1b1c20;
+  --fw-bg-hover: rgba(255, 255, 255, 0.06);
+  --fw-bg-active: rgba(96, 165, 250, 0.18);
+  --fw-fg: #dfe1e5;
+  --fw-fg-muted: #9da0a8;
+  --fw-fg-active: #ffffff;
+  --fw-border: rgba(148, 163, 184, 0.22);
+  --fw-border-strong: rgba(148, 163, 184, 0.36);
+  --fw-code-bg: #18191c;
+}
+
 * {
   box-sizing: border-box;
 }

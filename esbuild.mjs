@@ -30,16 +30,33 @@ const webviewConfig = {
   logLevel: 'info',
 };
 
+/** @type {esbuild.BuildOptions} */
+const standaloneUiConfig = {
+  entryPoints: ['src/webview/standalone.tsx'],
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+  outfile: 'dist/agent-view-ui.js',
+  sourcemap: true,
+  loader: {
+    '.svg': 'text',
+  },
+  logLevel: 'info',
+};
+
 if (watch) {
-  const [extCtx, webCtx] = await Promise.all([
+  const [extCtx, webCtx, uiCtx] = await Promise.all([
     esbuild.context(extensionConfig),
     esbuild.context(webviewConfig),
+    esbuild.context(standaloneUiConfig),
   ]);
-  await Promise.all([extCtx.watch(), webCtx.watch()]);
-  console.log('Watching extension and webview bundles...');
+  await Promise.all([extCtx.watch(), webCtx.watch(), uiCtx.watch()]);
+  console.log('Watching extension, webview, and standalone UI bundles...');
 } else {
   await Promise.all([
     esbuild.build(extensionConfig),
     esbuild.build(webviewConfig),
+    esbuild.build(standaloneUiConfig),
   ]);
 }

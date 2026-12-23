@@ -8,3 +8,4 @@ esbuild.mjs
 .gitignore
 *.vsix
 node_modules/**
+dist/agent-view-ui.*

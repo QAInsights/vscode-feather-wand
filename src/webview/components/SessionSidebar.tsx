@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import type { SessionSummary, SessionsResponse } from '../../daemon/types';
 import {
   ArchiveIcon,
+  DownloadIcon,
+  EditIcon,
   PinIcon,
   PlusIcon,
   RestoreIcon,
@@ -14,6 +16,7 @@ interface SessionSidebarProps {
   onNewSession: () => void;
   onLoadSession: (id: string) => void;
   onSessionAction: (id: string, action: string, value?: string) => void;
+  onExportSession: (id: string, format: 'md' | 'html') => void;
 }
 
 type SessionTab = 'active' | 'done' | 'trash';
@@ -32,9 +35,20 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   onNewSession,
   onLoadSession,
   onSessionAction,
+  onExportSession,
 }) => {
   const [tab, setTab] = useState<SessionTab>('active');
   const [query, setQuery] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState('');
+
+  const commitRename = (id: string) => {
+    const trimmed = draftTitle.trim();
+    if (trimmed) {
+      onSessionAction(id, 'rename', trimmed);
+    }
+    setEditingId(null);
+  };
 
   const grouped = useMemo(() => {
     const list: SessionSummary[] =
@@ -145,6 +159,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
               <div className="fw-session-group-label">{group}</div>
               {items.map((item) => {
                 const isActive = sessions?.activeSessionId === item.id;
+                const isEditing = editingId === item.id;
                 return (
                   <div
                     key={item.id}
@@ -152,19 +167,43 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                     role="button"
                     tabIndex={0}
                     onClick={() => {
-                      if (tab !== 'trash') {
+                      if (tab !== 'trash' && !isEditing) {
                         onLoadSession(item.id);
                       }
                     }}
+                    onDoubleClick={() => {
+                      if (tab !== 'trash') {
+                        setEditingId(item.id);
+                        setDraftTitle(item.title || '');
+                      }
+                    }}
                     onKeyDown={(e) => {
-                      if ((e.key === 'Enter' || e.key === ' ') && tab !== 'trash') {
+                      if ((e.key === 'Enter' || e.key === ' ') && tab !== 'trash' && !isEditing) {
                         e.preventDefault();
                         onLoadSession(item.id);
                       }
                     }}
                   >
                     <div className="fw-session-meta">
-                      <div className="fw-session-title">{item.title || 'Untitled chat'}</div>
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          className="fw-input"
+                          style={{ height: '22px', fontSize: '12px' }}
+                          value={draftTitle}
+                          autoFocus
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setDraftTitle(e.target.value)}
+                          onBlur={() => commitRename(item.id)}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === 'Enter') commitRename(item.id);
+                            if (e.key === 'Escape') setEditingId(null);
+                          }}
+                        />
+                      ) : (
+                        <div className="fw-session-title">{item.title || 'Untitled chat'}</div>
+                      )}
                       <div className="fw-session-sub">
                         <span className="fw-tabular">{item.turnCount} turns</span>
                         <span>·</span>
@@ -199,6 +238,27 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                         </>
                       ) : (
                         <>
+                          <button
+                            type="button"
+                            className="fw-icon-btn"
+                            title="Rename chat"
+                            aria-label="Rename chat"
+                            onClick={() => {
+                              setEditingId(item.id);
+                              setDraftTitle(item.title || '');
+                            }}
+                          >
+                            <EditIcon size={11} />
+                          </button>
+                          <button
+                            type="button"
+                            className="fw-icon-btn"
+                            title="Export Markdown"
+                            aria-label="Export Markdown"
+                            onClick={() => onExportSession(item.id, 'md')}
+                          >
+                            <DownloadIcon size={11} />
+                          </button>
                           <button
                             type="button"
                             className="fw-icon-btn"

@@ -608,6 +608,93 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             post({ type: 'sessionsUpdated', sessions });
             break;
           }
+          case 'pasteImage': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const added = await activeClient.addImageAttachment(
+              String(msg.fileName ?? 'pasted-image.png'),
+              String(msg.mimeType ?? 'image/png'),
+              String(msg.base64 ?? ''),
+            );
+            post({ type: 'attachmentAdded', attachment: added });
+            break;
+          }
+          case 'exportSession': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const targetId = String(msg.id ?? panelSessionId ?? '');
+            if (!targetId) {
+              throw new Error('No conversation to export yet.');
+            }
+            const fmt = msg.format === 'html' ? 'html' : 'md';
+            const exported = await activeClient.exportSession(targetId, fmt);
+            const defaultDir = path.dirname(document.uri.fsPath);
+            const savedUri = await vscode.window.showSaveDialog({
+              defaultUri: vscode.Uri.file(path.join(defaultDir, exported.fileName)),
+              filters: fmt === 'html' ? { HTML: ['html'] } : { Markdown: ['md'] },
+            });
+            if (savedUri) {
+              await fs.promises.writeFile(savedUri.fsPath, exported.content, 'utf8');
+              vscode.window.setStatusBarMessage(`Feather Wand: Exported ${path.basename(savedUri.fsPath)}`, 3000);
+            }
+            break;
+          }
+          case 'getSpend': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const spend = await activeClient.getSpend();
+            post({ type: 'spendUpdated', spend });
+            break;
+          }
+          case 'saveSpendLimits': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const spend = await activeClient.saveSpendLimits({
+              conversation: Number(msg.conversation ?? 0),
+              day: Number(msg.day ?? 0),
+              month: Number(msg.month ?? 0),
+            });
+            post({ type: 'spendUpdated', spend });
+            break;
+          }
+          case 'calculateWorkload': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const result = await activeClient.calculateWorkload(String(msg.query ?? ''));
+            post({ type: 'workloadResult', result });
+            break;
+          }
+          case 'scanCorrelation': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            await ensureDocumentActiveOnDaemon(activeClient);
+            const result = await activeClient.scanCorrelation();
+            post({ type: 'correlationCandidates', candidates: result.candidates });
+            break;
+          }
+          case 'applyCorrelation': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            await ensureDocumentActiveOnDaemon(activeClient);
+            const indices = Array.isArray(msg.indices) ? msg.indices.map(Number) : [];
+            const result = await activeClient.applyCorrelation(indices);
+            post({ type: 'correlationApplied', applied: result.applied });
+            break;
+          }
           case 'refreshModels': {
             const activeClient = await ensureConnectedClient();
             if (!activeClient) {

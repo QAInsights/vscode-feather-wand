@@ -26,6 +26,7 @@ interface ComposerProps {
   onOpenModelPicker: () => void;
   onUpdateReasoning: (enabled: boolean, effort: string) => void;
   onPickAttachment: () => void;
+  onPasteImage: (fileName: string, mimeType: string, base64: string) => void;
   onRemoveAttachment: (id: string) => void;
   onSend: (message: string) => void;
   onStop: () => void;
@@ -56,11 +57,36 @@ export const Composer: React.FC<ComposerProps> = ({
   onOpenModelPicker,
   onUpdateReasoning,
   onPickAttachment,
+  onPasteImage,
   onRemoveAttachment,
   onSend,
   onStop,
 }) => {
   const [text, setText] = useState('');
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        e.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result ?? '');
+          const comma = dataUrl.indexOf(',');
+          if (comma >= 0) {
+            const ext = item.type.split('/')[1] || 'png';
+            onPasteImage(file.name || `pasted-image.${ext}`, item.type, dataUrl.slice(comma + 1));
+          }
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+    }
+  };
 
   const atMatches = useMemo(() => {
     const trimmed = text.trimStart();
@@ -150,6 +176,7 @@ export const Composer: React.FC<ComposerProps> = ({
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             disabled={!runtimeReady}
             aria-label="Message Feather Wand"
             placeholder={

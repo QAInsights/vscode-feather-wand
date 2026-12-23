@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ConfirmRequest,
+  CorrelationCandidateItem,
   ElementDetails,
   LoadedSession,
   ModelsResponse,
@@ -13,17 +14,23 @@ import type {
   RuntimeStatus,
   SessionsResponse,
   SmokeRunSnapshot,
+  SpendStatus,
   UsageSnapshot,
+  WorkloadResult,
 } from '../daemon/types';
+import { createAutoBridge, type HostBridge, type HostMessage } from './bridge/hostBridge';
 import { Composer } from './components/Composer';
+import { CorrelationModal } from './components/CorrelationModal';
 import { HeaderBar } from './components/HeaderBar';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { PlanPeekPanel } from './components/PlanPeekPanel';
 import { ProviderSetupModal, type ProviderTestResult } from './components/ProviderSetupModal';
 import { RuntimeSetupModal } from './components/RuntimeSetupModal';
 import { SessionSidebar } from './components/SessionSidebar';
+import { SpendLimitModal } from './components/SpendLimitModal';
 import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
+import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
 import type {
   ChatMode,
@@ -33,20 +40,15 @@ import type {
   TranscriptEntry,
 } from './webviewTypes';
 
-declare function acquireVsCodeApi(): {
-  postMessage: (msg: Record<string, unknown>) => void;
-};
-
-const vscode = acquireVsCodeApi();
-
-interface HostMessage {
-  type: string;
-  [key: string]: unknown;
-}
-
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-export const App: React.FC = () => {
+export interface AppProps {
+  bridge?: HostBridge;
+}
+
+export const App: React.FC<AppProps> = ({ bridge }) => {
+  const activeBridge = useMemo(() => bridge ?? createAutoBridge(), [bridge]);
+
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [peekOpen, setPeekOpen] = useState(true);
 
@@ -82,13 +84,28 @@ export const App: React.FC = () => {
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [runtimeModalOpen, setRuntimeModalOpen] = useState(false);
 
+  const [workloadModalOpen, setWorkloadModalOpen] = useState(false);
+  const [workloadResult, setWorkloadResult] = useState<WorkloadResult | null>(null);
+  const [workloadCalculating, setWorkloadCalculating] = useState(false);
+
+  const [correlationModalOpen, setCorrelationModalOpen] = useState(false);
+  const [correlationCandidates, setCorrelationCandidates] = useState<CorrelationCandidateItem[]>([]);
+  const [correlationScanning, setCorrelationScanning] = useState(false);
+  const [correlationApplied, setCorrelationApplied] = useState<number | null>(null);
+
+  const [spendModalOpen, setSpendModalOpen] = useState(false);
+  const [spendStatus, setSpendStatus] = useState<SpendStatus | null>(null);
+
   const [bootstrapping, setBootstrapping] = useState(false);
   const [bootstrapMsg, setBootstrapMsg] = useState('');
   const [bootstrapPct, setBootstrapPct] = useState<number | null>(null);
 
-  const post = useCallback((msg: Record<string, unknown>) => {
-    vscode.postMessage(msg);
-  }, []);
+  const post = useCallback(
+    (msg: HostMessage) => {
+      activeBridge.postMessage(msg);
+    },
+    [activeBridge],
+  );
 
   const selectedModel = useMemo(
     () => modelsResponse?.models.find((m) => m.id === selectedModelId) ?? null,
@@ -326,8 +343,7 @@ export const App: React.FC = () => {
   );
 
   useEffect(() => {
-    const onMessage = (event: MessageEvent<HostMessage>) => {
-      const msg = event.data;
+    const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
         case 'init': {
@@ -455,6 +471,20 @@ export const App: React.FC = () => {
         case 'preflightResult':
           setPreflightFindings((msg.findings as PreflightFinding[]) ?? []);
           break;
+        case 'spendUpdated':
+          setSpendStatus(msg.spend as SpendStatus);
+          break;
+        case 'workloadResult':
+          setWorkloadCalculating(false);
+          setWorkloadResult(msg.result as WorkloadResult);
+          break;
+        case 'correlationCandidates':
+          setCorrelationScanning(false);
+          setCorrelationCandidates((msg.candidates as CorrelationCandidateItem[]) ?? []);
+          break;
+        case 'correlationApplied':
+          setCorrelationApplied(Number(msg.applied ?? 0));
+          break;
         case 'providerTestResult':
           setProviderTestResult(msg.result as ProviderTestResult);
           break;
@@ -476,15 +506,16 @@ export const App: React.FC = () => {
           setStatusMessage('');
           setBootstrapping(false);
           setBusy(false);
+          setWorkloadCalculating(false);
+          setCorrelationScanning(false);
           setBannerError(String(msg.error ?? 'Unexpected error'));
           break;
       }
-    };
+    });
 
-    window.addEventListener('message', onMessage);
     post({ type: 'ready' });
-    return () => window.removeEventListener('message', onMessage);
-  }, [handleSse, post]);
+    return unsubscribe;
+  }, [activeBridge, handleSse, post]);
 
   const sendMessage = useCallback(
     (rawMessage: string) => {
@@ -601,6 +632,22 @@ export const App: React.FC = () => {
           setProviderModalOpen(true);
         }}
         onOpenRuntime={() => setRuntimeModalOpen(true)}
+        onOpenWorkload={() => {
+          setWorkloadModalOpen(true);
+        }}
+        onOpenCorrelation={() => {
+          setCorrelationApplied(null);
+          setCorrelationModalOpen(true);
+          setCorrelationScanning(true);
+          post({ type: 'scanCorrelation' });
+        }}
+        onOpenSpend={() => {
+          setSpendModalOpen(true);
+          post({ type: 'getSpend' });
+        }}
+        onExportCurrentChat={(format) => {
+          post({ type: 'exportSession', id: sessions?.activeSessionId ?? '', format });
+        }}
         onRunPreflight={() => post({ type: 'runPreflight' })}
         onCopyMcpConfig={() => post({ type: 'copyMcpConfig' })}
       />
@@ -612,6 +659,7 @@ export const App: React.FC = () => {
             onNewSession={() => post({ type: 'newSession' })}
             onLoadSession={(id) => post({ type: 'loadSession', id })}
             onSessionAction={(id, action, value) => post({ type: 'sessionAction', id, action, value })}
+            onExportSession={(id, format) => post({ type: 'exportSession', id, format })}
           />
         )}
 
@@ -717,6 +765,9 @@ export const App: React.FC = () => {
               post({ type: 'updateReasoning', enabled, effort });
             }}
             onPickAttachment={() => post({ type: 'pickAttachment' })}
+            onPasteImage={(fileName, mimeType, base64) =>
+              post({ type: 'pasteImage', fileName, mimeType, base64 })
+            }
             onRemoveAttachment={(id) => {
               setAttachments((prev) => prev.filter((a) => a.id !== id));
               post({ type: 'removeAttachment', id });
@@ -780,6 +831,46 @@ export const App: React.FC = () => {
           onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
           onSelectJar={() => post({ type: 'runtimeSelectJar' })}
           onClose={() => setRuntimeModalOpen(false)}
+        />
+      )}
+
+      {workloadModalOpen && (
+        <WorkloadDesignerModal
+          result={workloadResult}
+          calculating={workloadCalculating}
+          onCalculate={(query) => {
+            setWorkloadCalculating(true);
+            post({ type: 'calculateWorkload', query });
+          }}
+          onCopy={(text) => post({ type: 'copyText', text })}
+          onClose={() => setWorkloadModalOpen(false)}
+        />
+      )}
+
+      {correlationModalOpen && (
+        <CorrelationModal
+          candidates={correlationCandidates}
+          scanning={correlationScanning}
+          appliedCount={correlationApplied}
+          onScan={() => {
+            setCorrelationApplied(null);
+            setCorrelationScanning(true);
+            post({ type: 'scanCorrelation' });
+          }}
+          onApply={(indices) => {
+            post({ type: 'applyCorrelation', indices });
+          }}
+          onClose={() => setCorrelationModalOpen(false)}
+        />
+      )}
+
+      {spendModalOpen && (
+        <SpendLimitModal
+          spend={spendStatus}
+          onSave={(limits) => {
+            post({ type: 'saveSpendLimits', ...limits });
+          }}
+          onClose={() => setSpendModalOpen(false)}
         />
       )}
     </div>

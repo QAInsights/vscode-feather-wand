@@ -247,11 +247,50 @@ export class DaemonClient {
   }
 
   addAttachment(fileName: string, content: string, mode: 'smart' | 'raw' = 'smart') {
-    return this.request<{ id: string; fileName: string; size: number; mode: string }>(
+    return this.request<{ id: string; fileName: string; size: number; mode: string; image?: boolean }>(
       'POST',
       '/api/v1/attachments',
       { fileName, content, mode },
     );
+  }
+
+  addImageAttachment(fileName: string, mimeType: string, base64: string) {
+    return this.request<{ id: string; fileName: string; size: number; mode: string; image: boolean }>(
+      'POST',
+      '/api/v1/attachments',
+      { image: true, fileName, mimeType, base64 },
+    );
+  }
+
+  exportSession(id: string, format: 'md' | 'html' = 'md') {
+    return this.request<{ id: string; format: string; fileName: string; content: string }>(
+      'GET',
+      `/api/v1/sessions/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`,
+    );
+  }
+
+  getSpend() {
+    return this.request<import('./types').SpendStatus>('GET', '/api/v1/spend');
+  }
+
+  saveSpendLimits(limits: { conversation?: number; day?: number; month?: number }) {
+    return this.request<import('./types').SpendStatus>('POST', '/api/v1/spend', limits);
+  }
+
+  calculateWorkload(query: string) {
+    return this.request<import('./types').WorkloadResult>('POST', '/api/v1/workload/calculate', { query });
+  }
+
+  scanCorrelation() {
+    return this.request<{ candidates: import('./types').CorrelationCandidateItem[] }>(
+      'POST',
+      '/api/v1/plan/correlate/scan',
+      {},
+    );
+  }
+
+  applyCorrelation(indices: number[]) {
+    return this.request<{ applied: number }>('POST', '/api/v1/plan/correlate/apply', { indices });
   }
 
   removeAttachment(id: string) {

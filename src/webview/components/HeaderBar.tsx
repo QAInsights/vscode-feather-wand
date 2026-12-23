@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CodeIcon,
   CopyIcon,
+  DollarIcon,
+  DownloadIcon,
   FeatherWandIcon,
+  LinkIcon,
   MoreIcon,
   PeekIcon,
   PlayIcon,
@@ -10,6 +13,7 @@ import {
   PlusIcon,
   ShieldCheckIcon,
   SidebarIcon,
+  SlidersIcon,
   WrenchIcon,
 } from './Icons';
 
@@ -26,6 +30,10 @@ interface HeaderBarProps {
   onRunSmoke: () => void;
   onOpenProviders: () => void;
   onOpenRuntime: () => void;
+  onOpenWorkload: () => void;
+  onOpenCorrelation: () => void;
+  onOpenSpend: () => void;
+  onExportCurrentChat: (format: 'md' | 'html') => void;
   onRunPreflight: () => void;
   onCopyMcpConfig: () => void;
 }
@@ -43,6 +51,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onRunSmoke,
   onOpenProviders,
   onOpenRuntime,
+  onOpenWorkload,
+  onOpenCorrelation,
+  onOpenSpend,
+  onExportCurrentChat,
   onRunPreflight,
   onCopyMcpConfig,
 }) => {
@@ -168,7 +180,46 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <WrenchIcon size={13} />
                 <span>JMeter Runtime...</span>
               </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenSpend();
+                }}
+              >
+                <DollarIcon size={13} />
+                <span>Spend limits...</span>
+              </button>
               <div className="fw-menu-sep" />
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenWorkload();
+                }}
+              >
+                <SlidersIcon size={13} />
+                <span>Workload Designer...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenCorrelation();
+                }}
+              >
+                <LinkIcon size={13} />
+                <span>Correlation Finder...</span>
+              </button>
               <button
                 type="button"
                 className="fw-menu-item"
@@ -181,6 +232,33 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               >
                 <ShieldCheckIcon size={13} />
                 <span>Run preflight check</span>
+              </button>
+              <div className="fw-menu-sep" />
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onExportCurrentChat('md');
+                }}
+              >
+                <DownloadIcon size={13} />
+                <span>Export chat (Markdown)</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onExportCurrentChat('html');
+                }}
+              >
+                <DownloadIcon size={13} />
+                <span>Export chat (HTML)</span>
               </button>
               <button
                 type="button"

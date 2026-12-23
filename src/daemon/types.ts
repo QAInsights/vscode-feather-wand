@@ -290,3 +290,44 @@ export interface UsageSnapshot {
   costKnown: boolean;
   calls: number;
 }
+
+export interface SpendStatus {
+  conversationUsd: number;
+  todayUsd: number;
+  monthUsd: number;
+  limits: {
+    conversation: number;
+    day: number;
+    month: number;
+  };
+  verdict: {
+    level: 'OK' | 'WARN' | 'BLOCK' | string;
+    scope: string;
+    description: string;
+  };
+  propertiesPath: string;
+  saved?: boolean;
+  warning?: string;
+}
+
+export interface WorkloadResult {
+  threads: number;
+  rampSeconds: number;
+  holdSeconds: number;
+  agents: number;
+  command: string;
+  warnings: string[];
+  assumptions: string[];
+}
+
+export interface CorrelationCandidateItem {
+  index: number;
+  parameterName: string;
+  variableName: string;
+  sampleValue: string;
+  sourceSamplerName: string;
+  extractorType: string;
+  extractionPattern: string;
+  usageCount: number;
+  targetSamplerNames: string[];
+}

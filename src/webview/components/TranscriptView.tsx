@@ -20,6 +20,8 @@ import {
   RefreshIcon,
   ShieldCheckIcon,
   TerminalIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
   UndoIcon,
 } from './Icons';
 import { MarkdownView } from './MarkdownView';
@@ -419,6 +421,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   const [openThoughts, setOpenThoughts] = useState<Set<string>>(() => new Set());
   const [openTools, setOpenTools] = useState<Set<string>>(() => new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down' | undefined>>({});
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -582,6 +585,36 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 >
                   <RefreshIcon size={12} />
                   <span>Retry</span>
+                </button>
+                <button
+                  type="button"
+                  className={`fw-icon-btn ${feedback[entry.id] === 'up' ? 'active' : ''}`}
+                  title="Helpful response"
+                  aria-label="Helpful response"
+                  aria-pressed={feedback[entry.id] === 'up'}
+                  onClick={() =>
+                    setFeedback((prev) => ({
+                      ...prev,
+                      [entry.id]: prev[entry.id] === 'up' ? undefined : 'up',
+                    }))
+                  }
+                >
+                  <ThumbsUpIcon size={12} />
+                </button>
+                <button
+                  type="button"
+                  className={`fw-icon-btn ${feedback[entry.id] === 'down' ? 'active' : ''}`}
+                  title="Needs improvement"
+                  aria-label="Needs improvement"
+                  aria-pressed={feedback[entry.id] === 'down'}
+                  onClick={() =>
+                    setFeedback((prev) => ({
+                      ...prev,
+                      [entry.id]: prev[entry.id] === 'down' ? undefined : 'down',
+                    }))
+                  }
+                >
+                  <ThumbsDownIcon size={12} />
                 </button>
               </div>
             )}
