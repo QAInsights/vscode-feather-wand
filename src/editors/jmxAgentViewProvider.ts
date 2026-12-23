@@ -24,16 +24,19 @@ interface WebviewMessage {
 
 const TURN_SCOPED_EVENTS = new Set([
   'chat_started',
-  'chat_delta',
-  'thinking_delta',
-  'tool_start',
-  'tool_end',
-  'review_request',
-  'question_request',
-  'confirm_request',
-  'usage',
-  'chat_completed',
+  'chat_token',
+  'chat_reasoning',
+  'routing_notice',
+  'triage_notice',
+  'tool_started',
+  'tool_progress',
+  'tool_completed',
+  'review_requested',
+  'review_completed',
+  'question_requested',
+  'confirm_requested',
   'smoke_run',
+  'chat_completed',
 ]);
 
 /**
@@ -245,8 +248,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               return;
             }
 
-            if (TURN_SCOPED_EVENTS.has(event.type)) {
-              const eventTurnId = typeof event.data.turnId === 'string' ? event.data.turnId : null;
+            const eventTurnId = typeof event.data.turnId === 'string' ? event.data.turnId : null;
+            if (TURN_SCOPED_EVENTS.has(event.type) || eventTurnId !== null) {
               if (this.inFlightTurn) {
                 const matchesPanel = this.inFlightTurn.panelId === panelId;
                 const matchesTurn = !eventTurnId || eventTurnId === this.inFlightTurn.turnId;
