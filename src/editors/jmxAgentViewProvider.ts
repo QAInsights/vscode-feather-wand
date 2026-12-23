@@ -53,6 +53,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
   private lastCorrelationScanPanelId: number | null = null;
+  private lastCorrelationScanId: string | null = null;
   private activeRecordingPanelId: number | null = null;
   private lastRecordedPanelId: number | null = null;
 
@@ -71,6 +72,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   async reconnectAll(): Promise<void> {
     this.inFlightTurn = null;
     this.lastCorrelationScanPanelId = null;
+    this.lastCorrelationScanId = null;
     this.activeRecordingPanelId = null;
     this.lastRecordedPanelId = null;
     await Promise.allSettled(Array.from(this.reconnectCallbacks.values(), (fn) => fn()));
@@ -279,6 +281,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
                 // ignore transient fetch errors while daemon closes
               }
               return;
+            }
+            if (event.type === 'record_state' && event.data.active === false && this.activeRecordingPanelId === panelId) {
+              this.activeRecordingPanelId = null;
             }
 
             const eventTurnId = typeof event.data.turnId === 'string' ? event.data.turnId : null;
@@ -722,6 +727,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             await ensureDocumentActiveOnDaemon(activeClient);
             const result = await activeClient.scanCorrelation();
             this.lastCorrelationScanPanelId = panelId;
+            this.lastCorrelationScanId = result.scanId ?? null;
             post({ type: 'correlationCandidates', candidates: result.candidates });
             break;
           }
@@ -739,8 +745,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             }
             await ensureDocumentActiveOnDaemon(activeClient);
             const indices = Array.isArray(msg.indices) ? msg.indices.map(Number) : [];
-            const result = await activeClient.applyCorrelation(indices);
+            const result = await activeClient.applyCorrelation(indices, this.lastCorrelationScanId ?? undefined);
             this.lastCorrelationScanPanelId = null;
+            this.lastCorrelationScanId = null;
             post({ type: 'correlationApplied', applied: result.applied });
             break;
           }
@@ -750,6 +757,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               break;
             }
             const status = await activeClient.getRecordStatus();
+            if (!status.active) {
+              this.activeRecordingPanelId = null;
+            }
             post({
               type: 'recordStatus',
               status,
@@ -761,6 +771,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             const activeClient = await ensureConnectedClient();
             if (!activeClient) {
               break;
+            }
+            if (this.activeRecordingPanelId !== null && this.activeRecordingPanelId !== panelId) {
+              throw new Error('Another test plan already has an active recording. Stop it first.');
             }
             await ensureDocumentActiveOnDaemon(activeClient);
             const status = await activeClient.startRecording({

@@ -42,7 +42,6 @@ export const RecordModal: React.FC<RecordModalProps> = ({
   const [restrictToHost, setRestrictToHost] = useState(false);
   const [includeRegex, setIncludeRegex] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [browser, setBrowser] = useState('chromium');
   const [stepName, setStepName] = useState('');
 
   const isActive = Boolean(status?.active);
@@ -57,7 +56,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
         baseUri: baseUri.trim(),
         prompt: prompt.trim(),
         model: selectedModelId,
-        browser,
+        browser: 'chromium',
       });
     } else {
       const parsedPort = Number.parseInt(port.trim(), 10);
@@ -225,21 +224,8 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                     />
                   </label>
 
-                  <label className="fw-field">
-                    <span className="fw-small fw-muted">Browser (via Playwright MCP)</span>
-                    <select
-                      className="fw-select"
-                      value={browser}
-                      onChange={(e) => setBrowser(e.target.value)}
-                    >
-                      <option value="chromium">Chromium</option>
-                      <option value="firefox">Firefox</option>
-                      <option value="webkit">WebKit</option>
-                    </select>
-                  </label>
-
                   <div className="fw-small fw-muted">
-                    Uses your selected tool-capable model ({selectedModelId}) to drive a real browser through JMeter&apos;s native proxy recorder.
+                    Uses your selected tool-capable model ({selectedModelId}) to drive Chromium via Playwright MCP through JMeter&apos;s native proxy recorder.
                   </div>
                 </>
               )}
