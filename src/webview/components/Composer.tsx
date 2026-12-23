@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
+import { ProviderLogo } from './ProviderLogo';
 import {
   BrainIcon,
   ChevronDownIcon,
@@ -237,6 +238,7 @@ export const Composer: React.FC<ComposerProps> = ({
               aria-haspopup="dialog"
               title="Select AI model or connect a provider"
             >
+              <ProviderLogo provider={selectedModel?.provider ?? 'free'} />
               <span>{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
               <ChevronDownIcon size={11} />
             </button>

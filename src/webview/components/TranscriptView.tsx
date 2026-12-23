@@ -42,7 +42,7 @@ interface TranscriptViewProps {
   onDecideConfirm: (confirmId: string, allow: boolean) => void;
 }
 
-const fmtMs = (val?: number) => (val === undefined || Number.isNaN(val) ? '—' : `${Math.round(val)} ms`);
+const fmtMs = (val?: number) => (val === undefined || Number.isNaN(val) ? '-' : `${Math.round(val)} ms`);
 
 const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
   const errPct = (run.errorRate * 100).toFixed(1);

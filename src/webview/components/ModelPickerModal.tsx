@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { ModelInfo, ModelsResponse } from '../../daemon/types';
+import { ProviderLogo } from './ProviderLogo';
 import {
   BrainIcon,
   CloseIcon,
@@ -82,6 +83,7 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
       >
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <ProviderLogo provider={m.provider} />
             <strong style={{ fontSize: '12.5px' }}>{m.displayName}</strong>
             <span className="fw-badge" style={{ fontSize: '10px', padding: '1px 6px' }}>
               {m.provider}
