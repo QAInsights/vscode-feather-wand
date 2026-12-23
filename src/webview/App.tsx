@@ -290,10 +290,19 @@ export const App: React.FC = () => {
           break;
         }
         case 'chat_completed': {
-          // Replace streamed buffer cleanly with data.text because NextStep.StreamFilter
-          // strips <next> tokens during streaming and NextStep.parse cleans the final reply.
-          const finalText = String(data.text ?? '');
+          // Replace streamed buffer cleanly with data.text and strip any residual
+          // <next>...</next> tags that survived daemon-side parsing.
+          const rawText = String(data.text ?? '');
           const suggestions = Array.isArray(data.suggestions) ? data.suggestions.map(String) : [];
+          const finalText = rawText
+            .replace(/<next>([\s\S]*?)<\/next>/gi, (_match, inner: string) => {
+              const trimmed = inner.trim();
+              if (trimmed && !suggestions.includes(trimmed)) {
+                suggestions.push(trimmed);
+              }
+              return '';
+            })
+            .trimEnd();
           const error = typeof data.error === 'string' ? data.error : undefined;
           if (data.usage) {
             setUsage(data.usage as UsageSnapshot);

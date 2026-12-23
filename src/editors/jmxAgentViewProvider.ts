@@ -88,6 +88,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     let lastSyncedHash: string | null = null;
     let applyingFromDaemon = false;
     let unsubscribeSse: (() => void) | null = null;
+    let connectGeneration = 0;
     let client: DaemonClient | undefined;
     let panelSessionId: string | null = null;
     const reloadTracker = new DocumentReloadTracker();
@@ -159,12 +160,16 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     };
 
     const connectAndLoad = async () => {
+      const gen = ++connectGeneration;
       unsubscribeSse?.();
       unsubscribeSse = null;
       client = undefined;
       reloadTracker.reset();
 
       let runtime = await this.hooks.getRuntimeStatus();
+      if (gen !== connectGeneration) {
+        return;
+      }
       post({ type: 'runtimeStatus', runtime });
       if (!runtime.ready) {
         const autoBootstrap = vscode.workspace
@@ -176,6 +181,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             runtime = await this.hooks.bootstrapAll((message, percent) => {
               post({ type: 'bootstrapProgress', message, percent });
             });
+            if (gen !== connectGeneration) {
+              return;
+            }
             post({ type: 'runtimeStatus', runtime });
           } catch (err) {
             post({ type: 'daemonError', error: err instanceof Error ? err.message : String(err) });
@@ -191,8 +199,14 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       try {
         post({ type: 'status', message: 'Starting Feather Wand headless daemon...' });
         const connectedClient = await this.hooks.ensureDaemon(document.uri.fsPath);
+        if (gen !== connectGeneration) {
+          return;
+        }
         client = connectedClient;
         const plan = await loadDocumentIntoDaemon(connectedClient);
+        if (gen !== connectGeneration) {
+          return;
+        }
 
         const [models, sessions, providers, quickReplies, prompts, health] = await Promise.all([
           connectedClient.listModels(false),
@@ -202,6 +216,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           connectedClient.getPrompts(),
           connectedClient.health(),
         ]);
+        if (gen !== connectGeneration) {
+          return;
+        }
 
         if (!panelSessionId) {
           panelSessionId = sessions.activeSessionId || null;
@@ -224,7 +241,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
         unsubscribeSse = connectedClient.subscribeEvents(
           async (event) => {
-            if (client !== connectedClient) {
+            if (gen !== connectGeneration || client !== connectedClient) {
               return;
             }
             if (event.type === 'plan_changed') {
