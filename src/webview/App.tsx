@@ -88,6 +88,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
   const [recordModalOpen, setRecordModalOpen] = useState(false);
   const [recordStatus, setRecordStatus] = useState<RecordStatus | null>(null);
+  const [recordOwnedByPlan, setRecordOwnedByPlan] = useState(false);
 
   const [workloadModalOpen, setWorkloadModalOpen] = useState(false);
   const [workloadResult, setWorkloadResult] = useState<WorkloadResult | null>(null);
@@ -511,6 +512,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         case 'recordStatus':
           setRecordStatus(msg.status as RecordStatus);
+          if (typeof msg.ownedByCurrentPlan === 'boolean') {
+            setRecordOwnedByPlan(msg.ownedByCurrentPlan);
+          }
           break;
         case 'providerTestResult':
           setProviderTestResult(msg.result as ProviderTestResult);
@@ -911,6 +915,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         <RecordModal
           status={recordStatus}
           selectedModelId={selectedModelId}
+          canCorrelateRecorded={recordOwnedByPlan}
           onStart={(payload) => post({ type: 'startRecording', ...payload })}
           onBeginStep={(name) => post({ type: 'beginRecordStep', name })}
           onStop={() => post({ type: 'stopRecording' })}

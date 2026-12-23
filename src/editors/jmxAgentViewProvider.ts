@@ -53,6 +53,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
   private lastCorrelationScanPanelId: number | null = null;
+  private activeRecordingPanelId: number | null = null;
+  private lastRecordedPanelId: number | null = null;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -69,6 +71,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   async reconnectAll(): Promise<void> {
     this.inFlightTurn = null;
     this.lastCorrelationScanPanelId = null;
+    this.activeRecordingPanelId = null;
+    this.lastRecordedPanelId = null;
     await Promise.allSettled(Array.from(this.reconnectCallbacks.values(), (fn) => fn()));
   }
 
@@ -124,6 +128,16 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     };
 
     const loadDocumentIntoDaemon = async (activeClient: DaemonClient): Promise<PlanSnapshot> => {
+      const recStatus = await activeClient.getRecordStatus().catch(() => null);
+      if (recStatus?.active) {
+        const current = await activeClient.getPlan(false);
+        if (!isSamePlan(current.planPath)) {
+          throw new Error(
+            'A recording is currently active on another test plan. Stop recording before switching plans.',
+          );
+        }
+        return current;
+      }
       const xmlText = document.getText();
       let plan: PlanSnapshot;
       if (xmlText.trim().length > 0 && document.isDirty) {
@@ -288,6 +302,18 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               }
             }
 
+            if (event.type === 'record_state') {
+              if (!event.data.active) {
+                this.activeRecordingPanelId = null;
+              }
+              post({
+                type: 'recordStatus',
+                status: event.data,
+                ownedByCurrentPlan: this.lastRecordedPanelId === panelId,
+              });
+              return;
+            }
+
             post({ type: 'sse', eventType: event.type, data: event.data });
             if (event.type === 'chat_completed') {
               const refreshed = await connectedClient.listSessions().catch(() => null);
@@ -327,6 +353,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
         return;
       }
+      if (this.activeRecordingPanelId !== null) {
+        return;
+      }
       const text = event.document.getText();
       if (!shouldSyncDocumentToDaemon(text, lastSyncedHash)) {
         return;
@@ -348,6 +377,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         return;
       }
       if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+        return;
+      }
+      if (this.activeRecordingPanelId !== null) {
         return;
       }
       const text = savedDoc.getText();
@@ -376,6 +408,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         return;
       }
       if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+        return;
+      }
+      if (this.activeRecordingPanelId !== null && this.activeRecordingPanelId !== panelId) {
         return;
       }
       try {
@@ -712,7 +747,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               break;
             }
             const status = await activeClient.getRecordStatus();
-            post({ type: 'recordStatus', status });
+            post({
+              type: 'recordStatus',
+              status,
+              ownedByCurrentPlan: this.lastRecordedPanelId === panelId,
+            });
             break;
           }
           case 'startRecording': {
@@ -731,7 +770,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               model: typeof msg.model === 'string' ? msg.model : undefined,
               browser: typeof msg.browser === 'string' ? msg.browser : undefined,
             });
-            post({ type: 'recordStatus', status });
+            this.activeRecordingPanelId = status.active ? panelId : null;
+            this.lastRecordedPanelId = panelId;
+            post({ type: 'recordStatus', status, ownedByCurrentPlan: true });
             break;
           }
           case 'beginRecordStep': {
@@ -740,7 +781,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               break;
             }
             const status = await activeClient.beginRecordStep(String(msg.name ?? ''));
-            post({ type: 'recordStatus', status });
+            post({
+              type: 'recordStatus',
+              status,
+              ownedByCurrentPlan: this.lastRecordedPanelId === panelId,
+            });
             break;
           }
           case 'stopRecording': {
@@ -749,7 +794,14 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               break;
             }
             const status = await activeClient.stopRecording();
-            post({ type: 'recordStatus', status });
+            if (!status.active) {
+              this.activeRecordingPanelId = null;
+            }
+            post({
+              type: 'recordStatus',
+              status,
+              ownedByCurrentPlan: this.lastRecordedPanelId === panelId,
+            });
             break;
           }
           case 'refreshModels': {

@@ -5,6 +5,7 @@ import { CloseIcon, CopyIcon, LinkIcon, PlusIcon, RecordIcon, StopIcon } from '.
 interface RecordModalProps {
   status: RecordStatus | null;
   selectedModelId: string;
+  canCorrelateRecorded?: boolean;
   onStart: (payload: {
     mode: 'manual' | 'ai';
     baseUri?: string;
@@ -25,6 +26,7 @@ interface RecordModalProps {
 export const RecordModal: React.FC<RecordModalProps> = ({
   status,
   selectedModelId,
+  canCorrelateRecorded = true,
   onStart,
   onBeginStep,
   onStop,
@@ -227,7 +229,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
               )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-                {status && !status.active && status.sampleCount > 0 ? (
+                {canCorrelateRecorded && status && !status.active && status.sampleCount > 0 ? (
                   <button
                     type="button"
                     className="fw-btn fw-btn-sm"
