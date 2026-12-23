@@ -10,6 +10,21 @@ interface WorkloadDesignerModalProps {
   onClose: () => void;
 }
 
+export function normalizeDurationInput(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  return /^\d+(?:\.\d+)?$/.test(trimmed) ? `${trimmed}s` : trimmed;
+}
+
+export function formatCliCommandForPlatform(command: string, isWindows: boolean): string {
+  if (!isWindows) {
+    return command;
+  }
+  return command
+    .replace(/^export\s+HEAP=("[^"]*"|\S+)/m, '$env:HEAP=$1')
+    .replace(/ \\\r?\n/g, ' `\n');
+}
+
 export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
   result,
   calculating,
@@ -28,8 +43,10 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
     const parts: string[] = [];
     if (users.trim()) parts.push(`${users.trim()} users`);
     if (rps.trim()) parts.push(`${rps.trim()} rps`);
-    if (ramp.trim()) parts.push(`ramp ${ramp.trim()}`);
-    if (hold.trim()) parts.push(`for ${hold.trim()}`);
+    const rampNorm = normalizeDurationInput(ramp);
+    const holdNorm = normalizeDurationInput(hold);
+    if (rampNorm) parts.push(`ramp ${rampNorm}`);
+    if (holdNorm) parts.push(`for ${holdNorm}`);
     if (thinkMs.trim()) parts.push(`think ${thinkMs.trim()}ms`);
     return parts.join(', ');
   };
@@ -44,6 +61,9 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
   const totalSec = Math.max(1, rampSec + holdSec + Math.round(rampSec * 0.3));
   const rampX = Math.round((rampSec / totalSec) * 280) + 20;
   const holdX = Math.round(((rampSec + holdSec) / totalSec) * 280) + 20;
+
+  const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
+  const displayCommand = result?.command ? formatCliCommandForPlatform(result.command, isWindows) : '';
 
   return (
     <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Workload Designer" onClick={onClose}>
@@ -131,15 +151,15 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
                 </svg>
               </div>
 
-              {result.command && (
+              {displayCommand && (
                 <div className="fw-code-block" style={{ margin: 0 }}>
                   <div className="fw-code-header">
-                    <span>JMeter CLI command</span>
+                    <span>JMeter CLI command{isWindows ? ' (PowerShell)' : ''}</span>
                     <button
                       type="button"
                       className="fw-btn fw-btn-ghost fw-btn-sm"
                       onClick={() => {
-                        onCopy(result.command);
+                        onCopy(displayCommand);
                         setCopied(true);
                         window.setTimeout(() => setCopied(false), 1500);
                       }}
@@ -149,7 +169,7 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
                     </button>
                   </div>
                   <pre>
-                    <code>{result.command}</code>
+                    <code>{displayCommand}</code>
                   </pre>
                 </div>
               )}
