@@ -24,6 +24,7 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!spend) return;
     onSave({
       conversation: Number(conv) || 0,
       day: Number(day) || 0,
@@ -77,20 +78,20 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
 
           <div className="fw-field">
             <label htmlFor="fw-spend-conv">Per-conversation limit (USD, leave blank to disable)</label>
-            <input id="fw-spend-conv" type="number" step="0.01" min="0" className="fw-input" value={conv} onChange={(e) => setConv(e.target.value)} placeholder="e.g. 2.00" />
+            <input id="fw-spend-conv" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={conv} onChange={(e) => setConv(e.target.value)} placeholder="e.g. 2.00" />
           </div>
           <div className="fw-field">
             <label htmlFor="fw-spend-day">Daily limit (USD)</label>
-            <input id="fw-spend-day" type="number" step="0.01" min="0" className="fw-input" value={day} onChange={(e) => setDay(e.target.value)} placeholder="e.g. 10.00" />
+            <input id="fw-spend-day" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={day} onChange={(e) => setDay(e.target.value)} placeholder="e.g. 10.00" />
           </div>
           <div className="fw-field">
             <label htmlFor="fw-spend-month">Monthly limit (USD)</label>
-            <input id="fw-spend-month" type="number" step="0.01" min="0" className="fw-input" value={month} onChange={(e) => setMonth(e.target.value)} placeholder="e.g. 50.00" />
+            <input id="fw-spend-month" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={month} onChange={(e) => setMonth(e.target.value)} placeholder="e.g. 50.00" />
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <button type="submit" className="fw-btn fw-btn-primary">
-              Save limits
+            <button type="submit" className="fw-btn fw-btn-primary" disabled={!spend}>
+              {spend ? 'Save limits' : 'Loading...'}
             </button>
           </div>
         </form>
