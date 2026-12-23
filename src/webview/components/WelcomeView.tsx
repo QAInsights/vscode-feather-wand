@@ -62,7 +62,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
   return (
     <div className="fw-welcome">
       <div className="fw-welcome-mark">
-        <FeatherWandIcon size={24} />
+        <FeatherWandIcon size={40} />
       </div>
       <h1>Feather Wand Agent View</h1>
       <p>

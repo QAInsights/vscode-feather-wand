@@ -84,7 +84,7 @@
         {
           "id": "featherWand",
           "title": "Feather Wand",
-          "icon": "media/feather-wand.svg"
+          "icon": "media/feather-wand-48.png"
         }
       ]
     },
@@ -100,7 +100,10 @@
       {
         "command": "featherWand.openAgentView",
         "title": "Feather Wand: Open Agent View",
-        "icon": "$(sparkle)"
+        "icon": {
+          "light": "media/feather-wand-32.png",
+          "dark": "media/feather-wand-32.png"
+        }
       },
       {
         "command": "featherWand.openRawXml",
