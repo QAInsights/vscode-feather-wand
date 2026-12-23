@@ -178,6 +178,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                       }
                     }}
                     onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
                       if ((e.key === 'Enter' || e.key === ' ') && tab !== 'trash' && !isEditing) {
                         e.preventDefault();
                         onLoadSession(item.id);
