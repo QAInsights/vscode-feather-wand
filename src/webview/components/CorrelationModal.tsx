@@ -64,7 +64,9 @@ export const CorrelationModal: React.FC<CorrelationModalProps> = ({
             <div className="fw-empty">Replaying test plan headlessly and detecting dynamic tokens...</div>
           ) : candidates.length === 0 ? (
             <div className="fw-empty">
-              No dynamic correlation candidates detected yet. Click <strong>Scan plan</strong> to replay and detect dynamic values.
+              {appliedCount !== null
+                ? 'Extractors applied. Click Scan plan to rescan the updated test plan.'
+                : <>No dynamic correlation candidates detected yet. Click <strong>Scan plan</strong> to replay and detect dynamic values.</>}
             </div>
           ) : (
             candidates.map((c) => (

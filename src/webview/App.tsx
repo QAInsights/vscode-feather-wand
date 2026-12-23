@@ -484,6 +484,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         case 'correlationApplied':
           setCorrelationApplied(Number(msg.applied ?? 0));
+          setCorrelationCandidates([]);
           break;
         case 'providerTestResult':
           setProviderTestResult(msg.result as ProviderTestResult);
