@@ -222,6 +222,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         if (gen !== connectGeneration) {
           return;
         }
+        client = connectedClient;
 
         const [models, sessions, providers, quickReplies, prompts, health] = await Promise.all([
           connectedClient.listModels(false),
@@ -254,7 +255,6 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           runtime,
         });
 
-        client = connectedClient;
         unsubscribeSse = connectedClient.subscribeEvents(
           async (event) => {
             if (gen !== connectGeneration || client !== connectedClient) {
