@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSseBlock } from '../src/daemon/daemonClient';
-import { hashJmx, shouldSyncDocumentToDaemon } from '../src/editors/jmxSync';
+import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from '../src/editors/jmxSync';
 
 describe('jmxSync', () => {
   it('normalizes CRLF and LF line endings when hashing', () => {
@@ -34,5 +34,22 @@ describe('parseSseBlock', () => {
 
   it('returns null for malformed JSON payload', () => {
     expect(parseSseBlock('event: broken\ndata: {not-json')).toBeNull();
+  });
+});
+
+describe('DocumentReloadTracker', () => {
+  it('recognizes document-originated reload versions even when SSE arrives before HTTP resolves', async () => {
+    const tracker = new DocumentReloadTracker();
+    let resolveReload!: (snap: { version: number }) => void;
+    const reloadPromise = tracker.track(
+      () => new Promise<{ version: number }>((resolve) => { resolveReload = resolve; }),
+    );
+
+    const sseCheck = tracker.isDocumentOriginated(7);
+    resolveReload({ version: 7 });
+    await reloadPromise;
+
+    expect(await sseCheck).toBe(true);
+    expect(await tracker.isDocumentOriginated(8)).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import * as vscode from 'vscode';
 import type { DaemonClient } from '../daemon/daemonClient';
 import type { PlanSnapshot, RuntimeStatus } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
-import { hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
+import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
 
 export interface AgentViewHostHooks {
   getRuntimeStatus: () => Promise<RuntimeStatus>;
@@ -22,6 +22,20 @@ interface WebviewMessage {
   [key: string]: unknown;
 }
 
+const TURN_SCOPED_EVENTS = new Set([
+  'chat_started',
+  'chat_delta',
+  'thinking_delta',
+  'tool_start',
+  'tool_end',
+  'review_request',
+  'question_request',
+  'confirm_request',
+  'usage',
+  'chat_completed',
+  'smoke_run',
+]);
+
 /**
  * Custom editor for `*.jmx` files rendering the full 3-pane Feather Wand
  * Agent View (Chats sidebar + Chat/Agent transcript + Live Test plan Peek)
@@ -32,6 +46,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   public static readonly viewType = 'featherWand.agentView';
 
   private readonly activePanels = new Set<vscode.WebviewPanel>();
+  private readonly reconnectCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
+  private panelSeq = 0;
+  private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -44,10 +61,17 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
+  /** Reconnects all open Agent View panels after a daemon restart or runtime change. */
+  async reconnectAll(): Promise<void> {
+    this.inFlightTurn = null;
+    await Promise.allSettled(Array.from(this.reconnectCallbacks.values(), (fn) => fn()));
+  }
+
   async resolveCustomTextEditor(
     document: vscode.TextDocument,
     webviewPanel: vscode.WebviewPanel,
   ): Promise<void> {
+    const panelId = ++this.panelSeq;
     this.activePanels.add(webviewPanel);
     webviewPanel.webview.options = {
       enableScripts: true,
@@ -62,8 +86,13 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     let applyingFromDaemon = false;
     let unsubscribeSse: (() => void) | null = null;
     let client: DaemonClient | undefined;
+    let panelSessionId: string | null = null;
+    const reloadTracker = new DocumentReloadTracker();
 
     const post = (msg: WebviewMessage) => webviewPanel.webview.postMessage(msg);
+
+    const isSamePlan = (planPath: string | null | undefined): boolean =>
+      Boolean(planPath && path.resolve(planPath) === path.resolve(document.uri.fsPath));
 
     const syncDaemonToDocument = async (snap: PlanSnapshot) => {
       if (!snap.xml || !snap.dirty) {
@@ -88,35 +117,92 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       }
     };
 
+    const loadDocumentIntoDaemon = async (activeClient: DaemonClient): Promise<PlanSnapshot> => {
+      const xmlText = document.getText();
+      let plan: PlanSnapshot;
+      if (xmlText.trim().length > 0 && document.isDirty) {
+        plan = await reloadTracker.track(() => activeClient.reloadPlan(xmlText, document.uri.fsPath, true));
+      } else if (fs.existsSync(document.uri.fsPath)) {
+        plan = await activeClient.openPlan(document.uri.fsPath);
+      } else {
+        plan = await activeClient.newPlan();
+      }
+      lastSyncedHash = hashJmx(xmlText);
+      return plan;
+    };
+
+    const ensureDocumentActiveOnDaemon = async (activeClient: DaemonClient): Promise<void> => {
+      const current = await activeClient.getPlan(false);
+      if (!isSamePlan(current.planPath)) {
+        const plan = await loadDocumentIntoDaemon(activeClient);
+        post({ type: 'planUpdated', plan });
+      }
+    };
+
+    const ensureSessionActiveOnDaemon = async (activeClient: DaemonClient): Promise<void> => {
+      if (!panelSessionId) {
+        return;
+      }
+      const currentSessions = await activeClient.listSessions();
+      if (currentSessions.activeSessionId === panelSessionId) {
+        return;
+      }
+      try {
+        await activeClient.loadSession(panelSessionId);
+      } catch {
+        const created = await activeClient.newSession();
+        panelSessionId = created.sessionId;
+      }
+    };
+
     const connectAndLoad = async () => {
-      const runtime = await this.hooks.getRuntimeStatus();
+      unsubscribeSse?.();
+      unsubscribeSse = null;
+      client = undefined;
+      reloadTracker.reset();
+
+      let runtime = await this.hooks.getRuntimeStatus();
       post({ type: 'runtimeStatus', runtime });
+      if (!runtime.ready) {
+        const autoBootstrap = vscode.workspace
+          .getConfiguration('featherWand')
+          .get<boolean>('autoBootstrap', false);
+        if (autoBootstrap && runtime.javaVersion !== null && runtime.javaVersion >= 17) {
+          post({ type: 'status', message: 'Auto-bootstrapping Apache JMeter & Feather Wand runtime...' });
+          try {
+            runtime = await this.hooks.bootstrapAll((message, percent) => {
+              post({ type: 'bootstrapProgress', message, percent });
+            });
+            post({ type: 'runtimeStatus', runtime });
+          } catch (err) {
+            post({ type: 'daemonError', error: err instanceof Error ? err.message : String(err) });
+            post({ type: 'openRuntimeSetup', runtime });
+            return;
+          }
+        }
+      }
       if (!runtime.ready) {
         post({ type: 'openRuntimeSetup', runtime });
         return;
       }
       try {
         post({ type: 'status', message: 'Starting Feather Wand headless daemon...' });
-        client = await this.hooks.ensureDaemon(document.uri.fsPath);
-        const xmlText = document.getText();
-        let plan: PlanSnapshot;
-        if (xmlText.trim().length > 0 && document.isDirty) {
-          plan = await client.reloadPlan(xmlText, document.uri.fsPath, true);
-        } else if (fs.existsSync(document.uri.fsPath)) {
-          plan = await client.openPlan(document.uri.fsPath);
-        } else {
-          plan = await client.newPlan();
-        }
-        lastSyncedHash = hashJmx(xmlText);
+        const connectedClient = await this.hooks.ensureDaemon(document.uri.fsPath);
+        client = connectedClient;
+        const plan = await loadDocumentIntoDaemon(connectedClient);
 
         const [models, sessions, providers, quickReplies, prompts, health] = await Promise.all([
-          client.listModels(false),
-          client.listSessions(),
-          client.listProviders(),
-          client.getQuickReplies(),
-          client.getPrompts(),
-          client.health(),
+          connectedClient.listModels(false),
+          connectedClient.listSessions(),
+          connectedClient.listProviders(),
+          connectedClient.getQuickReplies(),
+          connectedClient.getPrompts(),
+          connectedClient.health(),
         ]);
+
+        if (!panelSessionId) {
+          panelSessionId = sessions.activeSessionId || null;
+        }
 
         const config = vscode.workspace.getConfiguration('featherWand');
         post({
@@ -133,38 +219,81 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           runtime,
         });
 
-        unsubscribeSse?.();
-        unsubscribeSse = client.subscribeEvents(
+        unsubscribeSse = connectedClient.subscribeEvents(
           async (event) => {
-            post({ type: 'sse', eventType: event.type, data: event.data });
-            if (event.type === 'plan_changed' && client) {
+            if (client !== connectedClient) {
+              return;
+            }
+            if (event.type === 'plan_changed') {
+              const eventPlanPath = typeof event.data.planPath === 'string' ? event.data.planPath : null;
+              if (eventPlanPath && !isSamePlan(eventPlanPath)) {
+                return;
+              }
+              post({ type: 'sse', eventType: event.type, data: event.data });
+              const eventVersion = typeof event.data.version === 'number' ? event.data.version : undefined;
+              if (await reloadTracker.isDocumentOriginated(eventVersion)) {
+                return;
+              }
               try {
-                const updated = await client.getPlan(true);
-                if (
-                  updated.planPath &&
-                  path.resolve(updated.planPath) === path.resolve(document.uri.fsPath)
-                ) {
+                const updated = await connectedClient.getPlan(true);
+                if (isSamePlan(updated.planPath) && !(await reloadTracker.isDocumentOriginated(updated.version))) {
                   await syncDaemonToDocument(updated);
                 }
               } catch {
                 // ignore transient fetch errors while daemon closes
               }
+              return;
             }
-            if (event.type === 'chat_completed' && client) {
-              const refreshed = await client.listSessions().catch(() => null);
+
+            if (TURN_SCOPED_EVENTS.has(event.type)) {
+              const eventTurnId = typeof event.data.turnId === 'string' ? event.data.turnId : null;
+              if (this.inFlightTurn) {
+                const matchesPanel = this.inFlightTurn.panelId === panelId;
+                const matchesTurn = !eventTurnId || eventTurnId === this.inFlightTurn.turnId;
+                if (!matchesPanel || !matchesTurn) {
+                  return;
+                }
+                if (event.type === 'chat_completed') {
+                  this.inFlightTurn = null;
+                }
+              } else if (event.type === 'smoke_run') {
+                const planName = typeof event.data.planName === 'string' ? event.data.planName : null;
+                if (planName && planName !== path.basename(document.uri.fsPath) && !webviewPanel.active) {
+                  return;
+                }
+              } else if (!webviewPanel.active) {
+                return;
+              }
+            }
+
+            post({ type: 'sse', eventType: event.type, data: event.data });
+            if (event.type === 'chat_completed') {
+              const refreshed = await connectedClient.listSessions().catch(() => null);
               if (refreshed) {
                 post({ type: 'sessionsUpdated', sessions: refreshed });
               }
             }
           },
           (err) => {
-            post({ type: 'daemonError', error: err.message });
+            if (client === connectedClient) {
+              post({ type: 'daemonError', error: err.message });
+            }
           },
         );
       } catch (err) {
         post({ type: 'daemonError', error: err instanceof Error ? err.message : String(err) });
       }
     };
+
+    const ensureConnectedClient = async (): Promise<DaemonClient | undefined> => {
+      const currentGlobal = this.hooks.getDaemonClient();
+      if (!client || (currentGlobal && client !== currentGlobal) || !currentGlobal) {
+        await connectAndLoad();
+      }
+      return client;
+    };
+
+    this.reconnectCallbacks.set(webviewPanel, connectAndLoad);
 
     const docListener = vscode.workspace.onDidChangeTextDocument(async (event) => {
       if (event.document.uri.toString() !== document.uri.toString()) {
@@ -173,13 +302,19 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       if (applyingFromDaemon || !client) {
         return;
       }
+      if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+        return;
+      }
       const text = event.document.getText();
       if (!shouldSyncDocumentToDaemon(text, lastSyncedHash)) {
         return;
       }
       lastSyncedHash = hashJmx(text);
       try {
-        const plan = await client.reloadPlan(text, document.uri.fsPath, event.document.isDirty);
+        const activeClient = client;
+        const plan = await reloadTracker.track(() =>
+          activeClient.reloadPlan(text, document.uri.fsPath, event.document.isDirty),
+        );
         post({ type: 'planUpdated', plan });
       } catch {
         // user may be mid-edit in raw XML view
@@ -190,13 +325,19 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       if (savedDoc.uri.toString() !== document.uri.toString() || !client) {
         return;
       }
+      if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+        return;
+      }
       const text = savedDoc.getText();
       if (!shouldSyncDocumentToDaemon(text, lastSyncedHash)) {
         return;
       }
       lastSyncedHash = hashJmx(text);
       try {
-        const plan = await client.reloadPlan(text, document.uri.fsPath, false);
+        const activeClient = client;
+        const plan = await reloadTracker.track(() =>
+          activeClient.reloadPlan(text, document.uri.fsPath, false),
+        );
         post({ type: 'planUpdated', plan });
       } catch {
         // ignore transient errors if XML is invalid
@@ -204,27 +345,22 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     });
 
     const viewStateListener = webviewPanel.onDidChangeViewState(async (e) => {
-      if (!e.webviewPanel.active || !client) {
+      if (!e.webviewPanel.active) {
+        return;
+      }
+      const currentGlobal = this.hooks.getDaemonClient();
+      if (!client || client !== currentGlobal) {
+        await connectAndLoad();
+        return;
+      }
+      if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
         return;
       }
       try {
-        const current = await client.getPlan(false);
-        const matches =
-          current.planPath !== null &&
-          path.resolve(current.planPath) === path.resolve(document.uri.fsPath);
-        if (!matches) {
-          const text = document.getText();
-          const plan =
-            text.trim().length > 0 && document.isDirty
-              ? await client.reloadPlan(text, document.uri.fsPath, true)
-              : fs.existsSync(document.uri.fsPath)
-                ? await client.openPlan(document.uri.fsPath)
-                : await client.newPlan();
-          lastSyncedHash = hashJmx(text);
-          post({ type: 'planUpdated', plan });
-        }
+        await ensureDocumentActiveOnDaemon(client);
+        await ensureSessionActiveOnDaemon(client);
       } catch {
-        // daemon may be restarting
+        await connectAndLoad();
       }
     });
 
@@ -253,27 +389,23 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           case 'runtimeSelectJMeterHome': {
             const updated = await this.hooks.selectJMeterHome();
             post({ type: 'runtimeStatus', runtime: updated });
-            if (updated.ready) {
-              await connectAndLoad();
-            }
             break;
           }
           case 'runtimeSelectJar': {
             const updated = await this.hooks.selectDaemonJar();
             post({ type: 'runtimeStatus', runtime: updated });
-            if (updated.ready) {
-              await connectAndLoad();
-            }
             break;
           }
           case 'savePlan': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
+            await ensureDocumentActiveOnDaemon(activeClient);
             if (document.isDirty) {
               await document.save();
             }
-            const saved = await client.savePlan(document.uri.fsPath);
+            const saved = await activeClient.savePlan(document.uri.fsPath);
             if (saved.xml) {
               lastSyncedHash = hashJmx(saved.xml);
             }
@@ -282,12 +414,14 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             break;
           }
           case 'runSmoke': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
+            await ensureDocumentActiveOnDaemon(activeClient);
             post({ type: 'smokeRunning', running: true });
             try {
-              const res = await client.runSmoke(
+              const res = await activeClient.runSmoke(
                 Number(msg.threads ?? 1),
                 Number(msg.loops ?? 1),
                 Number(msg.timeoutSeconds ?? 60),
@@ -299,31 +433,36 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             break;
           }
           case 'selectElement': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            const details = await client.getElement(String(msg.id ?? ''));
+            await ensureDocumentActiveOnDaemon(activeClient);
+            const details = await activeClient.getElement(String(msg.id ?? ''));
             post({ type: 'elementDetails', details });
             break;
           }
           case 'editGroovyScript': {
             const elementId = String(msg.id ?? '');
             const lang = String(msg.language ?? 'groovy');
-            const uri = GroovyScriptProvider.uriFor(elementId, lang);
+            const uri = GroovyScriptProvider.uriFor(elementId, lang, document.uri.fsPath);
             const doc = await vscode.workspace.openTextDocument(uri);
             await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preview: false });
             break;
           }
           case 'runPreflight': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            const result = await client.getPreflight();
+            await ensureDocumentActiveOnDaemon(activeClient);
+            const result = await activeClient.getPreflight();
             post({ type: 'preflightResult', findings: result.findings });
             break;
           }
           case 'pickAttachment': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
             const picked = await vscode.window.showOpenDialog({
@@ -338,109 +477,147 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             }
             for (const uri of picked) {
               const content = await fs.promises.readFile(uri.fsPath, 'utf8');
-              const added = await client.addAttachment(path.basename(uri.fsPath), content, 'smart');
+              const added = await activeClient.addAttachment(path.basename(uri.fsPath), content, 'smart');
               post({ type: 'attachmentAdded', attachment: added });
             }
             break;
           }
           case 'removeAttachment': {
-            if (client) {
-              await client.removeAttachment(String(msg.id ?? ''));
+            const activeClient = await ensureConnectedClient();
+            if (activeClient) {
+              await activeClient.removeAttachment(String(msg.id ?? ''));
             }
             break;
           }
           case 'sendMessage': {
-            if (!client) {
+            if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+              throw new Error('Another Feather Wand chat turn is still running. Wait for it to finish or stop it first.');
+            }
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            await client.sendMessage({
+            await ensureDocumentActiveOnDaemon(activeClient);
+            await ensureSessionActiveOnDaemon(activeClient);
+            const started = await activeClient.sendMessage({
               message: String(msg.message ?? ''),
               model: String(msg.model ?? ''),
               mode: msg.mode === 'chat' ? 'chat' : 'agent',
               reviewMode: (msg.reviewMode as 'review' | 'auto-edits' | 'full-auto') ?? 'review',
               attachmentIds: Array.isArray(msg.attachmentIds) ? msg.attachmentIds.map(String) : [],
             });
+            panelSessionId = started.sessionId;
+            this.inFlightTurn = { turnId: started.turnId, sessionId: started.sessionId, panelId };
             break;
           }
-          case 'stopChat':
-            await client?.stopChat();
+          case 'stopChat': {
+            const activeClient = await ensureConnectedClient();
+            await activeClient?.stopChat();
+            if (this.inFlightTurn?.panelId === panelId) {
+              this.inFlightTurn = null;
+            }
             break;
-          case 'decideReview':
-            await client?.decideReview(
+          }
+          case 'decideReview': {
+            const activeClient = await ensureConnectedClient();
+            await activeClient?.decideReview(
               String(msg.proposalId ?? ''),
               Array.isArray(msg.selectedIds) ? msg.selectedIds.map(String) : [],
               Boolean(msg.acceptForRun),
               Boolean(msg.reject),
             );
             break;
-          case 'undoReview':
-            await client?.undoReview(String(msg.proposalId ?? ''));
+          }
+          case 'undoReview': {
+            const activeClient = await ensureConnectedClient();
+            await activeClient?.undoReview(String(msg.proposalId ?? ''));
             break;
-          case 'answerQuestion':
-            await client?.answerQuestion(
+          }
+          case 'answerQuestion': {
+            const activeClient = await ensureConnectedClient();
+            await activeClient?.answerQuestion(
               String(msg.questionId ?? ''),
               (msg.answers as Array<{ selected: string[]; text: string; skipped: boolean }>) ?? [],
               Boolean(msg.cancelled),
             );
             break;
-          case 'decideConfirm':
-            await client?.decideConfirmation(String(msg.confirmId ?? ''), Boolean(msg.allow));
+          }
+          case 'decideConfirm': {
+            const activeClient = await ensureConnectedClient();
+            await activeClient?.decideConfirmation(String(msg.confirmId ?? ''), Boolean(msg.allow));
             break;
+          }
           case 'newSession': {
-            if (!client) {
+            if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+              throw new Error('Another Feather Wand chat turn is still running. Wait for it to finish or stop it first.');
+            }
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            await client.newSession();
-            const sessions = await client.listSessions();
+            const created = await activeClient.newSession();
+            panelSessionId = created.sessionId;
+            const sessions = await activeClient.listSessions();
             post({ type: 'sessionReset', sessions });
             break;
           }
           case 'loadSession': {
-            if (!client) {
+            if (this.inFlightTurn && this.inFlightTurn.panelId !== panelId) {
+              throw new Error('Another Feather Wand chat turn is still running. Wait for it to finish or stop it first.');
+            }
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            const loaded = await client.loadSession(String(msg.id ?? ''));
+            const loaded = await activeClient.loadSession(String(msg.id ?? ''));
+            panelSessionId = loaded.id;
             post({ type: 'sessionLoaded', session: loaded });
             break;
           }
           case 'sessionAction': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            await client.sessionAction(
+            await activeClient.sessionAction(
               String(msg.id ?? ''),
               String(msg.action ?? ''),
               msg.value ? String(msg.value) : undefined,
             );
-            const sessions = await client.listSessions();
+            const sessions = await activeClient.listSessions();
             post({ type: 'sessionsUpdated', sessions });
             break;
           }
           case 'refreshModels': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            const models = await client.listModels(true);
+            const models = await activeClient.listModels(true);
             post({ type: 'modelsUpdated', models });
             break;
           }
           case 'togglePin': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            await client.togglePin(String(msg.id ?? ''));
-            const models = await client.listModels(false);
+            await activeClient.togglePin(String(msg.id ?? ''));
+            const models = await activeClient.listModels(false);
             post({ type: 'modelsUpdated', models });
             break;
           }
-          case 'updateReasoning':
-            await client?.updateReasoning(Boolean(msg.enabled), String(msg.effort ?? 'medium'));
+          case 'updateReasoning': {
+            const activeClient = await ensureConnectedClient();
+            await activeClient?.updateReasoning(Boolean(msg.enabled), String(msg.effort ?? 'medium'));
             break;
+          }
           case 'testProvider': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            const result = await client.testProvider({
+            const result = await activeClient.testProvider({
               id: String(msg.id ?? ''),
               apiKey: msg.apiKey ? String(msg.apiKey) : undefined,
               baseUrl: msg.baseUrl ? String(msg.baseUrl) : undefined,
@@ -450,10 +627,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             break;
           }
           case 'saveProvider': {
-            if (!client) {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
               break;
             }
-            const models = await client.saveProvider({
+            const models = await activeClient.saveProvider({
               id: String(msg.id ?? ''),
               apiKey: msg.apiKey ? String(msg.apiKey) : undefined,
               baseUrl: msg.baseUrl ? String(msg.baseUrl) : undefined,
@@ -461,7 +639,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               models: msg.models ? String(msg.models) : undefined,
               port: msg.port ? Number(msg.port) : undefined,
             });
-            const providers = await client.listProviders();
+            const providers = await activeClient.listProviders();
             post({ type: 'providerSaved', models, providers });
             break;
           }
@@ -476,6 +654,10 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
     webviewPanel.onDidDispose(() => {
       this.activePanels.delete(webviewPanel);
+      this.reconnectCallbacks.delete(webviewPanel);
+      if (this.inFlightTurn?.panelId === panelId) {
+        this.inFlightTurn = null;
+      }
       unsubscribeSse?.();
       docListener.dispose();
       saveListener.dispose();

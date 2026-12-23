@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { DAEMON_MAIN_CLASS_ENTRY, isDaemonCapableJar } from '../src/runtime/jarInspector';
 import {
   findFeatherWandJarInDir,
   isValidJMeterHome,
@@ -24,6 +25,42 @@ function makeFakeJMeter(root: string): string {
   return root;
 }
 
+/** Builds a minimal valid stored ZIP/JAR archive containing the given entry names. */
+function makeMinimalJar(filePath: string, entries: string[]): void {
+  const localParts: Buffer[] = [];
+  const cdParts: Buffer[] = [];
+  let offset = 0;
+
+  for (const name of entries) {
+    const nameBuf = Buffer.from(name, 'utf8');
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+
+    const cdHeader = Buffer.alloc(46);
+    cdHeader.writeUInt32LE(0x02014b50, 0);
+    cdHeader.writeUInt16LE(20, 4);
+    cdHeader.writeUInt16LE(20, 6);
+    cdHeader.writeUInt16LE(nameBuf.length, 28);
+    cdHeader.writeUInt32LE(offset, 42);
+
+    localParts.push(localHeader, nameBuf);
+    cdParts.push(cdHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length;
+  }
+
+  const cdBuffer = Buffer.concat(cdParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdBuffer.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+
+  fs.writeFileSync(filePath, Buffer.concat([...localParts, cdBuffer, eocd]));
+}
+
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -40,15 +77,18 @@ describe('runtimeManager', () => {
     expect(isValidJMeterHome(valid)).toBe(true);
   });
 
-  it('finds shaded Feather Wand jar while ignoring sources, javadoc, and original jars', () => {
+  it('finds daemon-capable Feather Wand jar while ignoring sources, javadoc, original, and non-daemon jars', () => {
     const dir = makeTempDir('fw-jars-');
-    fs.writeFileSync(path.join(dir, 'jmeter-agent-4.0.10-sources.jar'), '');
-    fs.writeFileSync(path.join(dir, 'jmeter-agent-4.0.10-javadoc.jar'), '');
-    fs.writeFileSync(path.join(dir, 'original-jmeter-agent-4.0.10.jar'), '');
+    makeMinimalJar(path.join(dir, 'jmeter-agent-4.0.10-sources.jar'), [DAEMON_MAIN_CLASS_ENTRY]);
+    makeMinimalJar(path.join(dir, 'jmeter-agent-4.0.10-javadoc.jar'), [DAEMON_MAIN_CLASS_ENTRY]);
+    makeMinimalJar(path.join(dir, 'original-jmeter-agent-4.0.10.jar'), [DAEMON_MAIN_CLASS_ENTRY]);
+    makeMinimalJar(path.join(dir, 'jmeter-agent-4.0.10.jar'), ['META-INF/MANIFEST.MF']);
+    expect(isDaemonCapableJar(path.join(dir, 'jmeter-agent-4.0.10.jar'))).toBe(false);
     expect(findFeatherWandJarInDir(dir)).toBeNull();
 
-    const expected = path.join(dir, 'jmeter-agent-4.0.10.jar');
-    fs.writeFileSync(expected, 'jar');
+    const expected = path.join(dir, 'jmeter-agent-4.0.11.jar');
+    makeMinimalJar(expected, ['META-INF/MANIFEST.MF', DAEMON_MAIN_CLASS_ENTRY]);
+    expect(isDaemonCapableJar(expected)).toBe(true);
     expect(findFeatherWandJarInDir(dir)).toBe(expected);
   });
 
@@ -71,14 +111,17 @@ describe('runtimeManager', () => {
     expect(['missing', 'bootstrapped', 'detected']).toContain(res.source);
   });
 
-  it('resolves daemon JAR precedence: setting > jmeter-ext', () => {
+  it('resolves daemon JAR precedence: setting > jmeter-ext and flags incompatible JARs', () => {
     const jmeterHome = makeFakeJMeter(makeTempDir('fw-jm-'));
     const extJar = path.join(jmeterHome, 'lib', 'ext', 'jmeter-agent-4.0.10.jar');
-    fs.writeFileSync(extJar, 'ext');
+    makeMinimalJar(extJar, [DAEMON_MAIN_CLASS_ENTRY]);
 
     const settingDir = makeTempDir('fw-setjar-');
     const settingJar = path.join(settingDir, 'jmeter-agent-custom.jar');
-    fs.writeFileSync(settingJar, 'custom');
+    makeMinimalJar(settingJar, [DAEMON_MAIN_CLASS_ENTRY]);
+
+    const oldJar = path.join(settingDir, 'jmeter-agent-old.jar');
+    makeMinimalJar(oldJar, ['META-INF/MANIFEST.MF']);
 
     expect(resolveDaemonJar(jmeterHome, settingJar)).toEqual({
       path: path.resolve(settingJar),
@@ -88,5 +131,10 @@ describe('runtimeManager', () => {
       path: path.resolve(extJar),
       source: 'jmeter-ext',
     });
+
+    const emptyJm = makeFakeJMeter(makeTempDir('fw-jm-empty-'));
+    const incompatible = resolveDaemonJar(emptyJm, oldJar);
+    expect(incompatible.path).toBeNull();
+    expect(incompatible.incompatiblePath).toBe(path.resolve(oldJar));
   });
 });

@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { RuntimeStatus } from '../daemon/types';
+import { isDaemonCapableJar } from './jarInspector';
 import { detectJava } from './javaDetector';
 
 export const JMETER_VERSION = '5.6.3';
@@ -27,6 +28,32 @@ export function isValidJMeterHome(dir: string): boolean {
 }
 
 export function findFeatherWandJarInDir(dir: string): string | null {
+  if (!dir || !fs.existsSync(dir)) {
+    return null;
+  }
+  try {
+    const matches = fs.readdirSync(dir)
+      .filter((name) =>
+        name.startsWith('jmeter-agent-') &&
+        name.endsWith('.jar') &&
+        !name.endsWith('-sources.jar') &&
+        !name.endsWith('-javadoc.jar') &&
+        !name.startsWith('original-'))
+      .sort()
+      .reverse();
+    for (const name of matches) {
+      const candidate = path.join(dir, name);
+      if (isDaemonCapableJar(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function findAnyFeatherWandJarInDir(dir: string): string | null {
   if (!dir || !fs.existsSync(dir)) {
     return null;
   }
@@ -69,21 +96,30 @@ export function resolveJMeterHome(
 export function resolveDaemonJar(
   jmeterHome: string | null,
   configuredJar?: string,
-): { path: string | null; source: RuntimeStatus['jarSource'] } {
-  if (configuredJar?.trim() && fs.existsSync(configuredJar.trim())) {
-    return { path: path.resolve(configuredJar.trim()), source: 'setting' };
+): { path: string | null; source: RuntimeStatus['jarSource']; incompatiblePath?: string } {
+  let incompatiblePath: string | undefined;
+  const trimmedConfigured = configuredJar?.trim();
+  if (trimmedConfigured && fs.existsSync(trimmedConfigured)) {
+    const resolved = path.resolve(trimmedConfigured);
+    if (isDaemonCapableJar(resolved)) {
+      return { path: resolved, source: 'setting' };
+    }
+    incompatiblePath = resolved;
   }
   if (jmeterHome) {
-    const inExt = findFeatherWandJarInDir(path.join(jmeterHome, 'lib', 'ext'));
+    const extDir = path.join(jmeterHome, 'lib', 'ext');
+    const inExt = findFeatherWandJarInDir(extDir);
     if (inExt) {
       return { path: inExt, source: 'jmeter-ext' };
     }
+    incompatiblePath ??= findAnyFeatherWandJarInDir(extDir) ?? undefined;
   }
   const bootstrapped = findFeatherWandJarInDir(BOOTSTRAPPED_JAR_DIR);
   if (bootstrapped) {
     return { path: bootstrapped, source: 'bootstrapped' };
   }
-  return { path: null, source: 'missing' };
+  incompatiblePath ??= findAnyFeatherWandJarInDir(BOOTSTRAPPED_JAR_DIR) ?? undefined;
+  return { path: null, source: 'missing', incompatiblePath };
 }
 
 export async function inspectRuntime(prefs: RuntimePreferences): Promise<RuntimeStatus> {
@@ -101,7 +137,13 @@ export async function inspectRuntime(prefs: RuntimePreferences): Promise<Runtime
     issues.push('Apache JMeter 5.6.3+ was not found. Select an existing JMETER_HOME or bootstrap JMeter 5.6.3.');
   }
   if (!jar.path) {
-    issues.push('Feather Wand JAR (jmeter-agent-*.jar) was not found. Download it via Bootstrap or set featherWand.daemonJarPath.');
+    if (jar.incompatiblePath) {
+      issues.push(
+        `Found ${path.basename(jar.incompatiblePath)}, but it does not contain FeatherWandDaemonMain (headless daemon support). Install a daemon-capable Feather Wand JAR or set featherWand.daemonJarPath.`,
+      );
+    } else {
+      issues.push('Feather Wand JAR (jmeter-agent-*.jar) was not found. Download it via Bootstrap or set featherWand.daemonJarPath.');
+    }
   }
 
   return {

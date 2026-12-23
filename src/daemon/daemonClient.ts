@@ -112,16 +112,10 @@ export class DaemonClient {
         let buffer = '';
         res.setEncoding('utf8');
         res.on('data', (chunk: string) => {
-          buffer += chunk;
-          let boundary = buffer.indexOf('\n\n');
-          while (boundary >= 0) {
-            const rawBlock = buffer.slice(0, boundary);
-            buffer = buffer.slice(boundary + 2);
-            const event = parseSseBlock(rawBlock);
-            if (event) {
-              onEvent(event);
-            }
-            boundary = buffer.indexOf('\n\n');
+          const { events, rest } = consumeSseBuffer(buffer + chunk);
+          buffer = rest;
+          for (const event of events) {
+            onEvent(event);
           }
         });
         res.on('end', () => {
@@ -317,6 +311,23 @@ export class DaemonClient {
       params,
     });
   }
+}
+
+export function consumeSseBuffer(buffer: string): { events: SseEvent[]; rest: string } {
+  const normalized = buffer.replace(/\r\n/g, '\n').replace(/\r(?=[^\n])/g, '\n');
+  const events: SseEvent[] = [];
+  let remaining = normalized;
+  let boundary = remaining.indexOf('\n\n');
+  while (boundary >= 0) {
+    const rawBlock = remaining.slice(0, boundary);
+    remaining = remaining.slice(boundary + 2);
+    const event = parseSseBlock(rawBlock);
+    if (event) {
+      events.push(event);
+    }
+    boundary = remaining.indexOf('\n\n');
+  }
+  return { events, rest: remaining };
 }
 
 export function parseSseBlock(block: string): SseEvent | null {

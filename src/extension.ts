@@ -27,11 +27,42 @@ const EMPTY_JMX_TEMPLATE = `<?xml version="1.0" encoding="UTF-8"?>
 </jmeterTestPlan>
 `;
 
+/**
+ * Reads only user/global configuration values so untrusted workspace
+ * `.vscode/settings.json` files cannot redirect executable/runtime paths.
+ */
+function getGlobalString(cfg: vscode.WorkspaceConfiguration, key: string, fallback = ''): string {
+  const inspected = cfg.inspect<string>(key);
+  return (inspected?.globalValue ?? inspected?.defaultValue ?? fallback).trim();
+}
+
+function resolveActiveJmxTarget(): { fsPath: string; document?: vscode.TextDocument } | null {
+  const activeDoc = vscode.window.activeTextEditor?.document;
+  if (activeDoc && activeDoc.uri.scheme === 'file' && activeDoc.uri.fsPath.toLowerCase().endsWith('.jmx')) {
+    return { fsPath: activeDoc.uri.fsPath, document: activeDoc };
+  }
+  const activeTab = vscode.window.tabGroups.activeTabGroup?.activeTab;
+  const input = activeTab?.input;
+  if (
+    (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText) &&
+    input.uri.scheme === 'file' &&
+    input.uri.fsPath.toLowerCase().endsWith('.jmx')
+  ) {
+    const resolvedPath = path.resolve(input.uri.fsPath);
+    const openDoc = vscode.workspace.textDocuments.find(
+      (d) => d.uri.scheme === 'file' && path.resolve(d.uri.fsPath) === resolvedPath,
+    );
+    return { fsPath: input.uri.fsPath, document: openDoc };
+  }
+  return null;
+}
+
 export function activate(context: vscode.ExtensionContext) {
   const output = vscode.window.createOutputChannel('Feather Wand');
   const daemonProcess = new DaemonProcess();
   let daemonClient: DaemonClient | undefined;
   let daemonStartPromise: Promise<DaemonClient> | undefined;
+  let editorProvider: JmxAgentViewProvider | undefined;
 
   const sidebar = new FeatherWandSidebarProvider();
   const sidebarView = vscode.window.createTreeView('featherWand.sidebar', { treeDataProvider: sidebar });
@@ -40,9 +71,9 @@ export function activate(context: vscode.ExtensionContext) {
   const getPrefs = () => {
     const cfg = vscode.workspace.getConfiguration('featherWand');
     return {
-      jmeterHome: cfg.get<string>('jmeterHome', ''),
-      daemonJarPath: cfg.get<string>('daemonJarPath', ''),
-      javaPath: cfg.get<string>('javaPath', ''),
+      jmeterHome: getGlobalString(cfg, 'jmeterHome', ''),
+      daemonJarPath: getGlobalString(cfg, 'daemonJarPath', ''),
+      javaPath: getGlobalString(cfg, 'javaPath', ''),
     };
   };
 
@@ -54,7 +85,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   const bootstrapAll = async (onProgress?: (msg: string, pct?: number) => void): Promise<RuntimeStatus> => {
     const cfg = vscode.workspace.getConfiguration('featherWand');
-    const releaseRepo = cfg.get<string>('releaseRepo', 'QAInsights/jmeter-ai');
+    const releaseRepo = getGlobalString(cfg, 'releaseRepo', 'QAInsights/jmeter-ai') || 'QAInsights/jmeter-ai';
     const status = await getRuntimeStatus();
 
     await vscode.window.withProgress(
@@ -87,6 +118,16 @@ export function activate(context: vscode.ExtensionContext) {
     return getRuntimeStatus();
   };
 
+  const resetDaemonAndReconnect = async (): Promise<RuntimeStatus> => {
+    await daemonProcess.stop();
+    daemonClient = undefined;
+    const status = await getRuntimeStatus();
+    if (editorProvider) {
+      await editorProvider.reconnectAll();
+    }
+    return status;
+  };
+
   const selectJMeterHome = async (): Promise<RuntimeStatus> => {
     const picked = await vscode.window.showOpenDialog({
       canSelectFiles: false,
@@ -100,8 +141,7 @@ export function activate(context: vscode.ExtensionContext) {
         picked[0].fsPath,
         vscode.ConfigurationTarget.Global,
       );
-      await daemonProcess.stop();
-      daemonClient = undefined;
+      return resetDaemonAndReconnect();
     }
     return getRuntimeStatus();
   };
@@ -120,8 +160,7 @@ export function activate(context: vscode.ExtensionContext) {
         picked[0].fsPath,
         vscode.ConfigurationTarget.Global,
       );
-      await daemonProcess.stop();
-      daemonClient = undefined;
+      return resetDaemonAndReconnect();
     }
     return getRuntimeStatus();
   };
@@ -168,6 +207,35 @@ export function activate(context: vscode.ExtensionContext) {
     return daemonStartPromise;
   };
 
+  const ensurePlanActiveOnDaemon = async (
+    planPath: string,
+    openDoc?: vscode.TextDocument,
+  ): Promise<DaemonClient> => {
+    const resolvedPlan = path.resolve(planPath);
+    const client = await ensureDaemon(resolvedPlan);
+    const doc =
+      openDoc ??
+      vscode.workspace.textDocuments.find(
+        (d) => d.uri.scheme === 'file' && path.resolve(d.uri.fsPath) === resolvedPlan,
+      );
+    const current = await client.getPlan(false);
+    const matchesCurrent =
+      current.planPath !== null && path.resolve(current.planPath) === resolvedPlan;
+
+    if (doc && doc.isDirty && doc.getText().trim().length > 0) {
+      await client.reloadPlan(doc.getText(), resolvedPlan, true);
+    } else if (!matchesCurrent) {
+      if (doc && doc.getText().trim().length > 0) {
+        await client.reloadPlan(doc.getText(), resolvedPlan, doc.isDirty);
+      } else if (fs.existsSync(resolvedPlan)) {
+        await client.openPlan(resolvedPlan);
+      } else {
+        throw new Error(`Test plan not found: ${resolvedPlan}`);
+      }
+    }
+    return client;
+  };
+
   const copyMcpConfig = async () => {
     const client = await ensureDaemon().catch((err) => {
       vscode.window.showErrorMessage(`Feather Wand daemon could not start: ${err.message}`);
@@ -192,7 +260,7 @@ export function activate(context: vscode.ExtensionContext) {
     }
   };
 
-  const editorProvider = new JmxAgentViewProvider(context, {
+  editorProvider = new JmxAgentViewProvider(context, {
     getRuntimeStatus,
     ensureDaemon,
     getDaemonClient: () => daemonClient,
@@ -206,9 +274,11 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.window.registerCustomEditorProvider(JmxAgentViewProvider.viewType, editorProvider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    vscode.workspace.registerFileSystemProvider(GROOVY_SCHEME, new GroovyScriptProvider(() => daemonClient), {
-      isCaseSensitive: true,
-    }),
+    vscode.workspace.registerFileSystemProvider(
+      GROOVY_SCHEME,
+      new GroovyScriptProvider((planPath) => ensurePlanActiveOnDaemon(planPath)),
+      { isCaseSensitive: true },
+    ),
     mcpProvider,
   );
 
@@ -242,11 +312,16 @@ export function activate(context: vscode.ExtensionContext) {
       await vscode.commands.executeCommand('vscode.openWith', target, JmxAgentViewProvider.viewType);
     }),
     vscode.commands.registerCommand('featherWand.runSmokeTest', async () => {
+      const target = resolveActiveJmxTarget();
+      if (!target) {
+        vscode.window.showWarningMessage('Open a .jmx test plan before running a headless smoke test.');
+        return;
+      }
       try {
-        const client = await ensureDaemon();
+        const client = await ensurePlanActiveOnDaemon(target.fsPath, target.document);
         const res = await client.runSmoke(1, 1, 60);
         vscode.window.showInformationMessage(
-          `Feather Wand Smoke Test: ${res.passed}/${res.totalSamples} passed (${res.elapsedMs} ms)`,
+          `Feather Wand Smoke Test (${path.basename(target.fsPath)}): ${res.passed}/${res.totalSamples} passed (${res.elapsedMs} ms)`,
         );
       } catch (err) {
         vscode.window.showErrorMessage(`Smoke test failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -278,7 +353,10 @@ export function activate(context: vscode.ExtensionContext) {
         return;
       }
       if (action.id === 'bootstrap') {
-        await bootstrapAll();
+        const updated = await bootstrapAll();
+        if (updated.ready) {
+          await resetDaemonAndReconnect();
+        }
       } else if (action.id === 'jmeterHome') {
         await selectJMeterHome();
       } else if (action.id === 'jar') {
@@ -286,7 +364,7 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }),
     vscode.commands.registerCommand('featherWand.connectProvider', () => {
-      editorProvider.broadcast({ type: 'openProviderSetup' });
+      editorProvider?.broadcast({ type: 'openProviderSetup' });
     }),
     vscode.commands.registerCommand('featherWand.copyMcpConfig', copyMcpConfig),
   );

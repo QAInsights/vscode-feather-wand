@@ -5,6 +5,7 @@ import * as https from 'node:https';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { isDaemonCapableJar } from './jarInspector';
 import {
   BOOTSTRAPPED_JAR_DIR,
   BOOTSTRAPPED_JMETER_HOME,
@@ -231,14 +232,26 @@ export async function bootstrapFeatherWandJar(
 
   await fs.promises.mkdir(targetDir, { recursive: true });
   const destPath = path.join(targetDir, jarAsset.name);
+  const stagedPath = `${destPath}.staging-${Date.now()}`;
   onProgress?.(`Downloading ${jarAsset.name}...`, 15);
-  await downloadAndVerify({
-    url: jarAsset.browser_download_url,
-    destPath,
-    expectedSha256,
-    onProgress,
-    signal,
-  });
+  try {
+    await downloadAndVerify({
+      url: jarAsset.browser_download_url,
+      destPath: stagedPath,
+      expectedSha256,
+      onProgress,
+      signal,
+    });
+    if (!isDaemonCapableJar(stagedPath)) {
+      throw new Error(
+        `Downloaded ${jarAsset.name} from ${releaseRepo}, but it does not contain FeatherWandDaemonMain (headless daemon support). Build or install a daemon-capable release and set featherWand.daemonJarPath.`,
+      );
+    }
+    await fs.promises.rename(stagedPath, destPath);
+  } catch (err) {
+    await fs.promises.rm(stagedPath, { force: true }).catch(() => {});
+    throw err;
+  }
   onProgress?.(`${jarAsset.name} ready.`, 100);
   return destPath;
 }

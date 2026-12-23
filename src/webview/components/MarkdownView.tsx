@@ -80,33 +80,88 @@ function isTableSeparator(line: string): boolean {
   return /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(line.trim());
 }
 
-/**
- * Lightweight, CSP-safe React Markdown renderer (no dangerouslySetInnerHTML).
- * Supports fenced code blocks, inline code, bold/italic, headings, lists,
- * blockquotes, and GFM tables.
- */
-export const MarkdownView: React.FC<MarkdownViewProps> = ({ text, onCopy }) => {
+export type MarkdownBlock =
+  | { type: 'code'; language: string; code: string }
+  | { type: 'heading'; level: 1 | 2 | 3 | 4; text: string }
+  | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'blockquote'; text: string }
+  | { type: 'ul'; items: string[] }
+  | { type: 'ol'; items: string[] }
+  | { type: 'paragraph'; lines: string[] };
+
+function matchFenceOpen(line: string): { tickCount: number; language: string } | null {
+  const match = line.match(/^(`{3,})([^\n]*)$/);
+  if (!match) {
+    return null;
+  }
+  const info = match[2].trim();
+  const language = info ? info.split(/\s+/)[0] : '';
+  return { tickCount: match[1].length, language };
+}
+
+function isFenceClose(line: string, minTicks: number): boolean {
+  const match = line.match(/^(`{3,})\s*$/);
+  return Boolean(match && match[1].length >= minTicks);
+}
+
+function matchHeading(line: string): { level: 1 | 2 | 3 | 4; text: string } | null {
+  const match = line.match(/^(#{1,4})\s+(.+)$/);
+  if (!match) {
+    return null;
+  }
+  return { level: match[1].length as 1 | 2 | 3 | 4, text: match[2] };
+}
+
+function isTableStart(lines: string[], idx: number): boolean {
+  return lines[idx].includes('|') && idx + 1 < lines.length && isTableSeparator(lines[idx + 1]);
+}
+
+function isBlockquote(line: string): boolean {
+  return line.startsWith('>');
+}
+
+function isUnorderedList(line: string): boolean {
+  return /^\s*[-*]\s+/.test(line);
+}
+
+function isOrderedList(line: string): boolean {
+  return /^\s*\d+\.\s+/.test(line);
+}
+
+function isBlockBoundary(lines: string[], idx: number): boolean {
+  const line = lines[idx];
+  return (
+    line.trim() === '' ||
+    matchFenceOpen(line) !== null ||
+    matchHeading(line) !== null ||
+    isTableStart(lines, idx) ||
+    isBlockquote(line) ||
+    isUnorderedList(line) ||
+    isOrderedList(line)
+  );
+}
+
+export function parseMarkdownBlocks(text: string): MarkdownBlock[] {
   const lines = text.split(/\r?\n/);
-  const blocks: React.ReactNode[] = [];
+  const blocks: MarkdownBlock[] = [];
   let i = 0;
 
   while (i < lines.length) {
     const line = lines[i];
 
-    // Fenced code block
-    const fenceMatch = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
-    if (fenceMatch) {
-      const lang = fenceMatch[1];
+    // Fenced code block (supports arbitrary info strings such as c#, c++, or multiword metadata)
+    const fence = matchFenceOpen(line);
+    if (fence) {
       const codeLines: string[] = [];
       i++;
-      while (i < lines.length && !/^```\s*$/.test(lines[i])) {
+      while (i < lines.length && !isFenceClose(lines[i], fence.tickCount)) {
         codeLines.push(lines[i]);
         i++;
       }
       if (i < lines.length) {
         i++;
       }
-      blocks.push(<CodeBlock key={`code-${i}`} language={lang} code={codeLines.join('\n')} onCopy={onCopy} />);
+      blocks.push({ type: 'code', language: fence.language, code: codeLines.join('\n') });
       continue;
     }
 
@@ -117,20 +172,15 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ text, onCopy }) => {
     }
 
     // Heading
-    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    const heading = matchHeading(line);
     if (heading) {
-      const level = heading[1].length;
-      const content = renderInline(heading[2], `h-${i}`);
-      if (level === 1) blocks.push(<h1 key={`h-${i}`}>{content}</h1>);
-      else if (level === 2) blocks.push(<h2 key={`h-${i}`}>{content}</h2>);
-      else if (level === 3) blocks.push(<h3 key={`h-${i}`}>{content}</h3>);
-      else blocks.push(<h4 key={`h-${i}`}>{content}</h4>);
+      blocks.push({ type: 'heading', level: heading.level, text: heading.text });
       i++;
       continue;
     }
 
     // Table
-    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+    if (isTableStart(lines, i)) {
       const headers = splitTableRow(line);
       const rows: string[][] = [];
       i += 2;
@@ -138,99 +188,132 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ text, onCopy }) => {
         rows.push(splitTableRow(lines[i]));
         i++;
       }
-      blocks.push(
-        <table key={`tbl-${i}`}>
-          <thead>
-            <tr>
-              {headers.map((h, ci) => (
-                <th key={`th-${ci}`}>{renderInline(h, `th-${i}-${ci}`)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, ri) => (
-              <tr key={`tr-${ri}`}>
-                {row.map((cell, ci) => (
-                  <td key={`td-${ci}`}>{renderInline(cell, `td-${i}-${ri}-${ci}`)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>,
-      );
+      blocks.push({ type: 'table', headers, rows });
       continue;
     }
 
     // Blockquote
-    if (line.startsWith('>')) {
+    if (isBlockquote(line)) {
       const quoteLines: string[] = [];
-      while (i < lines.length && lines[i].startsWith('>')) {
+      while (i < lines.length && isBlockquote(lines[i])) {
         quoteLines.push(lines[i].replace(/^>\s?/, ''));
         i++;
       }
-      blocks.push(<blockquote key={`bq-${i}`}>{renderInline(quoteLines.join(' '), `bq-${i}`)}</blockquote>);
+      blocks.push({ type: 'blockquote', text: quoteLines.join(' ') });
       continue;
     }
 
     // Unordered list
-    if (/^\s*[-*]\s+/.test(line)) {
+    if (isUnorderedList(line)) {
       const items: string[] = [];
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+      while (i < lines.length && isUnorderedList(lines[i])) {
         items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
         i++;
       }
-      blocks.push(
-        <ul key={`ul-${i}`}>
-          {items.map((item, li) => (
-            <li key={`li-${li}`}>{renderInline(item, `ul-${i}-${li}`)}</li>
-          ))}
-        </ul>,
-      );
+      blocks.push({ type: 'ul', items });
       continue;
     }
 
     // Ordered list
-    if (/^\s*\d+\.\s+/.test(line)) {
+    if (isOrderedList(line)) {
       const items: string[] = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+      while (i < lines.length && isOrderedList(lines[i])) {
         items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
         i++;
       }
-      blocks.push(
-        <ol key={`ol-${i}`}>
-          {items.map((item, li) => (
-            <li key={`oli-${li}`}>{renderInline(item, `ol-${i}-${li}`)}</li>
-          ))}
-        </ol>,
-      );
+      blocks.push({ type: 'ol', items });
       continue;
     }
 
-    // Paragraph
+    // Paragraph (guaranteed forward progress)
     const paraLines: string[] = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() !== '' &&
-      !/^```/.test(lines[i]) &&
-      !/^(#{1,4})\s+/.test(lines[i]) &&
-      !/^\s*[-*]\s+/.test(lines[i]) &&
-      !/^\s*\d+\.\s+/.test(lines[i]) &&
-      !lines[i].startsWith('>')
-    ) {
+    while (i < lines.length && !isBlockBoundary(lines, i)) {
       paraLines.push(lines[i]);
       i++;
     }
-    blocks.push(
-      <p key={`p-${i}`}>
-        {paraLines.map((pl, pi) => (
-          <React.Fragment key={`pl-${pi}`}>
-            {pi > 0 && <br />}
-            {renderInline(pl, `p-${i}-${pi}`)}
-          </React.Fragment>
-        ))}
-      </p>,
-    );
+    if (paraLines.length === 0) {
+      paraLines.push(lines[i]);
+      i++;
+    }
+    blocks.push({ type: 'paragraph', lines: paraLines });
   }
 
-  return <div className="fw-md">{blocks}</div>;
+  return blocks;
+}
+
+/**
+ * Lightweight, CSP-safe React Markdown renderer (no dangerouslySetInnerHTML).
+ * Supports fenced code blocks, inline code, bold/italic, headings, lists,
+ * blockquotes, and GFM tables.
+ */
+export const MarkdownView: React.FC<MarkdownViewProps> = ({ text, onCopy }) => {
+  const parsed = parseMarkdownBlocks(text);
+
+  return (
+    <div className="fw-md">
+      {parsed.map((block, idx) => {
+        switch (block.type) {
+          case 'code':
+            return <CodeBlock key={`code-${idx}`} language={block.language} code={block.code} onCopy={onCopy} />;
+          case 'heading': {
+            const content = renderInline(block.text, `h-${idx}`);
+            if (block.level === 1) return <h1 key={`h-${idx}`}>{content}</h1>;
+            if (block.level === 2) return <h2 key={`h-${idx}`}>{content}</h2>;
+            if (block.level === 3) return <h3 key={`h-${idx}`}>{content}</h3>;
+            return <h4 key={`h-${idx}`}>{content}</h4>;
+          }
+          case 'table':
+            return (
+              <table key={`tbl-${idx}`}>
+                <thead>
+                  <tr>
+                    {block.headers.map((h, ci) => (
+                      <th key={`th-${ci}`}>{renderInline(h, `th-${idx}-${ci}`)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, ri) => (
+                    <tr key={`tr-${ri}`}>
+                      {row.map((cell, ci) => (
+                        <td key={`td-${ci}`}>{renderInline(cell, `td-${idx}-${ri}-${ci}`)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            );
+          case 'blockquote':
+            return <blockquote key={`bq-${idx}`}>{renderInline(block.text, `bq-${idx}`)}</blockquote>;
+          case 'ul':
+            return (
+              <ul key={`ul-${idx}`}>
+                {block.items.map((item, li) => (
+                  <li key={`li-${li}`}>{renderInline(item, `ul-${idx}-${li}`)}</li>
+                ))}
+              </ul>
+            );
+          case 'ol':
+            return (
+              <ol key={`ol-${idx}`}>
+                {block.items.map((item, li) => (
+                  <li key={`oli-${li}`}>{renderInline(item, `ol-${idx}-${li}`)}</li>
+                ))}
+              </ol>
+            );
+          case 'paragraph':
+            return (
+              <p key={`p-${idx}`}>
+                {block.lines.map((pl, pi) => (
+                  <React.Fragment key={`pl-${pi}`}>
+                    {pi > 0 && <br />}
+                    {renderInline(pl, `p-${idx}-${pi}`)}
+                  </React.Fragment>
+                ))}
+              </p>
+            );
+        }
+      })}
+    </div>
+  );
 };
