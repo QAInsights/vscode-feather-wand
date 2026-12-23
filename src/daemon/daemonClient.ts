@@ -282,15 +282,18 @@ export class DaemonClient {
   }
 
   scanCorrelation() {
-    return this.request<{ candidates: import('./types').CorrelationCandidateItem[] }>(
+    return this.request<{ scanId?: string; candidates: import('./types').CorrelationCandidateItem[] }>(
       'POST',
       '/api/v1/plan/correlate/scan',
       {},
     );
   }
 
-  applyCorrelation(indices: number[]) {
-    return this.request<{ applied: number }>('POST', '/api/v1/plan/correlate/apply', { indices });
+  applyCorrelation(indices: number[], scanId?: string) {
+    return this.request<{ applied: number }>('POST', '/api/v1/plan/correlate/apply', {
+      indices,
+      ...(scanId ? { scanId } : {}),
+    });
   }
 
   getRecordStatus() {
