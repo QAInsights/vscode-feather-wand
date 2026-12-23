@@ -178,8 +178,6 @@ select:focus-visible,
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  background: var(--fw-accent-soft);
-  color: var(--fw-link);
 }
 
 .fw-version-pill {
@@ -632,9 +630,6 @@ select:focus-visible,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--fw-accent-soft);
-  color: var(--fw-link);
-  border: 1px solid var(--fw-border);
 }
 
 .fw-welcome h1 {

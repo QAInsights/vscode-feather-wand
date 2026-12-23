@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ElementCategory } from '../../daemon/types';
+import featherWandPng from '../assets/feather-wand-48.png';
 
 interface IconProps {
   size?: number;
@@ -21,17 +22,16 @@ const base = (size = 15, className?: string) => ({
 });
 
 export const FeatherWandIcon: React.FC<IconProps> = ({ size = 16, className }) => (
-  <svg {...base(size, className)}>
-    <path d="M15 4V2" />
-    <path d="M15 16v-2" />
-    <path d="M8 9h2" />
-    <path d="M20 9h2" />
-    <path d="M17.8 11.8 19 13" />
-    <path d="M15 9h.01" />
-    <path d="M17.8 6.2 19 5" />
-    <path d="m3 21 9-9" />
-    <path d="M12.2 6.2 11 5" />
-  </svg>
+  <img
+    src={featherWandPng}
+    width={size}
+    height={size}
+    alt=""
+    aria-hidden="true"
+    className={className}
+    style={{ display: 'block', flex: 'none' }}
+    draggable={false}
+  />
 );
 
 export const SidebarIcon: React.FC<IconProps> = ({ size = 15, className }) => (

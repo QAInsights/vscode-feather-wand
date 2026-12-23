@@ -26,6 +26,7 @@ const webviewConfig = {
   sourcemap: true,
   loader: {
     '.svg': 'text',
+    '.png': 'dataurl',
   },
   logLevel: 'info',
 };
@@ -41,6 +42,7 @@ const standaloneUiConfig = {
   sourcemap: true,
   loader: {
     '.svg': 'text',
+    '.png': 'dataurl',
   },
   logLevel: 'info',
 };
