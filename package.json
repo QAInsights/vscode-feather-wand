@@ -1,0 +1,241 @@
+{
+  "name": "feather-wand-jmeter",
+  "displayName": "Feather Wand — JMeter AI Agent",
+  "description": "Build, debug, review, and run Apache JMeter test plans with Feather Wand Agent View directly inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "qainsights",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/QAInsights/vscode-feather-wand"
+  },
+  "homepage": "https://jmeter.ai",
+  "bugs": {
+    "url": "https://github.com/QAInsights/vscode-feather-wand/issues"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Testing",
+    "AI",
+    "Visualization"
+  ],
+  "keywords": [
+    "jmeter",
+    "jmx",
+    "load testing",
+    "performance testing",
+    "ai agent",
+    "mcp",
+    "feather wand"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onCustomEditor:featherWand.agentView",
+    "onLanguage:jmx",
+    "workspaceContains:**/*.jmx",
+    "onCommand:featherWand.openAgentView",
+    "onCommand:featherWand.openRawXml",
+    "onCommand:featherWand.newTestPlan",
+    "onCommand:featherWand.runSmokeTest",
+    "onCommand:featherWand.configureRuntime",
+    "onCommand:featherWand.connectProvider",
+    "onCommand:featherWand.copyMcpConfig"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "jmx",
+        "aliases": [
+          "JMeter Test Plan",
+          "JMX"
+        ],
+        "extensions": [
+          ".jmx"
+        ],
+        "firstLine": "<jmeterTestPlan"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "featherWand.agentView",
+        "displayName": "Feather Wand Agent View",
+        "selector": [
+          {
+            "filenamePattern": "*.jmx"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "featherWand",
+          "title": "Feather Wand",
+          "icon": "media/feather-wand.svg"
+        }
+      ]
+    },
+    "views": {
+      "featherWand": [
+        {
+          "id": "featherWand.sidebar",
+          "name": "Test Plans & Runtime"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "featherWand.openAgentView",
+        "title": "Feather Wand: Open Agent View",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "featherWand.openRawXml",
+        "title": "Feather Wand: Open Raw .jmx XML",
+        "icon": "$(code)"
+      },
+      {
+        "command": "featherWand.newTestPlan",
+        "title": "Feather Wand: New JMeter Test Plan",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "featherWand.runSmokeTest",
+        "title": "Feather Wand: Run Headless Smoke Test",
+        "icon": "$(play)"
+      },
+      {
+        "command": "featherWand.configureRuntime",
+        "title": "Feather Wand: Configure JMeter Home / Bootstrap Runtime",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "featherWand.connectProvider",
+        "title": "Feather Wand: Connect AI Provider",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "featherWand.copyMcpConfig",
+        "title": "Feather Wand: Copy Headless MCP Configuration",
+        "icon": "$(copy)"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "featherWand.openAgentView",
+          "when": "resourceExtname == .jmx",
+          "group": "navigation"
+        },
+        {
+          "command": "featherWand.openRawXml",
+          "when": "resourceExtname == .jmx",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "featherWand.openAgentView",
+          "when": "resourceExtname == .jmx && activeCustomEditorId != featherWand.agentView",
+          "group": "navigation"
+        },
+        {
+          "command": "featherWand.openRawXml",
+          "when": "activeCustomEditorId == featherWand.agentView",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "featherWand.newTestPlan",
+          "when": "view == featherWand.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "featherWand.configureRuntime",
+          "when": "view == featherWand.sidebar",
+          "group": "navigation"
+        }
+      ]
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "featherWand.mcpServer",
+        "label": "Feather Wand JMeter MCP"
+      }
+    ],
+    "configuration": {
+      "title": "Feather Wand",
+      "properties": {
+        "featherWand.jmeterHome": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Path to an existing Apache JMeter 5.6.3+ directory (User setting only). Leave empty to use JMETER_HOME or the auto-bootstrapped runtime in ~/.jmeter-ai/runtime/apache-jmeter-5.6.3."
+        },
+        "featherWand.daemonJarPath": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Optional path to a jmeter-agent-*.jar built from QAInsights/jmeter-ai (User setting only). Leave empty to check $JMETER_HOME/lib/ext or ~/.jmeter-ai/runtime/feather-wand."
+        },
+        "featherWand.javaPath": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Optional path to a Java 17+ executable (User setting only). Leave empty to auto-detect from JAVA_HOME and PATH."
+        },
+        "featherWand.autoBootstrap": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically download and SHA-512 verify Apache JMeter 5.6.3 and the latest Feather Wand JAR when no local runtime is found."
+        },
+        "featherWand.defaultReviewMode": {
+          "type": "string",
+          "enum": [
+            "review",
+            "auto-edits",
+            "full-auto"
+          ],
+          "default": "review",
+          "description": "Default Agent Mode approval policy for test-plan edits."
+        },
+        "featherWand.enableMcpServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose the headless Feather Wand daemon's 24+ JMeter tools over loopback Streamable HTTP MCP."
+        },
+        "featherWand.releaseRepo": {
+          "type": "string",
+          "scope": "application",
+          "default": "QAInsights/jmeter-ai",
+          "description": "GitHub repository (owner/repo) used when bootstrapping the Feather Wand JAR (User setting only)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/vscode": "^1.96.0",
+    "@vscode/vsce": "^3.2.2",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

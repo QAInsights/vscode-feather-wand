@@ -1,0 +1,934 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  ConfirmRequest,
+  CorrelationCandidateItem,
+  ElementDetails,
+  LoadedSession,
+  ModelsResponse,
+  PlanSnapshot,
+  PromptItem,
+  ProvidersResponse,
+  QuestionRequest,
+  QuickReplyItem,
+  RecordStatus,
+  ReviewRequest,
+  RuntimeStatus,
+  SessionsResponse,
+  SmokeRunSnapshot,
+  SpendStatus,
+  UsageSnapshot,
+  WorkloadResult,
+} from '../daemon/types';
+import { createAutoBridge, type HostBridge, type HostMessage } from './bridge/hostBridge';
+import { Composer } from './components/Composer';
+import { CorrelationModal } from './components/CorrelationModal';
+import { HeaderBar } from './components/HeaderBar';
+import { ModelPickerModal } from './components/ModelPickerModal';
+import { PlanPeekPanel } from './components/PlanPeekPanel';
+import { ProviderSetupModal, type ProviderTestResult } from './components/ProviderSetupModal';
+import { RecordModal } from './components/RecordModal';
+import { RuntimeSetupModal } from './components/RuntimeSetupModal';
+import { SessionSidebar } from './components/SessionSidebar';
+import { SpendLimitModal } from './components/SpendLimitModal';
+import { TranscriptView } from './components/TranscriptView';
+import { WelcomeView } from './components/WelcomeView';
+import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
+import { CloseIcon } from './components/Icons';
+import type {
+  ChatMode,
+  PendingAttachment,
+  PreflightFinding,
+  ReviewMode,
+  TranscriptEntry,
+} from './webviewTypes';
+
+const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+export interface AppProps {
+  bridge?: HostBridge;
+}
+
+export const App: React.FC<AppProps> = ({ bridge }) => {
+  const activeBridge = useMemo(() => bridge ?? createAutoBridge(), [bridge]);
+
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [peekOpen, setPeekOpen] = useState(true);
+
+  const [version, setVersion] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [bannerError, setBannerError] = useState('');
+  const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
+  const [plan, setPlan] = useState<PlanSnapshot | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [elementDetails, setElementDetails] = useState<ElementDetails | null>(null);
+
+  const [modelsResponse, setModelsResponse] = useState<ModelsResponse | null>(null);
+  const [selectedModelId, setSelectedModelId] = useState('free:feather-wand');
+  const [thinkingEnabled, setThinkingEnabled] = useState(false);
+  const [thinkingEffort, setThinkingEffort] = useState('medium');
+
+  const [providersResponse, setProvidersResponse] = useState<ProvidersResponse | null>(null);
+  const [providerTestResult, setProviderTestResult] = useState<ProviderTestResult | null>(null);
+  const [sessions, setSessions] = useState<SessionsResponse | null>(null);
+  const [quickReplies, setQuickReplies] = useState<QuickReplyItem[]>([]);
+  const [prompts, setPrompts] = useState<PromptItem[]>([]);
+
+  const [mode, setMode] = useState<ChatMode>('chat');
+  const [reviewMode, setReviewMode] = useState<ReviewMode>('review');
+  const [entries, setEntries] = useState<TranscriptEntry[]>([]);
+  const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [usage, setUsage] = useState<UsageSnapshot | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [smokeRunning, setSmokeRunning] = useState(false);
+  const [preflightFindings, setPreflightFindings] = useState<PreflightFinding[] | null>(null);
+
+  const [modelPickerOpen, setModelPickerOpen] = useState(false);
+  const [providerModalOpen, setProviderModalOpen] = useState(false);
+  const [runtimeModalOpen, setRuntimeModalOpen] = useState(false);
+
+  const [recordModalOpen, setRecordModalOpen] = useState(false);
+  const [recordStatus, setRecordStatus] = useState<RecordStatus | null>(null);
+  const [recordOwnedByPlan, setRecordOwnedByPlan] = useState(false);
+
+  const [workloadModalOpen, setWorkloadModalOpen] = useState(false);
+  const [workloadResult, setWorkloadResult] = useState<WorkloadResult | null>(null);
+  const [workloadCalculating, setWorkloadCalculating] = useState(false);
+
+  const [correlationModalOpen, setCorrelationModalOpen] = useState(false);
+  const [correlationCandidates, setCorrelationCandidates] = useState<CorrelationCandidateItem[]>([]);
+  const [correlationScanning, setCorrelationScanning] = useState(false);
+  const [correlationApplied, setCorrelationApplied] = useState<number | null>(null);
+
+  const [spendModalOpen, setSpendModalOpen] = useState(false);
+  const [spendStatus, setSpendStatus] = useState<SpendStatus | null>(null);
+
+  const [bootstrapping, setBootstrapping] = useState(false);
+  const [bootstrapMsg, setBootstrapMsg] = useState('');
+  const [bootstrapPct, setBootstrapPct] = useState<number | null>(null);
+
+  const post = useCallback(
+    (msg: HostMessage) => {
+      activeBridge.postMessage(msg);
+    },
+    [activeBridge],
+  );
+
+  const selectedModel = useMemo(
+    () => modelsResponse?.models.find((m) => m.id === selectedModelId) ?? null,
+    [modelsResponse, selectedModelId],
+  );
+
+  const lastSuggestion = useMemo(() => {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i].role === 'assistant' && !entries[i].streaming) {
+        return entries[i].suggestions?.[0] ?? '';
+      }
+    }
+    return '';
+  }, [entries]);
+
+  const elementDetailsRef = useRef<ElementDetails | null>(null);
+  elementDetailsRef.current = elementDetails;
+  const planRef = useRef<PlanSnapshot | null>(null);
+  planRef.current = plan;
+  const modeRef = useRef<ChatMode>(mode);
+  modeRef.current = mode;
+  const reviewModeRef = useRef<ReviewMode>(reviewMode);
+  reviewModeRef.current = reviewMode;
+  const selectedModelIdRef = useRef(selectedModelId);
+  selectedModelIdRef.current = selectedModelId;
+
+  const updateTurn = useCallback(
+    (turnId: string | undefined, updater: (entry: TranscriptEntry) => TranscriptEntry) => {
+      setEntries((prev) => {
+        let idx = turnId
+          ? prev.findIndex((e) => e.role === 'assistant' && e.turnId === turnId)
+          : (() => {
+              for (let i = prev.length - 1; i >= 0; i--) {
+                if (prev[i].role === 'assistant') return i;
+              }
+              return -1;
+            })();
+        if (idx < 0 && turnId) {
+          for (let i = prev.length - 1; i >= 0; i--) {
+            if (prev[i].role === 'assistant' && prev[i].streaming && !prev[i].turnId) {
+              idx = i;
+              break;
+            }
+          }
+        }
+        if (idx >= 0) {
+          const next = prev.slice();
+          const current = turnId && !next[idx].turnId ? { ...next[idx], turnId } : next[idx];
+          next[idx] = updater(current);
+          return next;
+        }
+        const created: TranscriptEntry = {
+          id: uid(),
+          role: 'assistant',
+          turnId,
+          text: '',
+          streaming: true,
+        };
+        return [...prev, updater(created)];
+      });
+    },
+    [],
+  );
+
+  const handleSse = useCallback(
+    (eventType: string, data: Record<string, unknown>) => {
+      const turnId = typeof data.turnId === 'string' ? data.turnId : undefined;
+      switch (eventType) {
+        case 'plan_changed':
+          setPlan(data as unknown as PlanSnapshot);
+          break;
+        case 'record_state':
+          setRecordStatus(data as unknown as RecordStatus);
+          break;
+        case 'record_progress': {
+          const line = String(data.text ?? '');
+          if (!line) break;
+          setRecordStatus((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  state: String(data.state ?? prev.state),
+                  sampleCount: typeof data.sampleCount === 'number' ? data.sampleCount : prev.sampleCount,
+                  progress: [...prev.progress, line].slice(-80),
+                }
+              : prev,
+          );
+          break;
+        }
+        case 'chat_started':
+          setBusy(true);
+          setBannerError('');
+          updateTurn(turnId, (e) => ({ ...e, streaming: true, turnId }));
+          break;
+        case 'chat_token': {
+          const chunk = String(data.text ?? '');
+          if (!chunk) break;
+          updateTurn(turnId, (e) => ({ ...e, text: `${e.text}${chunk}`, streaming: true }));
+          break;
+        }
+        case 'chat_reasoning': {
+          const thought = String(data.text ?? '');
+          if (!thought) break;
+          updateTurn(turnId, (e) => ({
+            ...e,
+            reasoning: `${e.reasoning ?? ''}${thought}`,
+            streaming: true,
+          }));
+          break;
+        }
+        case 'routing_notice': {
+          const route = String(data.route ?? '');
+          const focused = Number(data.focusedTools ?? 0);
+          const total = Number(data.totalTools ?? 0);
+          updateTurn(turnId, (e) => ({
+            ...e,
+            routingNotice: `Routed to ${route} (${focused}/${total} tools focused)`,
+          }));
+          break;
+        }
+        case 'triage_notice': {
+          const summary = String(data.summary ?? '');
+          if (!summary) break;
+          updateTurn(turnId, (e) => ({ ...e, triageNotice: summary }));
+          break;
+        }
+        case 'tool_started': {
+          const id = String(data.id ?? uid());
+          const name = String(data.name ?? 'tool');
+          const args = (data.arguments as Record<string, unknown>) ?? undefined;
+          updateTurn(turnId, (e) => ({
+            ...e,
+            tools: [...(e.tools ?? []), { id, name, arguments: args, status: 'running' }],
+          }));
+          break;
+        }
+        case 'tool_progress': {
+          const progress = String(data.text ?? '');
+          if (!progress) break;
+          updateTurn(turnId, (e) => {
+            const tools = (e.tools ?? []).slice();
+            if (tools.length > 0) {
+              const last = tools.length - 1;
+              tools[last] = { ...tools[last], progress };
+            }
+            return { ...e, tools };
+          });
+          break;
+        }
+        case 'tool_completed': {
+          const id = String(data.id ?? '');
+          const isError = Boolean(data.isError);
+          const content = String(data.content ?? '');
+          updateTurn(turnId, (e) => ({
+            ...e,
+            tools: (e.tools ?? []).map((t) =>
+              t.id === id ? { ...t, status: isError ? 'error' : 'ok', content } : t,
+            ),
+          }));
+          break;
+        }
+        case 'review_requested': {
+          const req = data as unknown as ReviewRequest;
+          updateTurn(turnId, (e) => ({
+            ...e,
+            review: { request: req, status: 'pending' },
+          }));
+          break;
+        }
+        case 'review_completed': {
+          const proposalId = String(data.proposalId ?? '');
+          const status = String(data.status ?? '');
+          const appliedCount = Number(data.appliedCount ?? 0);
+          const canUndo = Boolean(data.canUndo);
+          setEntries((prev) =>
+            prev.map((e) => {
+              if (e.review?.request.proposalId !== proposalId) return e;
+              return {
+                ...e,
+                review: {
+                  ...e.review,
+                  status: status === 'APPLIED' ? 'applied' : 'rejected',
+                  appliedCount,
+                  canUndo,
+                },
+              };
+            }),
+          );
+          break;
+        }
+        case 'question_requested': {
+          const req = data as unknown as QuestionRequest;
+          updateTurn(turnId, (e) => ({
+            ...e,
+            question: { request: req, status: 'pending' },
+          }));
+          break;
+        }
+        case 'confirm_requested': {
+          const req = data as unknown as ConfirmRequest;
+          updateTurn(turnId, (e) => ({
+            ...e,
+            confirm: { request: req, status: 'pending' },
+          }));
+          break;
+        }
+        case 'smoke_run': {
+          const run = data as unknown as SmokeRunSnapshot;
+          if (turnId) {
+            updateTurn(turnId, (e) => ({ ...e, smokeRun: run }));
+          } else {
+            setEntries((prev) => [
+              ...prev,
+              { id: uid(), role: 'assistant', text: '', smokeRun: run, streaming: false },
+            ]);
+          }
+          break;
+        }
+        case 'chat_completed': {
+          // Replace streamed buffer cleanly with data.text and strip any trailing
+          // <next>...</next> follow-up tags that survived daemon-side parsing
+          // (only at the end of the reply so literal XML in prose/code blocks is preserved).
+          const rawText = String(data.text ?? '');
+          const suggestions = Array.isArray(data.suggestions) ? data.suggestions.map(String) : [];
+          const finalText = rawText
+            .replace(/(?:\s*<next>[\s\S]*?<\/next>)+\s*$/i, (block) => {
+              for (const match of block.matchAll(/<next>([\s\S]*?)<\/next>/gi)) {
+                const trimmed = match[1].trim();
+                if (trimmed && !suggestions.includes(trimmed)) {
+                  suggestions.push(trimmed);
+                }
+              }
+              return '';
+            })
+            .trimEnd();
+          const error = typeof data.error === 'string' ? data.error : undefined;
+          if (data.usage) {
+            setUsage(data.usage as UsageSnapshot);
+          }
+          setBusy(false);
+          updateTurn(turnId, (e) => ({
+            ...e,
+            text: finalText,
+            suggestions,
+            error,
+            streaming: false,
+          }));
+          break;
+        }
+      }
+    },
+    [updateTurn],
+  );
+
+  useEffect(() => {
+    const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
+      if (!msg || !msg.type) return;
+      switch (msg.type) {
+        case 'init': {
+          const initModels = msg.models as ModelsResponse;
+          setStatusMessage('');
+          setBannerError('');
+          setVersion(String(msg.version ?? ''));
+          setPlan(msg.plan as PlanSnapshot);
+          setModelsResponse(initModels);
+          setSelectedModelId(initModels.defaultModel || 'free:feather-wand');
+          setThinkingEnabled(initModels.thinkingEnabled);
+          setThinkingEffort(initModels.thinkingEffort || 'medium');
+          setSessions(msg.sessions as SessionsResponse);
+          setProvidersResponse(msg.providers as ProvidersResponse);
+          setQuickReplies((msg.quickReplies as QuickReplyItem[]) ?? []);
+          setPrompts((msg.prompts as PromptItem[]) ?? []);
+          setRuntime(msg.runtime as RuntimeStatus);
+          if (msg.defaultReviewMode) {
+            setReviewMode(msg.defaultReviewMode as ReviewMode);
+          }
+          // Default to Agent mode if a tool-capable non-free model is configured
+          const chosen = initModels.models.find((m) => m.id === initModels.defaultModel);
+          if (chosen?.supportsAgent) {
+            setMode('agent');
+          }
+          break;
+        }
+        case 'runtimeStatus': {
+          const nextRuntime = msg.runtime as RuntimeStatus;
+          setRuntime(nextRuntime);
+          if (nextRuntime.ready) {
+            setBootstrapping(false);
+            setBootstrapPct(null);
+            setBootstrapMsg('');
+          }
+          break;
+        }
+        case 'openRuntimeSetup':
+          setRuntime(msg.runtime as RuntimeStatus);
+          setRuntimeModalOpen(true);
+          break;
+        case 'openProviderSetup':
+          setProviderTestResult(null);
+          setProviderModalOpen(true);
+          break;
+        case 'status':
+          setStatusMessage(String(msg.message ?? ''));
+          break;
+        case 'bootstrapProgress':
+          setBootstrapping(true);
+          setBootstrapMsg(String(msg.message ?? ''));
+          setBootstrapPct(typeof msg.percent === 'number' ? msg.percent : null);
+          break;
+        case 'sse':
+          handleSse(String(msg.eventType ?? ''), (msg.data as Record<string, unknown>) ?? {});
+          break;
+        case 'planUpdated':
+          setPlan(msg.plan as PlanSnapshot);
+          break;
+        case 'elementDetails':
+          setElementDetails(msg.details as ElementDetails);
+          break;
+        case 'modelsUpdated': {
+          const updated = msg.models as ModelsResponse;
+          setModelsResponse(updated);
+          setThinkingEnabled(updated.thinkingEnabled);
+          setThinkingEffort(updated.thinkingEffort);
+          break;
+        }
+        case 'sessionsUpdated':
+          setSessions(msg.sessions as SessionsResponse);
+          break;
+        case 'sessionReset':
+          setSessions(msg.sessions as SessionsResponse);
+          setEntries([]);
+          setAttachments([]);
+          setUsage(null);
+          setBusy(false);
+          break;
+        case 'sessionLoaded': {
+          const loaded = msg.session as LoadedSession;
+          setEntries(
+            (loaded.turns ?? []).map((t) => ({
+              id: uid(),
+              role: t.role,
+              text: t.text,
+              streaming: false,
+            })),
+          );
+          if (loaded.model) {
+            setSelectedModelId(loaded.model);
+          }
+          setSessions((prev) => (prev ? { ...prev, activeSessionId: loaded.id } : prev));
+          break;
+        }
+        case 'attachmentAdded': {
+          const added = msg.attachment as PendingAttachment;
+          setAttachments((prev) => [...prev, added]);
+          break;
+        }
+        case 'smokeRunning':
+          setSmokeRunning(Boolean(msg.running));
+          break;
+        case 'smokeDone': {
+          const result = msg.result as {
+            totalSamples: number;
+            passed: number;
+            failed: number;
+            elapsedMs: number;
+            smokeRun?: SmokeRunSnapshot;
+          };
+          if (!result.smokeRun) {
+            setEntries((prev) => [
+              ...prev,
+              {
+                id: uid(),
+                role: 'assistant',
+                text: `Smoke test completed: **${result.passed}/${result.totalSamples}** passed in ${result.elapsedMs} ms.`,
+                streaming: false,
+              },
+            ]);
+          }
+          break;
+        }
+        case 'preflightResult':
+          setPreflightFindings((msg.findings as PreflightFinding[]) ?? []);
+          break;
+        case 'spendUpdated':
+          setSpendStatus(msg.spend as SpendStatus);
+          break;
+        case 'workloadResult':
+          setWorkloadCalculating(false);
+          setWorkloadResult(msg.result as WorkloadResult);
+          break;
+        case 'correlationCandidates':
+          setCorrelationScanning(false);
+          setCorrelationCandidates((msg.candidates as CorrelationCandidateItem[]) ?? []);
+          break;
+        case 'correlationApplied':
+          setCorrelationApplied(Number(msg.applied ?? 0));
+          setCorrelationCandidates([]);
+          break;
+        case 'recordStatus':
+          setRecordStatus(msg.status as RecordStatus);
+          if (typeof msg.ownedByCurrentPlan === 'boolean') {
+            setRecordOwnedByPlan(msg.ownedByCurrentPlan);
+          }
+          break;
+        case 'providerTestResult':
+          setProviderTestResult(msg.result as ProviderTestResult);
+          break;
+        case 'providerSaved': {
+          const updatedModels = msg.models as ModelsResponse;
+          setModelsResponse(updatedModels);
+          setProvidersResponse(msg.providers as ProvidersResponse);
+          setSelectedModelId(updatedModels.defaultModel || selectedModelIdRef.current);
+          setProviderTestResult({
+            ok: true,
+            outcome: 'SAVED',
+            modelCount: updatedModels.models.length,
+            reason: 'Saved to user.properties',
+          });
+          break;
+        }
+        case 'daemonError':
+        case 'toastError':
+          setStatusMessage('');
+          setBootstrapping(false);
+          setBusy(false);
+          setWorkloadCalculating(false);
+          setCorrelationScanning(false);
+          setBannerError(String(msg.error ?? 'Unexpected error'));
+          break;
+      }
+    });
+
+    post({ type: 'ready' });
+    return unsubscribe;
+  }, [activeBridge, handleSse, post]);
+
+  const sendMessage = useCallback(
+    (rawMessage: string) => {
+      const trimmed = rawMessage.trim();
+      if (!trimmed) return;
+      let expanded = trimmed;
+      if (trimmed.includes('@this') && elementDetailsRef.current) {
+        const el = elementDetailsRef.current;
+        expanded = `${trimmed}\n\n[Selected element: ${el.name} (${el.type}), id=${el.id}]`;
+      }
+      if (trimmed.includes('@testplan') && planRef.current) {
+        expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
+      }
+      const attachmentIds = attachments.map((a) => a.id);
+      setEntries((prev) => [
+        ...prev,
+        { id: uid(), role: 'user', text: trimmed },
+        { id: uid(), role: 'assistant', text: '', streaming: true },
+      ]);
+      setAttachments([]);
+      setBusy(true);
+      setBannerError('');
+      post({
+        type: 'sendMessage',
+        message: expanded,
+        model: selectedModelIdRef.current,
+        mode: modeRef.current,
+        reviewMode: reviewModeRef.current,
+        attachmentIds,
+      });
+    },
+    [attachments, post],
+  );
+
+  const handleRetry = (assistantIndex: number) => {
+    for (let i = assistantIndex - 1; i >= 0; i--) {
+      if (entries[i].role === 'user') {
+        sendMessage(entries[i].text);
+        return;
+      }
+    }
+  };
+
+  const handleSelectElement = (id: string) => {
+    setSelectedElementId(id);
+    if (!id.startsWith('staged:')) {
+      post({ type: 'selectElement', id });
+    }
+  };
+
+  const handleDecideReview = (
+    proposalId: string,
+    selectedIds: string[],
+    acceptForRun: boolean,
+    reject: boolean,
+  ) => {
+    post({ type: 'decideReview', proposalId, selectedIds, acceptForRun, reject });
+  };
+
+  const handleUndoReview = (proposalId: string) => {
+    post({ type: 'undoReview', proposalId });
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.review?.request.proposalId === proposalId
+          ? { ...e, review: { ...e.review, status: 'undone', canUndo: false } }
+          : e,
+      ),
+    );
+  };
+
+  const handleAnswerQuestion = (
+    questionId: string,
+    answers: Array<{ selected: string[]; text: string; skipped: boolean }>,
+    cancelled: boolean,
+  ) => {
+    post({ type: 'answerQuestion', questionId, answers, cancelled });
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.question?.request.questionId === questionId
+          ? { ...e, question: { ...e.question, status: cancelled ? 'cancelled' : 'answered' } }
+          : e,
+      ),
+    );
+  };
+
+  const handleDecideConfirm = (confirmId: string, allow: boolean) => {
+    post({ type: 'decideConfirm', confirmId, allow });
+    setEntries((prev) =>
+      prev.map((e) =>
+        e.confirm?.request.confirmId === confirmId
+          ? { ...e, confirm: { ...e.confirm, status: allow ? 'allowed' : 'denied' } }
+          : e,
+      ),
+    );
+  };
+
+  const runtimeReady = runtime?.ready ?? false;
+
+  return (
+    <div className="fw-shell">
+      <HeaderBar
+        version={version}
+        sidebarOpen={sidebarOpen}
+        peekOpen={peekOpen}
+        smokeRunning={smokeRunning}
+        recordingActive={Boolean(recordStatus?.active)}
+        recordingSamples={recordStatus?.sampleCount ?? 0}
+        runtimeReady={runtimeReady}
+        onToggleSidebar={() => setSidebarOpen((p) => !p)}
+        onTogglePeek={() => setPeekOpen((p) => !p)}
+        onNewChat={() => post({ type: 'newSession' })}
+        onOpenXml={() => post({ type: 'openRawXml' })}
+        onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
+        onOpenRecord={() => {
+          setRecordModalOpen(true);
+          post({ type: 'getRecordStatus' });
+        }}
+        onOpenProviders={() => {
+          setProviderTestResult(null);
+          setProviderModalOpen(true);
+        }}
+        onOpenRuntime={() => setRuntimeModalOpen(true)}
+        onOpenWorkload={() => {
+          setWorkloadModalOpen(true);
+        }}
+        onOpenCorrelation={() => {
+          setCorrelationApplied(null);
+          setCorrelationModalOpen(true);
+          setCorrelationScanning(true);
+          post({ type: 'scanCorrelation' });
+        }}
+        onOpenSpend={() => {
+          setSpendModalOpen(true);
+          post({ type: 'getSpend' });
+        }}
+        onExportCurrentChat={(format) => {
+          post({ type: 'exportSession', id: sessions?.activeSessionId ?? '', format });
+        }}
+        onRunPreflight={() => post({ type: 'runPreflight' })}
+        onCopyMcpConfig={() => post({ type: 'copyMcpConfig' })}
+      />
+
+      <div className="fw-body">
+        {sidebarOpen && (
+          <SessionSidebar
+            sessions={sessions}
+            onNewSession={() => post({ type: 'newSession' })}
+            onLoadSession={(id) => post({ type: 'loadSession', id })}
+            onSessionAction={(id, action, value) => post({ type: 'sessionAction', id, action, value })}
+            onExportSession={(id, format) => post({ type: 'exportSession', id, format })}
+          />
+        )}
+
+        <main className="fw-center">
+          {statusMessage && (
+            <div className="fw-banner fw-banner-info">
+              <span>{statusMessage}</span>
+            </div>
+          )}
+
+          {bannerError && (
+            <div className="fw-banner fw-banner-error" role="alert">
+              <span>{bannerError}</span>
+              <button
+                type="button"
+                className="fw-icon-btn"
+                aria-label="Dismiss error"
+                onClick={() => setBannerError('')}
+              >
+                <CloseIcon size={12} />
+              </button>
+            </div>
+          )}
+
+          {preflightFindings && (
+            <div className="fw-banner fw-banner-warn" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong>Preflight findings ({preflightFindings.length})</strong>
+                <button
+                  type="button"
+                  className="fw-icon-btn"
+                  aria-label="Dismiss preflight"
+                  onClick={() => setPreflightFindings(null)}
+                >
+                  <CloseIcon size={12} />
+                </button>
+              </div>
+              {preflightFindings.length === 0 ? (
+                <div className="fw-small">No issues detected.</div>
+              ) : (
+                preflightFindings.slice(0, 6).map((f, i) => (
+                  <div key={`${f.title}-${i}`} className="fw-small">
+                    <strong>{f.severity}:</strong> {f.title} — {f.detail}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          <div className="fw-transcript">
+            {entries.length === 0 ? (
+              <WelcomeView
+                runtime={runtime}
+                modelDisplayName={selectedModel?.displayName ?? 'Feather Wand Free'}
+                bootstrapping={bootstrapping}
+                onStarter={(prompt) => {
+                  if (runtimeReady) {
+                    sendMessage(prompt);
+                  } else {
+                    setRuntimeModalOpen(true);
+                  }
+                }}
+                onBootstrap={() => {
+                  setBootstrapping(true);
+                  post({ type: 'runtimeBootstrap' });
+                }}
+                onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
+                onOpenRuntime={() => setRuntimeModalOpen(true)}
+              />
+            ) : (
+              <TranscriptView
+                entries={entries}
+                quickReplies={quickReplies}
+                onCopy={(text) => post({ type: 'copyText', text })}
+                onRetry={handleRetry}
+                onQuickReply={sendMessage}
+                onDecideReview={handleDecideReview}
+                onUndoReview={handleUndoReview}
+                onAnswerQuestion={handleAnswerQuestion}
+                onDecideConfirm={handleDecideConfirm}
+              />
+            )}
+          </div>
+
+          <Composer
+            busy={busy}
+            runtimeReady={runtimeReady}
+            mode={mode}
+            reviewMode={reviewMode}
+            selectedModel={selectedModel}
+            thinkingEnabled={thinkingEnabled}
+            thinkingEffort={thinkingEffort}
+            usage={usage}
+            attachments={attachments}
+            prompts={prompts}
+            suggestion={lastSuggestion}
+            onModeChange={setMode}
+            onReviewModeChange={setReviewMode}
+            onOpenModelPicker={() => setModelPickerOpen(true)}
+            onUpdateReasoning={(enabled, effort) => {
+              setThinkingEnabled(enabled);
+              setThinkingEffort(effort);
+              post({ type: 'updateReasoning', enabled, effort });
+            }}
+            onPickAttachment={() => post({ type: 'pickAttachment' })}
+            onPasteImage={(fileName, mimeType, base64) =>
+              post({ type: 'pasteImage', fileName, mimeType, base64 })
+            }
+            onRemoveAttachment={(id) => {
+              setAttachments((prev) => prev.filter((a) => a.id !== id));
+              post({ type: 'removeAttachment', id });
+            }}
+            onSend={sendMessage}
+            onStop={() => post({ type: 'stopChat' })}
+          />
+        </main>
+
+        {peekOpen && (
+          <PlanPeekPanel
+            plan={plan}
+            selectedId={selectedElementId}
+            elementDetails={elementDetails}
+            smokeRunning={smokeRunning}
+            onSelectElement={handleSelectElement}
+            onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
+            onSavePlan={() => post({ type: 'savePlan' })}
+            onOpenXml={() => post({ type: 'openRawXml' })}
+            onEditScript={(id, language) => post({ type: 'editGroovyScript', id, language })}
+            onClose={() => setPeekOpen(false)}
+          />
+        )}
+      </div>
+
+      {modelPickerOpen && (
+        <ModelPickerModal
+          modelsResponse={modelsResponse}
+          selectedModelId={selectedModelId}
+          onSelect={(id) => setSelectedModelId(id)}
+          onTogglePin={(id) => post({ type: 'togglePin', id })}
+          onRefresh={() => post({ type: 'refreshModels' })}
+          onOpenProviders={() => {
+            setProviderTestResult(null);
+            setProviderModalOpen(true);
+          }}
+          onClose={() => setModelPickerOpen(false)}
+        />
+      )}
+
+      {providerModalOpen && (
+        <ProviderSetupModal
+          providersResponse={providersResponse}
+          testResult={providerTestResult}
+          onTest={(payload) => post({ type: 'testProvider', ...payload })}
+          onSave={(payload) => post({ type: 'saveProvider', ...payload })}
+          onClose={() => setProviderModalOpen(false)}
+        />
+      )}
+
+      {runtimeModalOpen && (
+        <RuntimeSetupModal
+          runtime={runtime}
+          bootstrapping={bootstrapping}
+          progressMessage={bootstrapMsg}
+          progressPercent={bootstrapPct}
+          onBootstrap={() => {
+            setBootstrapping(true);
+            post({ type: 'runtimeBootstrap' });
+          }}
+          onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
+          onSelectJar={() => post({ type: 'runtimeSelectJar' })}
+          onClose={() => setRuntimeModalOpen(false)}
+        />
+      )}
+
+      {workloadModalOpen && (
+        <WorkloadDesignerModal
+          result={workloadResult}
+          calculating={workloadCalculating}
+          onCalculate={(query) => {
+            setWorkloadCalculating(true);
+            post({ type: 'calculateWorkload', query });
+          }}
+          onCopy={(text) => post({ type: 'copyText', text })}
+          onClose={() => setWorkloadModalOpen(false)}
+        />
+      )}
+
+      {correlationModalOpen && (
+        <CorrelationModal
+          candidates={correlationCandidates}
+          scanning={correlationScanning}
+          appliedCount={correlationApplied}
+          onScan={() => {
+            setCorrelationApplied(null);
+            setCorrelationScanning(true);
+            post({ type: 'scanCorrelation' });
+          }}
+          onApply={(indices) => {
+            post({ type: 'applyCorrelation', indices });
+          }}
+          onClose={() => setCorrelationModalOpen(false)}
+        />
+      )}
+
+      {spendModalOpen && (
+        <SpendLimitModal
+          spend={spendStatus}
+          onSave={(limits) => {
+            post({ type: 'saveSpendLimits', ...limits });
+          }}
+          onClose={() => setSpendModalOpen(false)}
+        />
+      )}
+
+      {recordModalOpen && (
+        <RecordModal
+          status={recordStatus}
+          selectedModelId={selectedModelId}
+          canCorrelateRecorded={recordOwnedByPlan}
+          onStart={(payload) => post({ type: 'startRecording', ...payload })}
+          onBeginStep={(name) => post({ type: 'beginRecordStep', name })}
+          onStop={() => post({ type: 'stopRecording' })}
+          onCopy={(text) => post({ type: 'copyText', text })}
+          onOpenCorrelation={() => {
+            setCorrelationApplied(null);
+            setCorrelationModalOpen(true);
+            setCorrelationScanning(true);
+            post({ type: 'scanCorrelation' });
+          }}
+          onClose={() => setRecordModalOpen(false)}
+        />
+      )}
+    </div>
+  );
+};

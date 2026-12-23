@@ -1,0 +1,314 @@
+import React, { useMemo, useState } from 'react';
+import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
+import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
+import {
+  BrainIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  PaperclipIcon,
+  SendIcon,
+  StopIcon,
+} from './Icons';
+
+interface ComposerProps {
+  busy: boolean;
+  runtimeReady: boolean;
+  mode: ChatMode;
+  reviewMode: ReviewMode;
+  selectedModel: ModelInfo | null;
+  thinkingEnabled: boolean;
+  thinkingEffort: string;
+  usage: UsageSnapshot | null;
+  attachments: PendingAttachment[];
+  prompts: PromptItem[];
+  suggestion: string;
+  onModeChange: (mode: ChatMode) => void;
+  onReviewModeChange: (mode: ReviewMode) => void;
+  onOpenModelPicker: () => void;
+  onUpdateReasoning: (enabled: boolean, effort: string) => void;
+  onPickAttachment: () => void;
+  onPasteImage: (fileName: string, mimeType: string, base64: string) => void;
+  onRemoveAttachment: (id: string) => void;
+  onSend: (message: string) => void;
+  onStop: () => void;
+}
+
+const BUILTIN_COMMANDS = [
+  { cmd: '@sla ', desc: 'Add duration or status assertions (e.g. @sla p95 < 500ms, status 2xx)' },
+  { cmd: '@load ', desc: 'Calculate threads, ramp-up, and hold time (e.g. @load 200 rps for 15m)' },
+  { cmd: '@usage', desc: 'Show session token usage and estimated cost' },
+  { cmd: '@this', desc: 'Include the currently selected element in context' },
+  { cmd: '@testplan', desc: 'Include the full active test plan outline' },
+];
+
+export const Composer: React.FC<ComposerProps> = ({
+  busy,
+  runtimeReady,
+  mode,
+  reviewMode,
+  selectedModel,
+  thinkingEnabled,
+  thinkingEffort,
+  usage,
+  attachments,
+  prompts,
+  suggestion,
+  onModeChange,
+  onReviewModeChange,
+  onOpenModelPicker,
+  onUpdateReasoning,
+  onPickAttachment,
+  onPasteImage,
+  onRemoveAttachment,
+  onSend,
+  onStop,
+}) => {
+  const [text, setText] = useState('');
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        const mimeType = item.type || 'image/png';
+        const file = item.getAsFile();
+        if (!file) continue;
+        const resolvedMime = file.type || mimeType;
+        const fileName = file.name;
+        e.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result ?? '');
+          const comma = dataUrl.indexOf(',');
+          if (comma >= 0) {
+            const ext = resolvedMime.split('/')[1] || 'png';
+            onPasteImage(fileName || `pasted-image.${ext}`, resolvedMime, dataUrl.slice(comma + 1));
+          }
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+    }
+  };
+
+  const atMatches = useMemo(() => {
+    const trimmed = text.trimStart();
+    if (!trimmed.startsWith('@') || trimmed.includes('\n')) {
+      return [];
+    }
+    const lower = trimmed.toLowerCase();
+    const promptEntries = prompts.map((p) => ({
+      cmd: `@prompts ${p.name}`,
+      desc: p.preview || (p.builtin ? 'Built-in prompt' : 'Custom prompt'),
+      insert: p.body,
+    }));
+    return [
+      ...BUILTIN_COMMANDS.map((c) => ({ ...c, insert: c.cmd })),
+      ...promptEntries,
+    ].filter((item) => item.cmd.toLowerCase().startsWith(lower) || lower === '@');
+  }, [text, prompts]);
+
+  const submit = () => {
+    const trimmed = text.trim();
+    if (!trimmed || busy || !runtimeReady) return;
+    onSend(trimmed);
+    setText('');
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Tab' && !text && suggestion) {
+      e.preventDefault();
+      setText(suggestion);
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submit();
+    }
+  };
+
+  const tokenMeter = useMemo(() => {
+    if (!usage || usage.calls === 0) return null;
+    const total = usage.inputTokens + usage.outputTokens;
+    const fmt = total >= 1000 ? `${(total / 1000).toFixed(1)}k tok` : `${total} tok`;
+    return usage.costKnown ? `${fmt} · $${usage.costUsd.toFixed(4)}` : fmt;
+  }, [usage]);
+
+  return (
+    <div className="fw-composer-wrap">
+      <div className="fw-composer">
+        {atMatches.length > 0 && (
+          <div className="fw-at-popover" role="listbox" aria-label="Slash and @ commands">
+            {atMatches.slice(0, 10).map((item) => (
+              <button
+                key={item.cmd}
+                type="button"
+                className="fw-at-item"
+                role="option"
+                onClick={() => setText(item.insert)}
+              >
+                <span className="fw-at-cmd">{item.cmd.trim()}</span>
+                <span className="fw-at-desc">{item.desc}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {attachments.length > 0 && (
+          <div className="fw-attachments-row">
+            {attachments.map((att) => (
+              <span key={att.id} className="fw-badge">
+                <span>{att.fileName}</span>
+                <button
+                  type="button"
+                  className="fw-icon-btn"
+                  style={{ width: '16px', height: '16px' }}
+                  aria-label={`Remove ${att.fileName}`}
+                  onClick={() => onRemoveAttachment(att.id)}
+                >
+                  <CloseIcon size={10} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="fw-textarea-wrap">
+          <textarea
+            className="fw-textarea"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            disabled={!runtimeReady}
+            aria-label="Message Feather Wand"
+            placeholder={
+              !runtimeReady
+                ? 'Set up Apache JMeter runtime to start...'
+                : suggestion
+                  ? ''
+                  : 'Ask Feather Wand to build, correlate, debug, or smoke-test (@ for commands)...'
+            }
+          />
+          {!text && runtimeReady && suggestion && (
+            <div className="fw-ghost-hint">{suggestion} (Tab)</div>
+          )}
+        </div>
+
+        <div className="fw-composer-bar">
+          <div className="fw-composer-left">
+            <div className="fw-segmented" role="group" aria-label="Assistant mode">
+              <button
+                type="button"
+                className={`fw-segmented-btn ${mode === 'chat' ? 'active' : ''}`}
+                aria-pressed={mode === 'chat'}
+                onClick={() => onModeChange('chat')}
+              >
+                Chat
+              </button>
+              <button
+                type="button"
+                className={`fw-segmented-btn ${mode === 'agent' ? 'active' : ''}`}
+                aria-pressed={mode === 'agent'}
+                onClick={() => onModeChange('agent')}
+              >
+                Agent
+              </button>
+            </div>
+
+            {mode === 'agent' && (
+              <select
+                className="fw-select"
+                aria-label="Plan review policy"
+                value={reviewMode}
+                onChange={(e) => onReviewModeChange(e.target.value as ReviewMode)}
+              >
+                <option value="review">Review edits</option>
+                <option value="auto-edits">Auto-accept edits</option>
+                <option value="full-auto">Full auto</option>
+              </select>
+            )}
+
+            <button
+              type="button"
+              className="fw-btn fw-btn-sm fw-model-btn"
+              onClick={onOpenModelPicker}
+              aria-haspopup="dialog"
+              title="Select AI model or connect a provider"
+            >
+              <span>{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
+              <ChevronDownIcon size={11} />
+            </button>
+
+            {selectedModel?.thinking && (
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  type="button"
+                  className={`fw-btn fw-btn-sm ${thinkingEnabled ? 'fw-badge-info' : ''}`}
+                  title="Toggle reasoning / extended thinking"
+                  onClick={() => onUpdateReasoning(!thinkingEnabled, thinkingEffort)}
+                >
+                  <BrainIcon size={11} />
+                  <span>Think</span>
+                </button>
+                {thinkingEnabled && selectedModel.effortLevels.length > 0 && (
+                  <select
+                    className="fw-select"
+                    aria-label="Thinking effort"
+                    value={thinkingEffort}
+                    onChange={(e) => onUpdateReasoning(true, e.target.value)}
+                  >
+                    {selectedModel.effortLevels.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="fw-composer-right">
+            {tokenMeter && <span className="fw-small fw-muted fw-tabular">{tokenMeter}</span>}
+
+            <button
+              type="button"
+              className="fw-icon-btn"
+              title="Attach HAR, OpenAPI, JTL, CSV, or Groovy file"
+              aria-label="Attach file"
+              disabled={!runtimeReady}
+              onClick={onPickAttachment}
+            >
+              <PaperclipIcon size={14} />
+            </button>
+
+            {busy ? (
+              <button
+                type="button"
+                className="fw-btn fw-btn-danger fw-btn-sm"
+                onClick={onStop}
+                title="Stop generation"
+              >
+                <StopIcon size={11} />
+                <span>Stop</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="fw-btn fw-btn-primary fw-btn-sm"
+                disabled={!runtimeReady || !text.trim()}
+                onClick={submit}
+                title="Send message"
+              >
+                <SendIcon size={11} />
+                <span>Send</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
