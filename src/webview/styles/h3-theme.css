@@ -543,6 +543,14 @@ select:focus-visible,
   }
 }
 
+@media (max-width: 780px) {
+  .fw-header-tools,
+  .fw-header-divider,
+  .fw-version-pill {
+    display: none;
+  }
+}
+
 /* Center Agent pane */
 .fw-center {
   flex: 1;
