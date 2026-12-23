@@ -218,7 +218,6 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         if (gen !== connectGeneration) {
           return;
         }
-        client = connectedClient;
         const plan = await loadDocumentIntoDaemon(connectedClient);
         if (gen !== connectGeneration) {
           return;
@@ -255,6 +254,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           runtime,
         });
 
+        client = connectedClient;
         unsubscribeSse = connectedClient.subscribeEvents(
           async (event) => {
             if (gen !== connectGeneration || client !== connectedClient) {
@@ -329,6 +329,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           },
         );
       } catch (err) {
+        if (gen === connectGeneration) {
+          client = undefined;
+        }
         post({ type: 'daemonError', error: err instanceof Error ? err.message : String(err) });
       }
     };
