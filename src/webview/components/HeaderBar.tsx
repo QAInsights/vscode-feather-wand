@@ -279,6 +279,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 disabled={!runtimeReady}
                 onClick={() => {
                   setMenuOpen(false);
+                  onOpenRecord();
+                }}
+              >
+                <RecordIcon size={13} />
+                <span>{recordingActive ? `Recording (${recordingSamples})...` : 'Record Test Plan...'}</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
                   onOpenWorkload();
                 }}
               >
