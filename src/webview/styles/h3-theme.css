@@ -328,6 +328,8 @@ select:focus-visible,
   top: calc(100% + 4px);
   right: 0;
   min-width: 210px;
+  max-height: calc(100vh - 54px);
+  overflow-y: auto;
   padding: 4px;
   border-radius: var(--fw-radius-md);
   border: 1px solid var(--fw-border-strong);
