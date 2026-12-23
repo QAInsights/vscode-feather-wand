@@ -420,3 +420,10 @@ export const CategoryIcon: React.FC<{ category: ElementCategory; isScript?: bool
     </span>
   );
 };
+
+export const RecordIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
+  </svg>
+);

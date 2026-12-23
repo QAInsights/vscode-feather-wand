@@ -293,6 +293,31 @@ export class DaemonClient {
     return this.request<{ applied: number }>('POST', '/api/v1/plan/correlate/apply', { indices });
   }
 
+  getRecordStatus() {
+    return this.request<import('./types').RecordStatus>('GET', '/api/v1/record/status');
+  }
+
+  startRecording(payload: {
+    mode: 'manual' | 'ai';
+    baseUri?: string;
+    port?: number;
+    restrictToBaseHost?: boolean;
+    includePatterns?: string[];
+    prompt?: string;
+    model?: string;
+    browser?: string;
+  }) {
+    return this.request<import('./types').RecordStatus>('POST', '/api/v1/record/start', payload);
+  }
+
+  beginRecordStep(name: string) {
+    return this.request<import('./types').RecordStatus>('POST', '/api/v1/record/step', { name });
+  }
+
+  stopRecording() {
+    return this.request<import('./types').RecordStatus>('POST', '/api/v1/record/stop', {});
+  }
+
   removeAttachment(id: string) {
     return this.request<{ removed: boolean }>('DELETE', `/api/v1/attachments/${encodeURIComponent(id)}`);
   }

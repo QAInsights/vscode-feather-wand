@@ -11,6 +11,7 @@ import {
   PlayIcon,
   PlugIcon,
   PlusIcon,
+  RecordIcon,
   ShieldCheckIcon,
   SidebarIcon,
   SlidersIcon,
@@ -22,12 +23,15 @@ interface HeaderBarProps {
   sidebarOpen: boolean;
   peekOpen: boolean;
   smokeRunning: boolean;
+  recordingActive: boolean;
+  recordingSamples: number;
   runtimeReady: boolean;
   onToggleSidebar: () => void;
   onTogglePeek: () => void;
   onNewChat: () => void;
   onOpenXml: () => void;
   onRunSmoke: () => void;
+  onOpenRecord: () => void;
   onOpenProviders: () => void;
   onOpenRuntime: () => void;
   onOpenWorkload: () => void;
@@ -43,12 +47,15 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   sidebarOpen,
   peekOpen,
   smokeRunning,
+  recordingActive,
+  recordingSamples,
   runtimeReady,
   onToggleSidebar,
   onTogglePeek,
   onNewChat,
   onOpenXml,
   onRunSmoke,
+  onOpenRecord,
   onOpenProviders,
   onOpenRuntime,
   onOpenWorkload,
@@ -106,6 +113,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
       <div className="fw-header-group">
         <div className="fw-header-tools" role="toolbar" aria-label="Feather Wand tools">
+          <button
+            type="button"
+            className={`fw-btn fw-btn-sm ${recordingActive ? 'fw-badge-error' : 'fw-btn-ghost'}`}
+            disabled={!runtimeReady}
+            onClick={onOpenRecord}
+            title={recordingActive ? `Recording active (${recordingSamples} captured)` : 'Record HTTP traffic (Manual Proxy or AI Browser)'}
+          >
+            <RecordIcon size={13} />
+            <span className="fw-toolbar-label">
+              {recordingActive ? `Recording (${recordingSamples})` : 'Record'}
+            </span>
+          </button>
+
           <button
             type="button"
             className="fw-btn fw-btn-ghost fw-btn-sm"

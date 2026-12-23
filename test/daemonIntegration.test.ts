@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import * as http from 'node:http';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DaemonClient } from '../src/daemon/daemonClient';
@@ -15,6 +16,27 @@ const SAMPLE_PLAN = path.join(JMETER_AI_ROOT, 'examples', 'preflight', 'checkout
 const daemonJar = findFeatherWandJarInDir(TARGET_DIR);
 const hasEnv = Boolean(daemonJar && isValidJMeterHome(JMETER_HOME) && fs.existsSync(SAMPLE_PLAN));
 
+function sendViaProxy(proxyPort: number, targetUrl: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const u = new URL(targetUrl);
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port: proxyPort,
+        method: 'GET',
+        path: targetUrl,
+        headers: { Host: u.host },
+      },
+      (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode ?? 0));
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 describe.skipIf(!hasEnv)('FeatherWandDaemonMain live integration', () => {
   const proc = new DaemonProcess();
   const logs: string[] = [];
@@ -23,7 +45,7 @@ describe.skipIf(!hasEnv)('FeatherWandDaemonMain live integration', () => {
     await proc.stop();
   });
 
-  it('spawns daemon, redacts token in logs, serves REST & MCP endpoints, and shuts down cleanly', async () => {
+  it('spawns daemon, redacts token in logs, serves REST, recording & MCP endpoints, and shuts down cleanly', async () => {
     const java = await detectJava();
     expect(java).not.toBeNull();
     expect(java!.majorVersion).toBeGreaterThanOrEqual(17);
@@ -81,6 +103,39 @@ describe.skipIf(!hasEnv)('FeatherWandDaemonMain live integration', () => {
     const treeCall = await client.mcpCall('tools/call', { name: 'get_tree_state', arguments: {} }, 2);
     expect(treeCall.error).toBeUndefined();
     expect(treeCall.result).toBeDefined();
+
+    // Live manual proxy recording round-trip
+    const targetServer = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"recorded":true}');
+    });
+    await new Promise<void>((resolve) => targetServer.listen(0, '127.0.0.1', resolve));
+    const targetPort = (targetServer.address() as { port: number }).port;
+    try {
+      const started = await client.startRecording({
+        mode: 'manual',
+        baseUri: `http://127.0.0.1:${targetPort}`,
+        port: 0,
+        restrictToBaseHost: false,
+      });
+      expect(started.active).toBe(true);
+      expect(started.port).toBeGreaterThan(0);
+
+      await client.beginRecordStep('Order Step');
+      const statusCode = await sendViaProxy(started.port, `http://127.0.0.1:${targetPort}/api/order`);
+      expect(statusCode).toBe(200);
+      await new Promise((r) => setTimeout(r, 400));
+
+      const stopped = await client.stopRecording();
+      expect(stopped.active).toBe(false);
+      expect(stopped.sampleCount).toBeGreaterThanOrEqual(1);
+
+      const recordedPlan = await client.getPlan(true);
+      expect(recordedPlan.xml ?? '').toContain('/api/order');
+      expect(recordedPlan.xml ?? '').toContain('Order Step');
+    } finally {
+      targetServer.close();
+    }
 
     await proc.stop();
     expect(proc.isRunning).toBe(false);

@@ -706,6 +706,52 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             post({ type: 'correlationApplied', applied: result.applied });
             break;
           }
+          case 'getRecordStatus': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const status = await activeClient.getRecordStatus();
+            post({ type: 'recordStatus', status });
+            break;
+          }
+          case 'startRecording': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            await ensureDocumentActiveOnDaemon(activeClient);
+            const status = await activeClient.startRecording({
+              mode: msg.mode === 'ai' ? 'ai' : 'manual',
+              baseUri: typeof msg.baseUri === 'string' ? msg.baseUri : undefined,
+              port: typeof msg.port === 'number' ? msg.port : undefined,
+              restrictToBaseHost: Boolean(msg.restrictToBaseHost),
+              includePatterns: Array.isArray(msg.includePatterns) ? msg.includePatterns.map(String) : undefined,
+              prompt: typeof msg.prompt === 'string' ? msg.prompt : undefined,
+              model: typeof msg.model === 'string' ? msg.model : undefined,
+              browser: typeof msg.browser === 'string' ? msg.browser : undefined,
+            });
+            post({ type: 'recordStatus', status });
+            break;
+          }
+          case 'beginRecordStep': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const status = await activeClient.beginRecordStep(String(msg.name ?? ''));
+            post({ type: 'recordStatus', status });
+            break;
+          }
+          case 'stopRecording': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) {
+              break;
+            }
+            const status = await activeClient.stopRecording();
+            post({ type: 'recordStatus', status });
+            break;
+          }
           case 'refreshModels': {
             const activeClient = await ensureConnectedClient();
             if (!activeClient) {

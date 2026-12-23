@@ -10,6 +10,7 @@ import type {
   ProvidersResponse,
   QuestionRequest,
   QuickReplyItem,
+  RecordStatus,
   ReviewRequest,
   RuntimeStatus,
   SessionsResponse,
@@ -25,6 +26,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { PlanPeekPanel } from './components/PlanPeekPanel';
 import { ProviderSetupModal, type ProviderTestResult } from './components/ProviderSetupModal';
+import { RecordModal } from './components/RecordModal';
 import { RuntimeSetupModal } from './components/RuntimeSetupModal';
 import { SessionSidebar } from './components/SessionSidebar';
 import { SpendLimitModal } from './components/SpendLimitModal';
@@ -83,6 +85,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [runtimeModalOpen, setRuntimeModalOpen] = useState(false);
+
+  const [recordModalOpen, setRecordModalOpen] = useState(false);
+  const [recordStatus, setRecordStatus] = useState<RecordStatus | null>(null);
 
   const [workloadModalOpen, setWorkloadModalOpen] = useState(false);
   const [workloadResult, setWorkloadResult] = useState<WorkloadResult | null>(null);
@@ -177,6 +182,24 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         case 'plan_changed':
           setPlan(data as unknown as PlanSnapshot);
           break;
+        case 'record_state':
+          setRecordStatus(data as unknown as RecordStatus);
+          break;
+        case 'record_progress': {
+          const line = String(data.text ?? '');
+          if (!line) break;
+          setRecordStatus((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  state: String(data.state ?? prev.state),
+                  sampleCount: typeof data.sampleCount === 'number' ? data.sampleCount : prev.sampleCount,
+                  progress: [...prev.progress, line].slice(-80),
+                }
+              : prev,
+          );
+          break;
+        }
         case 'chat_started':
           setBusy(true);
           setBannerError('');
@@ -486,6 +509,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setCorrelationApplied(Number(msg.applied ?? 0));
           setCorrelationCandidates([]);
           break;
+        case 'recordStatus':
+          setRecordStatus(msg.status as RecordStatus);
+          break;
         case 'providerTestResult':
           setProviderTestResult(msg.result as ProviderTestResult);
           break;
@@ -622,12 +648,18 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         sidebarOpen={sidebarOpen}
         peekOpen={peekOpen}
         smokeRunning={smokeRunning}
+        recordingActive={Boolean(recordStatus?.active)}
+        recordingSamples={recordStatus?.sampleCount ?? 0}
         runtimeReady={runtimeReady}
         onToggleSidebar={() => setSidebarOpen((p) => !p)}
         onTogglePeek={() => setPeekOpen((p) => !p)}
         onNewChat={() => post({ type: 'newSession' })}
         onOpenXml={() => post({ type: 'openRawXml' })}
         onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
+        onOpenRecord={() => {
+          setRecordModalOpen(true);
+          post({ type: 'getRecordStatus' });
+        }}
         onOpenProviders={() => {
           setProviderTestResult(null);
           setProviderModalOpen(true);
@@ -872,6 +904,24 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             post({ type: 'saveSpendLimits', ...limits });
           }}
           onClose={() => setSpendModalOpen(false)}
+        />
+      )}
+
+      {recordModalOpen && (
+        <RecordModal
+          status={recordStatus}
+          selectedModelId={selectedModelId}
+          onStart={(payload) => post({ type: 'startRecording', ...payload })}
+          onBeginStep={(name) => post({ type: 'beginRecordStep', name })}
+          onStop={() => post({ type: 'stopRecording' })}
+          onCopy={(text) => post({ type: 'copyText', text })}
+          onOpenCorrelation={() => {
+            setCorrelationApplied(null);
+            setCorrelationModalOpen(true);
+            setCorrelationScanning(true);
+            post({ type: 'scanCorrelation' });
+          }}
+          onClose={() => setRecordModalOpen(false)}
         />
       )}
     </div>

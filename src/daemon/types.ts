@@ -331,3 +331,17 @@ export interface CorrelationCandidateItem {
   usageCount: number;
   targetSamplerNames: string[];
 }
+
+export interface RecordStatus {
+  active: boolean;
+  mode: '' | 'manual' | 'ai' | string;
+  state: string;
+  port: number;
+  baseUri: string;
+  certPath: string;
+  jtlPath: string;
+  sampleCount: number;
+  error: string | null;
+  stepNames: string[];
+  progress: string[];
+}
