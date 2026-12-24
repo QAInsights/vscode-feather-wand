@@ -1219,37 +1219,6 @@ textarea.fw-input {
   background: var(--fw-bg-elevated);
 }
 
-.fw-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-@media (max-width: 600px) {
-  .fw-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.fw-kpi {
-  padding: 7px 9px;
-  border-radius: var(--fw-radius-sm);
-  border: 1px solid var(--fw-border);
-  background: var(--fw-bg);
-}
-
-.fw-kpi-label {
-  font-size: var(--fw-text-sm);
-  color: var(--fw-fg-muted);
-}
-
-.fw-kpi-val {
-  font-size: var(--fw-text-lg);
-  font-weight: 600;
-  font-family: var(--fw-mono);
-  font-variant-numeric: tabular-nums;
-}
-
 .fw-kpi-row {
   display: flex;
   flex-wrap: wrap;
@@ -1271,6 +1240,63 @@ textarea.fw-input {
   font-size: var(--fw-text-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+.fw-workload-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.fw-workload-submit {
+  display: flex;
+  align-items: flex-end;
+}
+
+.fw-workload-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fw-workload-chart-heading {
+  color: var(--fw-fg);
+  font-size: var(--fw-text-md);
+  font-weight: 600;
+}
+
+.fw-workload-command {
+  margin: 0;
+}
+
+.fw-workload-warnings {
+  align-items: flex-start;
+  border-radius: var(--fw-radius-sm);
+}
+
+.fw-workload-assumptions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fw-workload-assumptions-heading {
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  font-weight: 600;
+}
+
+.fw-workload-list {
+  width: 100%;
+  margin: 0;
+  padding-left: 20px;
+}
+
+@media (max-width: 600px) {
+  .fw-workload-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .fw-smoke-grid {
