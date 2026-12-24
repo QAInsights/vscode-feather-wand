@@ -9,6 +9,9 @@ describe('formatDuration', () => {
     [3600, '1 h'],
     [3900, '1 h 5 min'],
     [0, '0 s'],
+    [3630, '1 h 30 s'],
+    [3661, '1 h 1 min'],
+    [7322, '2 h 2 min'],
   ];
 
   it.each(examples)('formats %s seconds as %s', (seconds, expected) => {
