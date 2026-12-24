@@ -976,7 +976,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               setConnectorSaveError(null);
               post({ type: 'saveConnector', ...payload });
             }}
-            onRemove={(id) => post({ type: 'removeConnector', id })}
+            onRemove={(id, name) => post({ type: 'removeConnector', id, name })}
           />
         );
       case 'prompts':

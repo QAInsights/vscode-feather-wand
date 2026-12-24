@@ -948,14 +948,22 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               break;
             }
             try {
-              const connectors = await activeClient.saveConnector({
+              const payload: Parameters<typeof activeClient.saveConnector>[0] = {
                 id: String(msg.id ?? ''),
                 name: String(msg.name ?? ''),
                 command: String(msg.command ?? ''),
                 enabled: Boolean(msg.enabled ?? true),
                 environment: (msg.environment as Record<string, string>) ?? {},
                 create: Boolean(msg.create),
-              });
+              };
+              if (Object.prototype.hasOwnProperty.call(msg, 'allowedTools')) {
+                if (msg.allowedTools === null) {
+                  payload.allowedTools = null;
+                } else if (Array.isArray(msg.allowedTools)) {
+                  payload.allowedTools = msg.allowedTools.map((tool) => String(tool));
+                }
+              }
+              const connectors = await activeClient.saveConnector(payload);
               post({ type: 'connectorsUpdated', connectors });
             } catch (err) {
               post({
@@ -966,9 +974,17 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             break;
           }
           case 'removeConnector': {
+            const id = String(msg.id ?? '');
+            const name = String(msg.name || id);
+            const confirmation = await vscode.window.showWarningMessage(
+              `Remove the ${name} connector?`,
+              { modal: true, detail: 'Its saved credentials are deleted.' },
+              'Remove',
+            );
+            if (confirmation !== 'Remove') break;
             const activeClient = await ensureConnectedClient();
             if (!activeClient) break;
-            const connectors = await activeClient.removeConnector(String(msg.id ?? ''));
+            const connectors = await activeClient.removeConnector(id);
             post({ type: 'connectorsUpdated', connectors });
             break;
           }

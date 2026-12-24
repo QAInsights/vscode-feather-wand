@@ -413,6 +413,7 @@ export class DaemonClient {
     command: string;
     enabled: boolean;
     environment: Record<string, string>;
+    allowedTools?: string[] | null;
     create?: boolean;
   }) {
     return this.request<import('./types').ConnectorsResponse>('POST', '/api/v1/connectors/save', payload);
