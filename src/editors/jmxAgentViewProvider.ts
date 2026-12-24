@@ -3,9 +3,10 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { DaemonClient } from '../daemon/daemonClient';
-import type { PlanSnapshot, RuntimeStatus } from '../daemon/types';
+import type { LoadedSession, PlanSnapshot, RuntimeStatus, SessionsResponse } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
 import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
+import { pickSessionToRestore } from './sessionRestore';
 
 export interface AgentViewHostHooks {
   getRuntimeStatus: () => Promise<RuntimeStatus>;
@@ -98,6 +99,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     let applyingFromDaemon = false;
     let unsubscribeSse: (() => void) | null = null;
     let connectGeneration = 0;
+    let firstSuccessfulConnect = false;
     let client: DaemonClient | undefined;
     let panelSessionId: string | null = null;
     const reloadTracker = new DocumentReloadTracker();
@@ -240,8 +242,55 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           return;
         }
 
-        if (!panelSessionId) {
-          panelSessionId = sessions.activeSessionId || null;
+        let restoredSession: LoadedSession | null = null;
+        let resetSessions: SessionsResponse | null = null;
+        if (!firstSuccessfulConnect) {
+          if (daemonSettings?.sessionRestore) {
+            const session = pickSessionToRestore(sessions, document.uri.fsPath);
+            if (session) {
+              try {
+                restoredSession = await connectedClient.loadSession(session.id);
+              } catch {
+                restoredSession = null;
+              }
+              if (gen !== connectGeneration) {
+                return;
+              }
+              if (restoredSession) {
+                panelSessionId = restoredSession.id;
+              }
+            }
+            if (!restoredSession) {
+              const active = sessions.sessions.find((item) => item.id === sessions.activeSessionId);
+              if (active && active.turnCount > 0) {
+                const created = await connectedClient.newSession();
+                if (gen !== connectGeneration) {
+                  return;
+                }
+                panelSessionId = created.sessionId;
+                resetSessions = await connectedClient.listSessions();
+              } else {
+                panelSessionId = sessions.activeSessionId || null;
+              }
+            }
+          } else if (daemonSettings?.sessionRestore === false) {
+            const active = sessions.sessions.find((session) => session.id === sessions.activeSessionId);
+            if (active && active.turnCount > 0) {
+              const created = await connectedClient.newSession();
+              if (gen !== connectGeneration) {
+                return;
+              }
+              panelSessionId = created.sessionId;
+              resetSessions = await connectedClient.listSessions();
+            } else {
+              panelSessionId = sessions.activeSessionId || null;
+            }
+          } else {
+            panelSessionId = panelSessionId || sessions.activeSessionId || null;
+          }
+        }
+        if (gen !== connectGeneration) {
+          return;
         }
 
         const config = vscode.workspace.getConfiguration('featherWand');
@@ -262,6 +311,13 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             daemonSettings?.defaultReviewMode || config.get<string>('defaultReviewMode', 'review'),
           runtime,
         });
+        firstSuccessfulConnect = true;
+        if (restoredSession) {
+          post({ type: 'sessionLoaded', session: restoredSession });
+        }
+        if (resetSessions) {
+          post({ type: 'sessionReset', sessions: resetSessions });
+        }
 
         unsubscribeSse = connectedClient.subscribeEvents(
           async (event) => {

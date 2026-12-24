@@ -5,6 +5,7 @@ import type {
   ConnectorsResponse,
   ConnectorTestResult,
 } from '../../daemon/types';
+import { decodeBasicCredentials, encodeBasicCredentials } from '../lib/basicCredentials';
 import { CheckIcon, CloseIcon, PlugIcon, PlusIcon, TrashIcon } from './Icons';
 
 interface ConnectorsModalProps {
@@ -58,6 +59,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   const [command, setCommand] = useState('uvx mcp-grafana');
   const [enabled, setEnabled] = useState(true);
   const [envMap, setEnvMap] = useState<Record<string, string>>({});
+  const [userMap, setUserMap] = useState<Record<string, string>>({});
   const [rawEnvText, setRawEnvText] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -79,6 +81,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       setCommand('');
       setEnabled(true);
       setEnvMap({});
+      setUserMap({});
       setRawEnvText('');
       return;
     }
@@ -92,7 +95,20 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
     if (existing) {
       Object.assign(nextEnv, existing.environment);
     }
+    const nextUsers: Record<string, string> = {};
+    for (const variable of preset?.environment ?? []) {
+      if (!variable.userLabel) continue;
+      const stored = nextEnv[variable.name];
+      if (stored?.startsWith('Basic ')) {
+        const credentials = decodeBasicCredentials(stored);
+        if (credentials) {
+          nextUsers[variable.name] = credentials.user;
+          nextEnv[variable.name] = credentials.secret;
+        }
+      }
+    }
     setEnvMap(nextEnv);
+    setUserMap(nextUsers);
     if (!preset) {
       setRawEnvText(
         Object.entries(nextEnv)
@@ -103,6 +119,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   }, [selectedKey, savedConnectors, entries.namedPresets]);
 
   const buildPayload = () => {
+    setLocalError(null);
     const isPreset = Boolean(selectedPreset && selectedPreset.id !== '');
     const finalEnv: Record<string, string> = {};
     if (isPreset && selectedPreset) {
@@ -115,9 +132,16 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       }
       for (const v of selectedPreset.environment) {
         const val = (envMap[v.name] ?? '').trim();
+        const user = (userMap[v.name] ?? '').trim();
+        if (v.userLabel && user && (!val || val === '__KEEP_SECRET__')) {
+          setLocalError(`Enter the API token that goes with ${user}.`);
+          return null;
+        }
         if (val) {
           if (val === '__KEEP_SECRET__') {
             finalEnv[v.name] = val;
+          } else if (v.userLabel && user) {
+            finalEnv[v.name] = encodeBasicCredentials(user, val);
           } else if (v.prefix && !val.startsWith(v.prefix)) {
             finalEnv[v.name] = `${v.prefix}${val}`;
           } else {
@@ -147,6 +171,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const payload = buildPayload();
+    if (!payload) return;
     if (selectedKey === '__custom__') {
       if (!/^[a-z0-9]{1,24}$/.test(payload.id)) {
         setLocalError('Connector ID must be 1–24 lowercase letters or digits.');
@@ -319,23 +344,40 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                 const rawVal = envMap[v.name] ?? '';
                 const isKeptSecret = rawVal === '__KEEP_SECRET__';
                 return (
-                  <label key={v.name} className="fw-field">
-                    <span className="fw-small fw-muted">
-                      {v.label} {isKeptSecret ? '(saved — leave blank to keep)' : ''}
-                    </span>
-                    <input
-                      type={v.secret ? 'password' : 'text'}
-                      className="fw-input fw-mono"
-                      value={isKeptSecret ? '' : rawVal}
-                      onChange={(e) =>
-                        setEnvMap((prev) => ({
-                          ...prev,
-                          [v.name]: e.target.value || (existingSaved?.secretKeys.includes(v.name) ? '__KEEP_SECRET__' : ''),
-                        }))
-                      }
-                      placeholder={isKeptSecret ? 'Saved' : v.placeholder}
-                    />
-                  </label>
+                  <React.Fragment key={v.name}>
+                    {v.userLabel && (
+                      <label className="fw-field">
+                        <span className="fw-small fw-muted">{v.userLabel}</span>
+                        <input
+                          type="text"
+                          className="fw-input"
+                          value={userMap[v.name] ?? ''}
+                          onChange={(e) => {
+                            setUserMap((prev) => ({ ...prev, [v.name]: e.target.value }));
+                            setLocalError(null);
+                          }}
+                          placeholder={v.userLabel}
+                        />
+                      </label>
+                    )}
+                    <label className="fw-field">
+                      <span className="fw-small fw-muted">
+                        {v.label} {isKeptSecret ? '(saved — leave blank to keep)' : ''}
+                      </span>
+                      <input
+                        type={v.secret ? 'password' : 'text'}
+                        className="fw-input fw-mono"
+                        value={isKeptSecret ? '' : rawVal}
+                        onChange={(e) =>
+                          setEnvMap((prev) => ({
+                            ...prev,
+                            [v.name]: e.target.value || (existingSaved?.secretKeys.includes(v.name) ? '__KEEP_SECRET__' : ''),
+                          }))
+                        }
+                        placeholder={isKeptSecret ? 'Saved' : v.placeholder}
+                      />
+                    </label>
+                  </React.Fragment>
                 );
               })
             ) : (
@@ -407,7 +449,10 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                   type="button"
                   className="fw-btn fw-btn-sm"
                   disabled={testing || !command.trim() || !id.trim()}
-                  onClick={() => onTest(buildPayload())}
+                  onClick={() => {
+                    const payload = buildPayload();
+                    if (payload) onTest(payload);
+                  }}
                 >
                   <span>{testing ? 'Testing...' : 'Test connection'}</span>
                 </button>
