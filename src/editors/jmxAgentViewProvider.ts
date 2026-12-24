@@ -503,12 +503,16 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             break;
           }
           case 'selectElement': {
+            const elementId = String(msg.id ?? '').trim();
+            if (!elementId) {
+              break;
+            }
             const activeClient = await ensureConnectedClient();
             if (!activeClient) {
               break;
             }
             await ensureDocumentActiveOnDaemon(activeClient);
-            const details = await activeClient.getElement(String(msg.id ?? ''));
+            const details = await activeClient.getElement(elementId);
             post({ type: 'elementDetails', details });
             break;
           }
