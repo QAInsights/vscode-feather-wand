@@ -553,12 +553,16 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           restoreQueuedMessage();
           const loaded = msg.session as LoadedSession;
           setEntries(
-            (loaded.turns ?? []).map((t) => ({
-              id: uid(),
-              role: t.role,
-              text: t.role === 'assistant' ? splitNextSuggestions(t.text).text : t.text,
-              streaming: false,
-            })),
+            (loaded.turns ?? []).map((t) => {
+              const parsed = t.role === 'assistant' ? splitNextSuggestions(t.text) : null;
+              return {
+                id: uid(),
+                role: t.role,
+                text: parsed?.text ?? t.text,
+                ...(parsed && parsed.suggestions.length > 0 ? { suggestions: parsed.suggestions } : {}),
+                streaming: false,
+              };
+            }),
           );
           if (loaded.model) {
             setSelectedModelId(loaded.model);
