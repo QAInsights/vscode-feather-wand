@@ -60,8 +60,10 @@ describe('HostBridge', () => {
     const unsubscribe = bridge.subscribe((msg) => received.push(msg));
 
     bridge.postMessage({ type: 'ready' });
-    expect(outbound).toHaveLength(1);
+    bridge.postMessage({ type: 'recheckRuntime' });
+    expect(outbound).toHaveLength(2);
     expect(JSON.parse(outbound[0])).toEqual({ type: 'ready' });
+    expect(JSON.parse(outbound[1])).toEqual({ type: 'recheckRuntime' });
 
     const deliver = fakeWindow.__featherWandReceive as (payload: string | HostMessage) => void;
     expect(typeof deliver).toBe('function');

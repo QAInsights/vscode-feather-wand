@@ -11,6 +11,7 @@ interface SettingsViewProps {
   statusMessage: string;
   bannerError: string;
   onSectionChange: (section: SettingsSection) => void;
+  onRecheckRuntime: () => void;
   onBack: () => void;
   onDismissError: () => void;
   children: React.ReactNode;
@@ -23,6 +24,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   statusMessage,
   bannerError,
   onSectionChange,
+  onRecheckRuntime,
   onBack,
   onDismissError,
   children,
@@ -101,6 +103,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <SettingsPage title={currentSection.label}>
               <div className="fw-settings-runtime-warning">
                 <p>Start JMeter to change these settings.</p>
+                <button type="button" className="fw-btn" onClick={onRecheckRuntime}>
+                  Check again
+                </button>
                 <button
                   type="button"
                   className="fw-btn"

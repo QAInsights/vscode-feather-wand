@@ -1267,6 +1267,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           statusMessage={statusMessage}
           bannerError={bannerError}
           onSectionChange={openSettings}
+          onRecheckRuntime={() => post({ type: 'recheckRuntime' })}
           onBack={closeSettings}
           onDismissError={() => setBannerError('')}
         >
