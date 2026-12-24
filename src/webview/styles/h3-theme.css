@@ -449,6 +449,44 @@ select:focus-visible,
   border-bottom: 1px solid var(--fw-border);
 }
 
+.fw-list-row-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fw-list-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.fw-quick-reply-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-quick-reply-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 4px 14px 16px;
+  border-bottom: 1px solid var(--fw-border);
+}
+
+.fw-quick-reply-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fw-settings-banner {
+  border-radius: var(--fw-radius-sm);
+}
+
 .fw-list-row:hover {
   background: var(--fw-bg-hover);
 }
@@ -3152,4 +3190,69 @@ body.vscode-high-contrast .fw-model-pin {
     border-left: 1px solid var(--fw-border);
     background: var(--fw-bg-elevated);
   }
+}
+
+/* Prompts settings */
+.fw-prompt-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fw-prompt-preview {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* JMeter settings */
+.fw-jmeter-rows {
+  border-top: 1px solid var(--fw-border);
+}
+
+.fw-jmeter-row {
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--fw-border);
+}
+
+.fw-jmeter-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fw-jmeter-ok {
+  font-size: var(--fw-text-sm);
+  color: var(--fw-success-fg);
+}
+
+.fw-jmeter-missing {
+  font-size: var(--fw-text-sm);
+  color: var(--fw-danger-fg);
+}
+
+.fw-jmeter-row-path {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-jmeter-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fw-jmeter-progress-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.fw-jmeter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

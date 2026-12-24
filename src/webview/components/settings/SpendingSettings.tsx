@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import type { SpendStatus } from '../../../daemon/types';
+import { formatUsd } from '../../lib/formatUsd';
 import { SettingsPage } from './SettingsPage';
 
 interface SpendingSettingsProps {
   spend: SpendStatus | null;
   onSave: (limits: { conversation: number; day: number; month: number }) => void;
 }
-
-const fmtUsd = (n: number) => `$${(n || 0).toFixed(4)}`;
 
 export const SpendingSettings: React.FC<SpendingSettingsProps> = ({ spend, onSave }) => {
   const [conv, setConv] = useState('');
@@ -49,15 +48,15 @@ export const SpendingSettings: React.FC<SpendingSettingsProps> = ({ spend, onSav
         <div className="fw-kpi-row">
           <div className="fw-kpi-item">
             <div className="fw-kpi-item-label">Conversation</div>
-            <div className="fw-kpi-item-value">{fmtUsd(spend?.conversationUsd ?? 0)}</div>
+            <div className="fw-kpi-item-value">{formatUsd(spend?.conversationUsd ?? 0)}</div>
           </div>
           <div className="fw-kpi-item">
             <div className="fw-kpi-item-label">Today</div>
-            <div className="fw-kpi-item-value">{fmtUsd(spend?.todayUsd ?? 0)}</div>
+            <div className="fw-kpi-item-value">{formatUsd(spend?.todayUsd ?? 0)}</div>
           </div>
           <div className="fw-kpi-item">
             <div className="fw-kpi-item-label">This month</div>
-            <div className="fw-kpi-item-value">{fmtUsd(spend?.monthUsd ?? 0)}</div>
+            <div className="fw-kpi-item-value">{formatUsd(spend?.monthUsd ?? 0)}</div>
           </div>
         </div>
 
@@ -66,7 +65,7 @@ export const SpendingSettings: React.FC<SpendingSettingsProps> = ({ spend, onSav
             className={`fw-banner ${spend.verdict.level === 'BLOCK' ? 'fw-banner-error' : spend.verdict.level === 'WARN' ? 'fw-banner-warn' : 'fw-banner-info'}`}
             style={{ borderRadius: 'var(--fw-radius-sm)' }}
           >
-            <span>{spend.verdict.level}: {spend.verdict.description}</span>
+            <span>{spend.verdict.description}</span>
           </div>
         )}
 
@@ -76,20 +75,20 @@ export const SpendingSettings: React.FC<SpendingSettingsProps> = ({ spend, onSav
           </div>
         )}
 
-        <div className="fw-small fw-muted">
-          Shared with JMeter via ~/.jmeter-ai/spend.json &amp; user.properties.
-        </div>
+        <div className="fw-small fw-muted">These limits apply in both VS Code and JMeter.</div>
+
+        <div className="fw-small fw-muted">Amounts in US dollars. Leave a limit blank for no limit.</div>
 
         <div className="fw-field">
-          <label htmlFor="fw-spend-conv">Per-conversation limit (USD, leave blank to disable)</label>
+          <label htmlFor="fw-spend-conv">Per-conversation limit</label>
           <input id="fw-spend-conv" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={conv} onChange={(e) => setConv(e.target.value)} placeholder="e.g. 2.00" />
         </div>
         <div className="fw-field">
-          <label htmlFor="fw-spend-day">Daily limit (USD)</label>
+          <label htmlFor="fw-spend-day">Daily limit</label>
           <input id="fw-spend-day" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={day} onChange={(e) => setDay(e.target.value)} placeholder="e.g. 10.00" />
         </div>
         <div className="fw-field">
-          <label htmlFor="fw-spend-month">Monthly limit (USD)</label>
+          <label htmlFor="fw-spend-month">Monthly limit</label>
           <input id="fw-spend-month" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={month} onChange={(e) => setMonth(e.target.value)} placeholder="e.g. 50.00" />
         </div>
 

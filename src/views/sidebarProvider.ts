@@ -51,28 +51,18 @@ export class FeatherWandSidebarProvider implements vscode.TreeDataProvider<Sideb
 
   async getChildren(): Promise<SidebarItem[]> {
     const items: SidebarItem[] = [];
-    if (this.runtime?.ready) {
-      items.push({
-        kind: 'status',
-        label: 'JMeter Runtime Ready',
-        description: `${this.runtime.jmeterSource} · Java ${this.runtime.javaVersion}`,
-        icon: 'check',
-        command: 'featherWand.configureRuntime',
-      });
-    } else {
-      items.push({
-        kind: 'status',
-        label: 'Setup JMeter Runtime',
-        description: 'Select JMETER_HOME or bootstrap',
-        icon: 'warning',
-        command: 'featherWand.configureRuntime',
-      });
-    }
+    items.push({
+      kind: 'status',
+      label: 'JMeter',
+      description: this.runtime?.ready ? 'Ready' : 'Setup needed',
+      icon: this.runtime?.ready ? 'check' : 'warning',
+      command: 'featherWand.configureRuntime',
+    });
 
     items.push({
       kind: 'status',
-      label: this.mcpUrl ? 'Headless MCP Running' : 'Headless MCP Ready',
-      description: this.mcpUrl ?? 'Starts with .jmx',
+      label: 'MCP server',
+      description: this.mcpUrl ? 'On' : 'Off',
       icon: this.mcpUrl ? 'radio-tower' : 'plug',
       command: 'featherWand.copyMcpConfig',
     });

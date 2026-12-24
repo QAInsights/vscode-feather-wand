@@ -120,7 +120,7 @@ export const PromptsSettings: React.FC<PromptsSettingsProps> = ({
       }
     >
       {editorOpen ? (
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <form onSubmit={handleSave} className="fw-settings-form">
           <label className="fw-field">
             <span className="fw-small fw-muted">Prompt name</span>
             <input
@@ -142,16 +142,16 @@ export const PromptsSettings: React.FC<PromptsSettingsProps> = ({
               rows={7}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Write reusable instructions..."
+              placeholder="Write reusable instructions…"
               required
             />
           </label>
           {displayedError && (
-            <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+            <div className="fw-banner fw-banner-error fw-settings-banner">
               <span>{displayedError}</span>
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div className="fw-quick-reply-editor-actions">
             <button
               type="button"
               className="fw-btn fw-btn-ghost fw-btn-sm"
@@ -164,7 +164,7 @@ export const PromptsSettings: React.FC<PromptsSettingsProps> = ({
               Cancel
             </button>
             <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm" disabled={pendingSave}>
-              {pendingSave ? 'Saving...' : 'Save prompt'}
+              {pendingSave ? 'Saving…' : 'Save prompt'}
             </button>
           </div>
         </form>
@@ -177,7 +177,7 @@ export const PromptsSettings: React.FC<PromptsSettingsProps> = ({
             <input
               type="text"
               className="fw-input fw-input-search"
-              placeholder="Search prompts..."
+              placeholder="Search prompts…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -189,16 +189,14 @@ export const PromptsSettings: React.FC<PromptsSettingsProps> = ({
                 key={p.name}
                 className="fw-list-row"
               >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <strong style={{ fontSize: 'var(--fw-text-md)' }}>{p.name}</strong>
+                <div className="fw-list-row-text">
+                  <div className="fw-prompt-row-head">
+                    <strong>{p.name}</strong>
                     {p.builtin && <span className="fw-badge">Built-in</span>}
                   </div>
-                  <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
-                    {p.preview}
-                  </div>
+                  <div className="fw-small fw-muted fw-prompt-preview">{p.preview}</div>
                 </div>
-                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                <div className="fw-list-row-actions">
                   <button
                     type="button"
                     className="fw-btn fw-btn-sm"

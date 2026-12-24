@@ -198,6 +198,12 @@ export const ChevronDownIcon: React.FC<IconProps> = ({ size = 12, className }) =
   </svg>
 );
 
+export const ChevronUpIcon: React.FC<IconProps> = ({ size = 12, className }) => (
+  <svg {...base(size, className)}>
+    <polyline points="18 15 12 9 6 15" />
+  </svg>
+);
+
 export const PlugIcon: React.FC<IconProps> = ({ size = 14, className }) => (
   <svg {...base(size, className)}>
     <path d="M12 22v-5" />

@@ -382,7 +382,10 @@ export class DaemonClient {
   }
 
   deletePrompt(name: string) {
-    return this.request<{ prompts: PromptItem[] }>('POST', '/api/v1/prompts/delete', { name });
+    return this.request<{ prompts: PromptItem[] }>(
+      'DELETE',
+      `/api/v1/prompts/${encodeURIComponent(name)}`,
+    );
   }
 
   getSettings() {

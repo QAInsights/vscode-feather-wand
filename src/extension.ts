@@ -68,7 +68,7 @@ export function activate(context: vscode.ExtensionContext) {
   const sidebar = new FeatherWandSidebarProvider(context.extensionUri);
   const sidebarView = vscode.window.createTreeView('featherWand.sidebar', { treeDataProvider: sidebar });
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  statusBarItem.text = '$(sparkle) Feather Wand';
+  statusBarItem.text = 'Feather Wand';
   statusBarItem.tooltip = 'Open active .jmx in Feather Wand Agent View, or create a new JMeter Test Plan';
   statusBarItem.command = 'featherWand.openOrNewTestPlan';
   statusBarItem.show();
