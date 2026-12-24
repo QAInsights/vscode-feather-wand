@@ -708,6 +708,11 @@ textarea.fw-input {
   overflow-wrap: anywhere;
 }
 
+.fw-preflight-banner {
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
 .fw-banner-info {
   background: var(--fw-info-soft);
   color: var(--fw-fg);

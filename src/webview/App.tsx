@@ -1182,7 +1182,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   </button>
                 </div>
               ) : (
-                <div className="fw-banner fw-banner-warn fw-banner-stack">
+                <div
+                className="fw-banner fw-banner-warn fw-banner-stack fw-preflight-banner"
+                role="region"
+                aria-label="Preflight findings"
+                tabIndex={0}
+              >
                   <div className="fw-banner-row">
                     <strong>{preflightSummaryLabel(preflightFindings.length)}</strong>
                     <button
