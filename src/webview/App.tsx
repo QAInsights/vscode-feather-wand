@@ -546,6 +546,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setSessions(msg.sessions as SessionsResponse);
           break;
         case 'sessionReset':
+          restoreQueuedMessage();
           setSessions(msg.sessions as SessionsResponse);
           setEntries([]);
           setAttachments([]);
@@ -556,6 +557,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           }
           break;
         case 'sessionLoaded': {
+          restoreQueuedMessage();
           const loaded = msg.session as LoadedSession;
           setEntries(
             (loaded.turns ?? []).map((t) => ({
