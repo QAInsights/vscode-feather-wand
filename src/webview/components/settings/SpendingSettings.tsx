@@ -1,17 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import type { SpendStatus } from '../../daemon/types';
-import { DollarIcon } from './Icons';
-import { Modal } from './Modal';
+import type { SpendStatus } from '../../../daemon/types';
+import { SettingsPage } from './SettingsPage';
 
-interface SpendLimitModalProps {
+interface SpendingSettingsProps {
   spend: SpendStatus | null;
   onSave: (limits: { conversation: number; day: number; month: number }) => void;
-  onClose: () => void;
 }
 
 const fmtUsd = (n: number) => `$${(n || 0).toFixed(4)}`;
 
-export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave, onClose }) => {
+export const SpendingSettings: React.FC<SpendingSettingsProps> = ({ spend, onSave }) => {
   const [conv, setConv] = useState('');
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
@@ -34,21 +32,20 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
   };
 
   return (
-    <Modal
-      title="Spend Limits"
-      icon={<DollarIcon size={15} />}
-      onClose={onClose}
-      size="md"
+    <SettingsPage
+      title="Spending"
       footer={
-        <>
-          <span className="fw-small fw-muted">Shared with JMeter via ~/.jmeter-ai/spend.json &amp; user.properties.</span>
-          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </>
+        <button
+          type="submit"
+          form="settings-spending-form"
+          className="fw-btn fw-btn-primary"
+          disabled={!spend}
+        >
+          {spend ? 'Save limits' : 'Loading...'}
+        </button>
       }
     >
-      <form className="fw-modal-form" onSubmit={handleSubmit}>
+      <form id="settings-spending-form" className="fw-settings-form" onSubmit={handleSubmit}>
         <div className="fw-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
           <div className="fw-kpi">
             <div className="fw-kpi-label">Conversation</div>
@@ -79,6 +76,10 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
           </div>
         )}
 
+        <div className="fw-small fw-muted">
+          Shared with JMeter via ~/.jmeter-ai/spend.json &amp; user.properties.
+        </div>
+
         <div className="fw-field">
           <label htmlFor="fw-spend-conv">Per-conversation limit (USD, leave blank to disable)</label>
           <input id="fw-spend-conv" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={conv} onChange={(e) => setConv(e.target.value)} placeholder="e.g. 2.00" />
@@ -92,12 +93,7 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
           <input id="fw-spend-month" type="number" step="0.01" min="0" className="fw-input" disabled={!spend} value={month} onChange={(e) => setMonth(e.target.value)} placeholder="e.g. 50.00" />
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button type="submit" className="fw-btn fw-btn-primary" disabled={!spend}>
-            {spend ? 'Save limits' : 'Loading...'}
-          </button>
-        </div>
       </form>
-    </Modal>
+    </SettingsPage>
   );
 };

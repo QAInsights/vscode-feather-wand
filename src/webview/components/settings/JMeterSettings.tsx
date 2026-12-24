@@ -1,9 +1,9 @@
 import React from 'react';
-import type { RuntimeStatus } from '../../daemon/types';
-import { DownloadIcon, FolderIcon, WrenchIcon } from './Icons';
-import { Modal } from './Modal';
+import type { RuntimeStatus } from '../../../daemon/types';
+import { DownloadIcon, FolderIcon } from '../Icons';
+import { SettingsPage } from './SettingsPage';
 
-interface RuntimeSetupModalProps {
+interface JMeterSettingsProps {
   runtime: RuntimeStatus | null;
   bootstrapping: boolean;
   progressMessage: string;
@@ -11,10 +11,9 @@ interface RuntimeSetupModalProps {
   onBootstrap: () => void;
   onSelectJMeterHome: () => void;
   onSelectJar: () => void;
-  onClose: () => void;
 }
 
-export const RuntimeSetupModal: React.FC<RuntimeSetupModalProps> = ({
+export const JMeterSettings: React.FC<JMeterSettingsProps> = ({
   runtime,
   bootstrapping,
   progressMessage,
@@ -22,22 +21,8 @@ export const RuntimeSetupModal: React.FC<RuntimeSetupModalProps> = ({
   onBootstrap,
   onSelectJMeterHome,
   onSelectJar,
-  onClose,
 }) => (
-  <Modal
-    title="JMeter Runtime"
-    icon={<WrenchIcon size={15} />}
-    onClose={onClose}
-    size="md"
-    footer={
-      <>
-        <span className="fw-small fw-muted">Downloads are SHA-512 verified into ~/.jmeter-ai/runtime.</span>
-        <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-          Close
-        </button>
-      </>
-    }
-  >
+  <SettingsPage title="JMeter">
     <div className="fw-review-node">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <strong>Java 17+</strong>
@@ -92,6 +77,10 @@ export const RuntimeSetupModal: React.FC<RuntimeSetupModalProps> = ({
       </div>
     )}
 
+    <div className="fw-small fw-muted">
+      Downloads are SHA-512 verified into ~/.jmeter-ai/runtime.
+    </div>
+
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
       <button type="button" className="fw-btn fw-btn-primary" disabled={bootstrapping} onClick={onBootstrap}>
         <DownloadIcon size={13} />
@@ -105,5 +94,5 @@ export const RuntimeSetupModal: React.FC<RuntimeSetupModalProps> = ({
         <span>Browse JAR</span>
       </button>
     </div>
-  </Modal>
+  </SettingsPage>
 );

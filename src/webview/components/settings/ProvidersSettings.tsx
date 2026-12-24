@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import type { ProvidersResponse } from '../../daemon/types';
-import { describeProviderTest, type ProviderTestResult } from '../lib/providerTestMessage';
-import { ProviderLogo } from './ProviderLogo';
-import { CheckIcon, PlugIcon } from './Icons';
-import { Modal } from './Modal';
+import type { ProvidersResponse } from '../../../daemon/types';
+import { describeProviderTest, type ProviderTestResult } from '../../lib/providerTestMessage';
+import { ProviderLogo } from '../ProviderLogo';
+import { CheckIcon } from '../Icons';
+import { SettingsPage } from './SettingsPage';
 
-interface ProviderSetupModalProps {
+interface ProvidersSettingsProps {
   providersResponse: ProvidersResponse | null;
   testResult: { providerId: string; result: ProviderTestResult } | null;
   onTest: (payload: { id: string; apiKey?: string; baseUrl?: string; port?: number }) => void;
@@ -17,15 +17,13 @@ interface ProviderSetupModalProps {
     models?: string;
     port?: number;
   }) => void;
-  onClose: () => void;
 }
 
-export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
+export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
   providersResponse,
   testResult,
   onTest,
   onSave,
-  onClose,
 }) => {
   const providers = providersResponse?.providers ?? [];
   const [selectedId, setSelectedId] = useState<string>(providers[0]?.id ?? 'ANTHROPIC');
@@ -50,20 +48,7 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
   const showOllamaFields = selected?.id === 'OLLAMA';
 
   return (
-    <Modal
-      title="Connect a provider"
-      icon={<PlugIcon size={15} />}
-      onClose={onClose}
-      size="lg"
-      footer={
-        <>
-          <span className="fw-small fw-muted">Keys stay on your machine inside JMeter user.properties.</span>
-          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </>
-      }
-    >
+    <SettingsPage title="AI providers">
       <div className="fw-provider-layout">
         <div className="fw-provider-list">
           {providers.map((p) => (
@@ -215,6 +200,7 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
           <div className="fw-empty">Start the Feather Wand daemon to configure providers.</div>
         )}
       </div>
-    </Modal>
+      <div className="fw-small fw-muted">Keys stay on your machine inside JMeter user.properties.</div>
+    </SettingsPage>
   );
 };

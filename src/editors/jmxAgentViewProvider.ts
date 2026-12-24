@@ -504,6 +504,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             });
             await connectAndLoad();
             break;
+          case 'recheckRuntime':
+            await connectAndLoad();
+            break;
           case 'setComposerHeight':
             if (
               msg.height === null ||

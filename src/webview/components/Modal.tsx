@@ -4,6 +4,8 @@ import { CloseIcon } from './Icons';
 
 const openModalStack: HTMLDivElement[] = [];
 
+export const isModalOpen = () => openModalStack.length > 0;
+
 interface ModalProps {
   title: React.ReactNode;
   icon?: React.ReactNode;
