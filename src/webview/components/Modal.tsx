@@ -94,10 +94,12 @@ export const Modal: React.FC<ModalProps> = ({
             {icon && <span aria-hidden="true">{icon}</span>}
             <span id={titleId}>{title}</span>
           </div>
-          {headerActions && <div className="fw-header-group">{headerActions}</div>}
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
+          <div className="fw-header-group">
+            {headerActions}
+            <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
+              <CloseIcon size={14} />
+            </button>
+          </div>
         </div>
         <div
           ref={bodyRef}
