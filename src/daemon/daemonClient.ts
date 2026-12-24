@@ -382,7 +382,7 @@ export class DaemonClient {
   }
 
   deletePrompt(name: string) {
-    return this.request<{ prompts: PromptItem[] }>('DELETE', `/api/v1/prompts/${encodeURIComponent(name)}`);
+    return this.request<{ prompts: PromptItem[] }>('POST', '/api/v1/prompts/delete', { name });
   }
 
   getSettings() {
@@ -413,6 +413,7 @@ export class DaemonClient {
     command: string;
     enabled: boolean;
     environment: Record<string, string>;
+    create?: boolean;
   }) {
     return this.request<import('./types').ConnectorsResponse>('POST', '/api/v1/connectors/save', payload);
   }

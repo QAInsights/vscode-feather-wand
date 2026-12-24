@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { PromptItem } from '../../daemon/types';
 import { CloseIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon } from './Icons';
 
 interface PromptLibraryModalProps {
   prompts: PromptItem[];
   initialDraft?: { name: string; body: string } | null;
+  saveError?: string | null;
+  saveVersion?: number;
   onSave: (payload: { name: string; body: string; originalName?: string }) => void;
   onDelete: (name: string) => void;
   onUsePrompt: (body: string) => void;
@@ -14,6 +16,8 @@ interface PromptLibraryModalProps {
 export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
   prompts,
   initialDraft,
+  saveError,
+  saveVersion = 0,
   onSave,
   onDelete,
   onUsePrompt,
@@ -24,6 +28,24 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
   const [name, setName] = useState(initialDraft?.name ?? '');
   const [body, setBody] = useState(initialDraft?.body ?? '');
   const [editorOpen, setEditorOpen] = useState(Boolean(initialDraft));
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [pendingSave, setPendingSave] = useState(false);
+
+  useEffect(() => {
+    if (pendingSave) {
+      setPendingSave(false);
+      setEditorOpen(false);
+      setEditingOriginal(null);
+      setLocalError(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveVersion]);
+
+  useEffect(() => {
+    if (saveError && pendingSave) {
+      setPendingSave(false);
+    }
+  }, [saveError, pendingSave]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -33,17 +55,30 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
     );
   }, [prompts, query]);
 
+  const uniqueCopyName = (baseName: string): string => {
+    const existing = new Set(prompts.map((p) => p.name));
+    const first = `${baseName} (copy)`;
+    if (!existing.has(first)) return first;
+    let n = 2;
+    while (existing.has(`${baseName} (copy ${n})`)) {
+      n += 1;
+    }
+    return `${baseName} (copy ${n})`;
+  };
+
   const startNew = () => {
     setEditingOriginal(null);
     setName('');
     setBody('');
+    setLocalError(null);
     setEditorOpen(true);
   };
 
   const startEdit = (p: PromptItem) => {
+    setLocalError(null);
     if (p.builtin) {
       setEditingOriginal(null);
-      setName(`${p.name} (copy)`);
+      setName(uniqueCopyName(p.name));
     } else {
       setEditingOriginal(p.name);
       setName(p.name);
@@ -54,15 +89,24 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !body.trim()) return;
+    const trimmedName = name.trim();
+    const trimmedBody = body.trim();
+    if (!trimmedName || !trimmedBody) return;
+    const isSamePromptEdit = editingOriginal !== null && editingOriginal === trimmedName;
+    if (!isSamePromptEdit && prompts.some((p) => p.name === trimmedName)) {
+      setLocalError(`A prompt named '${trimmedName}' already exists. Choose a different name.`);
+      return;
+    }
+    setLocalError(null);
+    setPendingSave(true);
     onSave({
-      name: name.trim(),
-      body: body.trim(),
+      name: trimmedName,
+      body: trimmedBody,
       ...(editingOriginal ? { originalName: editingOriginal } : {}),
     });
-    setEditorOpen(false);
-    setEditingOriginal(null);
   };
+
+  const displayedError = localError || saveError;
 
   return (
     <div
@@ -104,7 +148,10 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
                   type="text"
                   className="fw-input"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setLocalError(null);
+                  }}
                   placeholder="My latency audit prompt"
                   required
                 />
@@ -120,16 +167,25 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
                   required
                 />
               </label>
+              {displayedError && (
+                <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+                  <span>{displayedError}</span>
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                 <button
                   type="button"
                   className="fw-btn fw-btn-ghost fw-btn-sm"
-                  onClick={() => setEditorOpen(false)}
+                  onClick={() => {
+                    setEditorOpen(false);
+                    setLocalError(null);
+                    setPendingSave(false);
+                  }}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm">
-                  Save prompt
+                <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm" disabled={pendingSave}>
+                  {pendingSave ? 'Saving...' : 'Save prompt'}
                 </button>
               </div>
             </form>

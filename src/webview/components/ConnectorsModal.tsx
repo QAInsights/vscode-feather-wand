@@ -11,6 +11,7 @@ interface ConnectorsModalProps {
   data: ConnectorsResponse | null;
   testResult: ConnectorTestResult | null;
   testing: boolean;
+  saveError?: string | null;
   onTest: (payload: {
     id: string;
     name: string;
@@ -24,6 +25,7 @@ interface ConnectorsModalProps {
     command: string;
     enabled: boolean;
     environment: Record<string, string>;
+    create?: boolean;
   }) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
@@ -33,6 +35,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   data,
   testResult,
   testing,
+  saveError,
   onTest,
   onSave,
   onRemove,
@@ -56,6 +59,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   const [enabled, setEnabled] = useState(true);
   const [envMap, setEnvMap] = useState<Record<string, string>>({});
   const [rawEnvText, setRawEnvText] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
 
   const selectedPreset: ConnectorPreset | null = useMemo(() => {
     if (selectedKey === '__custom__') return entries.customPreset;
@@ -68,6 +72,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   }, [savedConnectors, selectedKey]);
 
   useEffect(() => {
+    setLocalError(null);
     if (selectedKey === '__custom__') {
       setId('');
       setName('');
@@ -99,8 +104,15 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
 
   const buildPayload = () => {
     const isPreset = Boolean(selectedPreset && selectedPreset.id !== '');
-    let finalEnv: Record<string, string> = {};
+    const finalEnv: Record<string, string> = {};
     if (isPreset && selectedPreset) {
+      const declaredKeys = new Set(selectedPreset.environment.map((v) => v.name));
+      // Preserve any extra environment variables / HTTP headers not declared by the preset
+      for (const [k, v] of Object.entries(envMap)) {
+        if (!declaredKeys.has(k) && v) {
+          finalEnv[k] = v;
+        }
+      }
       for (const v of selectedPreset.environment) {
         const val = (envMap[v.name] ?? '').trim();
         if (val) {
@@ -130,6 +142,30 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       enabled,
       environment: finalEnv,
     };
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = buildPayload();
+    if (selectedKey === '__custom__') {
+      if (!/^[a-z0-9]{1,24}$/.test(payload.id)) {
+        setLocalError('Connector ID must be 1–24 lowercase letters or digits.');
+        return;
+      }
+      if (entries.namedPresets.some((p) => p.id === payload.id)) {
+        setLocalError(`'${payload.id}' is reserved for a built-in preset. Choose a different ID.`);
+        return;
+      }
+      if (savedConnectors.some((c) => c.id === payload.id)) {
+        setLocalError(`Connector '${payload.id}' already exists. Select it from the list to edit or choose a different ID.`);
+        return;
+      }
+      setLocalError(null);
+      onSave({ ...payload, create: true });
+      return;
+    }
+    setLocalError(null);
+    onSave({ ...payload, create: false });
   };
 
   return (
@@ -228,10 +264,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
 
           <form
             style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSave(buildPayload());
-            }}
+            onSubmit={handleSave}
           >
             {selectedPreset?.hint && (
               <div className="fw-card fw-small fw-muted" style={{ whiteSpace: 'pre-line' }}>
@@ -248,7 +281,10 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                     className="fw-input"
                     value={id}
                     disabled={Boolean(existingSaved)}
-                    onChange={(e) => setId(e.target.value)}
+                    onChange={(e) => {
+                      setId(e.target.value);
+                      setLocalError(null);
+                    }}
                     placeholder="datadog"
                     required
                   />
@@ -345,6 +381,12 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                 ) : (
                   <span>{testResult.error ?? 'Connection test failed'}</span>
                 )}
+              </div>
+            )}
+
+            {(localError || saveError) && (
+              <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+                <span>{localError || saveError}</span>
               </div>
             )}
 

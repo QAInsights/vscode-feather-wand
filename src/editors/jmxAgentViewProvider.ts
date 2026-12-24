@@ -226,13 +226,14 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         }
         client = connectedClient;
 
-        const [models, sessions, providers, quickReplies, prompts, health] = await Promise.all([
+        const [models, sessions, providers, quickReplies, prompts, health, daemonSettings] = await Promise.all([
           connectedClient.listModels(false),
           connectedClient.listSessions(),
           connectedClient.listProviders(),
           connectedClient.getQuickReplies(),
           connectedClient.getPrompts(),
           connectedClient.health(),
+          connectedClient.getSettings().catch(() => null),
         ]);
         if (gen !== connectGeneration) {
           return;
@@ -251,10 +252,13 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           providers,
           quickReplies: quickReplies.replies,
           quickRepliesSendImmediately: quickReplies.sendImmediately,
+          quickRepliesData: quickReplies,
           prompts: prompts.prompts,
+          settings: daemonSettings,
           version: health.version,
           mcpUrl: health.mcpUrl,
-          defaultReviewMode: config.get<string>('defaultReviewMode', 'review'),
+          defaultReviewMode:
+            daemonSettings?.defaultReviewMode || config.get<string>('defaultReviewMode', 'review'),
           runtime,
         });
 
@@ -830,28 +834,56 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           }
           case 'testConnector': {
             const activeClient = await ensureConnectedClient();
-            if (!activeClient) break;
-            const result = await activeClient.testConnector({
-              id: String(msg.id ?? ''),
-              name: String(msg.name ?? ''),
-              command: String(msg.command ?? ''),
-              enabled: Boolean(msg.enabled ?? true),
-              environment: (msg.environment as Record<string, string>) ?? {},
-            });
-            post({ type: 'connectorTestResult', result });
+            if (!activeClient) {
+              post({
+                type: 'connectorTestResult',
+                result: { ok: false, error: 'Daemon is not connected.', tools: [] },
+              });
+              break;
+            }
+            try {
+              const result = await activeClient.testConnector({
+                id: String(msg.id ?? ''),
+                name: String(msg.name ?? ''),
+                command: String(msg.command ?? ''),
+                enabled: Boolean(msg.enabled ?? true),
+                environment: (msg.environment as Record<string, string>) ?? {},
+              });
+              post({ type: 'connectorTestResult', result });
+            } catch (err) {
+              post({
+                type: 'connectorTestResult',
+                result: {
+                  ok: false,
+                  error: err instanceof Error ? err.message : String(err),
+                  tools: [],
+                },
+              });
+            }
             break;
           }
           case 'saveConnector': {
             const activeClient = await ensureConnectedClient();
-            if (!activeClient) break;
-            const connectors = await activeClient.saveConnector({
-              id: String(msg.id ?? ''),
-              name: String(msg.name ?? ''),
-              command: String(msg.command ?? ''),
-              enabled: Boolean(msg.enabled ?? true),
-              environment: (msg.environment as Record<string, string>) ?? {},
-            });
-            post({ type: 'connectorsUpdated', connectors });
+            if (!activeClient) {
+              post({ type: 'connectorSaveError', error: 'Daemon is not connected.' });
+              break;
+            }
+            try {
+              const connectors = await activeClient.saveConnector({
+                id: String(msg.id ?? ''),
+                name: String(msg.name ?? ''),
+                command: String(msg.command ?? ''),
+                enabled: Boolean(msg.enabled ?? true),
+                environment: (msg.environment as Record<string, string>) ?? {},
+                create: Boolean(msg.create),
+              });
+              post({ type: 'connectorsUpdated', connectors });
+            } catch (err) {
+              post({
+                type: 'connectorSaveError',
+                error: err instanceof Error ? err.message : String(err),
+              });
+            }
             break;
           }
           case 'removeConnector': {
@@ -896,13 +928,23 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           }
           case 'savePrompt': {
             const activeClient = await ensureConnectedClient();
-            if (!activeClient) break;
-            const res = await activeClient.savePrompt({
-              name: String(msg.name ?? ''),
-              body: String(msg.body ?? ''),
-              originalName: typeof msg.originalName === 'string' ? msg.originalName : undefined,
-            });
-            post({ type: 'promptsUpdated', prompts: res.prompts });
+            if (!activeClient) {
+              post({ type: 'promptSaveError', error: 'Daemon is not connected.' });
+              break;
+            }
+            try {
+              const res = await activeClient.savePrompt({
+                name: String(msg.name ?? ''),
+                body: String(msg.body ?? ''),
+                originalName: typeof msg.originalName === 'string' ? msg.originalName : undefined,
+              });
+              post({ type: 'promptsUpdated', prompts: res.prompts });
+            } catch (err) {
+              post({
+                type: 'promptSaveError',
+                error: err instanceof Error ? err.message : String(err),
+              });
+            }
             break;
           }
           case 'deletePrompt': {

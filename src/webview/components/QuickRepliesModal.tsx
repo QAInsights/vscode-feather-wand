@@ -4,6 +4,7 @@ import { CloseIcon, PlusIcon, TrashIcon } from './Icons';
 
 interface QuickRepliesModalProps {
   data: QuickRepliesResponse | null;
+  loading?: boolean;
   onSave: (payload: {
     replies: Array<{ symbol: string; label: string; message: string }>;
     sendImmediately: boolean;
@@ -24,14 +25,20 @@ const SYMBOLS = [
   'CODE',
 ];
 
-export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({ data, onSave, onClose }) => {
+export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
+  data,
+  loading = false,
+  onSave,
+  onClose,
+}) => {
   const [items, setItems] = useState<Array<{ symbol: string; label: string; message: string }>>([]);
   const [sendImmediately, setSendImmediately] = useState(true);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [error, setError] = useState('');
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    if (!data) return;
+    if (loading || !data || hydrated) return;
     setItems(
       data.replies.map((r) => ({
         symbol: (r.symbol || r.icon || 'CHECK').toUpperCase(),
@@ -41,8 +48,10 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({ data, onSa
     );
     setSendImmediately(data.sendImmediately);
     setSelectedIdx(0);
-  }, [data]);
+    setHydrated(true);
+  }, [data, loading, hydrated]);
 
+  const isLoading = loading || !data || !hydrated;
   const current = items[selectedIdx] ?? null;
 
   const updateCurrent = (patch: Partial<{ symbol: string; label: string; message: string }>) => {
@@ -76,6 +85,7 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({ data, onSa
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     for (const it of items) {
       if (!it.label.trim() || it.label.trim().length > 20) {
         setError('Each label must be 1 to 20 characters.');
@@ -113,6 +123,16 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({ data, onSa
           </button>
         </div>
 
+        {isLoading ? (
+          <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="fw-small fw-muted">Loading quick replies...</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
         <form className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onSubmit={handleSave}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
             {items.map((it, idx) => (
@@ -231,6 +251,7 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({ data, onSa
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );
