@@ -1896,9 +1896,19 @@ body.vscode-high-contrast .fw-switch:focus-visible {
 }
 
 .fw-connector-row-name {
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: var(--fw-text-md);
   font-weight: 500;
+  white-space: nowrap;
+}
+
+.fw-connector-row-title {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

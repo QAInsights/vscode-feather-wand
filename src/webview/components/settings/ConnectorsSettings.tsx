@@ -317,12 +317,14 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
               >
                 <ConnectorLogo id={preset.id} size={20} />
                 <span className="fw-connector-row-copy">
-                  <span className="fw-connector-row-name">{preset.name}</span>
+                  <span className="fw-connector-row-name">
+                    <span className="fw-connector-row-title">{preset.name}</span>
+                    {saved && (
+                      <span className="fw-connector-row-state">{saved.enabled ? 'On' : 'Off'}</span>
+                    )}
+                  </span>
                   <span className="fw-connector-row-summary">{preset.summary}</span>
                 </span>
-                {saved && (
-                  <span className="fw-connector-row-state">{saved.enabled ? 'On' : 'Off'}</span>
-                )}
               </button>
             );
           })}
@@ -339,12 +341,14 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
             >
               <ConnectorLogo id={connector.id} size={20} />
               <span className="fw-connector-row-copy">
-                <span className="fw-connector-row-name">{connector.name}</span>
+                <span className="fw-connector-row-name">
+                  <span className="fw-connector-row-title">{connector.name}</span>
+                  <span className="fw-connector-row-state">{connector.enabled ? 'On' : 'Off'}</span>
+                </span>
                 <span className="fw-connector-row-summary">
                   {connector.remote ? 'Remote MCP server' : 'Custom MCP server'}
                 </span>
               </span>
-              <span className="fw-connector-row-state">{connector.enabled ? 'On' : 'Off'}</span>
             </button>
           ))}
 
