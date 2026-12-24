@@ -72,7 +72,11 @@
         "extensions": [
           ".jmx"
         ],
-        "firstLine": "<jmeterTestPlan"
+        "firstLine": "<jmeterTestPlan",
+        "icon": {
+          "light": "./media/feather-wand-32.png",
+          "dark": "./media/feather-wand-32.png"
+        }
       }
     ],
     "customEditors": [
@@ -109,8 +113,8 @@
         "command": "featherWand.openAgentView",
         "title": "Feather Wand: Open Agent View",
         "icon": {
-          "light": "media/feather-wand-32.png",
-          "dark": "media/feather-wand-32.png"
+          "light": "./media/feather-wand-32.png",
+          "dark": "./media/feather-wand-32.png"
         }
       },
       {
@@ -123,16 +127,16 @@
         "title": "Feather Wand: New JMeter Test Plan",
         "shortTitle": "JMeter Test Plan (.jmx)",
         "icon": {
-          "light": "media/feather-wand-32.png",
-          "dark": "media/feather-wand-32.png"
+          "light": "./media/feather-wand-32.png",
+          "dark": "./media/feather-wand-32.png"
         }
       },
       {
         "command": "featherWand.openOrNewTestPlan",
         "title": "Feather Wand: Open Chat or New JMeter Test Plan",
         "icon": {
-          "light": "media/feather-wand-32.png",
-          "dark": "media/feather-wand-32.png"
+          "light": "./media/feather-wand-32.png",
+          "dark": "./media/feather-wand-32.png"
         }
       },
       {

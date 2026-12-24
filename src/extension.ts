@@ -65,7 +65,7 @@ export function activate(context: vscode.ExtensionContext) {
   let daemonStartPromise: Promise<DaemonClient> | undefined;
   let editorProvider: JmxAgentViewProvider | undefined;
 
-  const sidebar = new FeatherWandSidebarProvider();
+  const sidebar = new FeatherWandSidebarProvider(context.extensionUri);
   const sidebarView = vscode.window.createTreeView('featherWand.sidebar', { treeDataProvider: sidebar });
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   statusBarItem.text = '$(sparkle) Feather Wand';
