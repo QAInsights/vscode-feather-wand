@@ -1043,9 +1043,16 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             break;
           }
           case 'deletePrompt': {
+            const name = String(msg.name ?? '');
+            const confirmation = await vscode.window.showWarningMessage(
+              `Delete the prompt "${name}"?`,
+              { modal: true },
+              'Delete',
+            );
+            if (confirmation !== 'Delete') break;
             const activeClient = await ensureConnectedClient();
             if (!activeClient) break;
-            const res = await activeClient.deletePrompt(String(msg.name ?? ''));
+            const res = await activeClient.deletePrompt(name);
             post({ type: 'promptsUpdated', prompts: res.prompts });
             break;
           }
