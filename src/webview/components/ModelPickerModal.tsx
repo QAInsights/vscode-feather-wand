@@ -97,7 +97,7 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
           <ProviderLogo provider={model.provider} size={18} />
         </span>
         <span className="fw-model-name">
-          <span className="fw-model-name-text">{model.displayName}</span>
+          <span className="fw-model-name-text" title={model.displayName}>{model.displayName}</span>
           {!model.supportsAgent && <span className="fw-model-chat-only">Chat only</span>}
         </span>
         <span className="fw-model-context fw-tabular">{formatContext(model.contextWindow)}</span>

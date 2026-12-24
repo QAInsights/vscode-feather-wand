@@ -1676,6 +1676,7 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
 
 .fw-settings-page-heading {
   display: flex;
+  flex-wrap: wrap;
   max-width: 760px;
   align-items: center;
   justify-content: space-between;
@@ -1684,6 +1685,7 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
 }
 
 .fw-settings-page-heading h1 {
+  min-width: 0;
   margin: 0;
   font-size: var(--fw-text-xl);
   font-weight: 600;
@@ -1855,7 +1857,8 @@ body.vscode-high-contrast .fw-switch:focus-visible {
 .fw-settings-connectors-layout,
 .fw-settings-providers-layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  min-width: 0;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
 }
@@ -1963,21 +1966,18 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   min-width: 0;
   flex-direction: column;
   gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 .fw-connector-heading-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .fw-connector-heading-summary {
-  overflow: hidden;
   color: var(--fw-fg-muted);
   font-size: var(--fw-text-sm);
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .fw-connector-help-link {
