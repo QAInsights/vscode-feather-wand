@@ -6,7 +6,6 @@ import {
   EditIcon,
   MoreIcon,
   PinIcon,
-  PlusIcon,
   RestoreIcon,
   SearchIcon,
   TrashIcon,
@@ -14,7 +13,6 @@ import {
 
 interface SessionSidebarProps {
   sessions: SessionsResponse | null;
-  onNewSession: () => void;
   onLoadSession: (id: string) => void;
   onSessionAction: (id: string, action: string, value?: string) => void;
   onExportSession: (id: string, format: 'md' | 'html') => void;
@@ -33,7 +31,6 @@ function formatRelative(ts: number): string {
 
 export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   sessions,
-  onNewSession,
   onLoadSession,
   onSessionAction,
   onExportSession,
@@ -156,15 +153,6 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
     <aside className="fw-sidebar" aria-label="Chats sidebar">
       <div className="fw-pane-header">
         <span className="fw-pane-title">Chats</span>
-        <button
-          type="button"
-          className="fw-icon-btn"
-          title="New chat"
-          aria-label="New chat"
-          onClick={onNewSession}
-        >
-          <PlusIcon size={14} />
-        </button>
       </div>
 
       <div className="fw-sidebar-controls">
@@ -406,7 +394,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <ArchiveIcon size={12} />
-                <span>{openMenu.item.archived ? 'Move to Active' : 'Mark Done'}</span>
+                <span>{openMenu.item.archived ? 'Move to active' : 'Mark as done'}</span>
               </button>
               <div className="fw-menu-sep" />
               <button
@@ -419,7 +407,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <DownloadIcon size={12} />
-                <span>Export Markdown</span>
+                <span>Export as Markdown</span>
               </button>
               <button
                 type="button"
@@ -431,7 +419,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <DownloadIcon size={12} />
-                <span>Export HTML</span>
+                <span>Export as HTML</span>
               </button>
               <div className="fw-menu-sep" />
               <button
@@ -444,7 +432,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <TrashIcon size={12} />
-                <span>Move to Trash</span>
+                <span>Move to trash</span>
               </button>
             </>
           )}

@@ -1118,7 +1118,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           {sidebarOpen && (
             <SessionSidebar
               sessions={sessions}
-              onNewSession={() => post({ type: 'newSession' })}
               onLoadSession={(id) => {
                 if (isNarrow) setSidebarOpen(false);
                 post({ type: 'loadSession', id });
