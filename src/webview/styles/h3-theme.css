@@ -1209,6 +1209,7 @@ select:focus-visible,
 .fw-textarea {
   width: 100%;
   min-height: 44px;
+  resize: none;
   border: none;
   background: transparent;
   color: var(--fw-fg);
