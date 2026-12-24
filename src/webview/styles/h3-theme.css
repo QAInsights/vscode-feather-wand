@@ -1721,6 +1721,28 @@ select:focus-visible,
   text-decoration: line-through;
 }
 
+.fw-tree-children {
+  margin-left: 14px;
+}
+
+.fw-tree-change {
+  flex-shrink: 0;
+  font-size: var(--fw-text-sm);
+}
+
+.fw-tree-change-added {
+  color: var(--fw-success-fg);
+}
+
+.fw-tree-change-removed {
+  color: var(--fw-danger-fg);
+}
+
+.fw-tree-change-changed,
+.fw-tree-change-moved {
+  color: var(--fw-warn-fg);
+}
+
 .fw-tree-caret {
   display: inline-flex;
   align-items: center;
@@ -1771,6 +1793,82 @@ select:focus-visible,
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+
+.fw-peek-title,
+.fw-inspector-title-wrap {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fw-peek-header-actions {
+  gap: 2px;
+}
+
+.fw-plan-modified {
+  padding: 1px 5px;
+  font-size: var(--fw-text-sm);
+}
+
+.fw-plan-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--fw-border);
+}
+
+.fw-plan-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-plan-pending {
+  flex-shrink: 0;
+}
+
+.fw-inspector-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fw-text-sm);
+  font-weight: 600;
+}
+
+.fw-inspector-element-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-inspector-request-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fw-inspector-url {
+  word-break: break-all;
+}
+
+.fw-inspector-section-heading {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.fw-inspector-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fw-inspector-properties-toggle {
+  padding-left: 0;
 }
 
 .fw-inspector-props {
@@ -2673,17 +2771,17 @@ body.vscode-high-contrast .fw-model-pin {
   font-size: var(--fw-text-sm);
 }
 
-.fw-cat-plan { color: var(--fw-link); }
-.fw-cat-thread-group { color: var(--vscode-symbolIcon-moduleForeground, #38bdf8); }
-.fw-cat-sampler { color: var(--vscode-symbolIcon-methodForeground, #22c55e); }
-.fw-cat-controller { color: var(--vscode-symbolIcon-classForeground, #a78bfa); }
-.fw-cat-assertion { color: var(--vscode-editorWarning-foreground, #f59e0b); }
-.fw-cat-timer { color: var(--vscode-symbolIcon-numberForeground, #fb923c); }
-.fw-cat-pre-processor { color: var(--vscode-symbolIcon-interfaceForeground, #2dd4bf); }
-.fw-cat-post-processor { color: var(--vscode-symbolIcon-propertyForeground, #e879f9); }
+.fw-cat-plan { color: var(--fw-fg-muted); }
+.fw-cat-thread-group { color: var(--fw-fg-muted); }
+.fw-cat-sampler { color: var(--fw-fg-muted); }
+.fw-cat-controller { color: var(--fw-fg-muted); }
+.fw-cat-assertion { color: var(--fw-fg-muted); }
+.fw-cat-timer { color: var(--fw-fg-muted); }
+.fw-cat-pre-processor { color: var(--fw-fg-muted); }
+.fw-cat-post-processor { color: var(--fw-fg-muted); }
 .fw-cat-config { color: var(--fw-fg-muted); }
-.fw-cat-listener { color: var(--vscode-symbolIcon-eventForeground, #60a5fa); }
-.fw-cat-script { color: var(--vscode-symbolIcon-functionForeground, #facc15); }
+.fw-cat-listener { color: var(--fw-fg-muted); }
+.fw-cat-script { color: var(--fw-fg-muted); }
 .fw-cat-other { color: var(--fw-fg-muted); }
 
 @media (max-width: 900px) {

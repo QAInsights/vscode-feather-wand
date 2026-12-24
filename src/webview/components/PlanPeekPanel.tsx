@@ -6,36 +6,22 @@ import {
   ChevronRightIcon,
   CloseIcon,
   CodeIcon,
-  PlayIcon,
   SaveIcon,
 } from './Icons';
+import { propertyLabel } from '../lib/toolLabels';
 
 interface PlanPeekPanelProps {
   plan: PlanSnapshot | null;
   selectedId: string | null;
   elementDetails: ElementDetails | null;
-  smokeRunning: boolean;
   onSelectElement: (id: string) => void;
-  onRunSmoke: () => void;
   onSavePlan: () => void;
-  onOpenXml: () => void;
   onEditScript: (id: string, language?: string) => void;
   onClose: () => void;
 }
 
-const changeBadgeClass = (kind?: string) => {
-  switch (kind) {
-    case 'ADDED':
-      return 'fw-badge fw-badge-success';
-    case 'REMOVED':
-      return 'fw-badge fw-badge-danger';
-    case 'CHANGED':
-    case 'MOVED':
-      return 'fw-badge fw-badge-warn';
-    default:
-      return 'fw-badge';
-  }
-};
+const changeText = (kind: string) => `${kind.charAt(0)}${kind.slice(1).toLowerCase()}`;
+const changeClass = (kind: string) => `fw-tree-change fw-tree-change-${kind.toLowerCase()}`;
 
 const confidenceBadgeClass = (confidence: string) => {
   switch (confidence) {
@@ -54,11 +40,8 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
   plan,
   selectedId,
   elementDetails,
-  smokeRunning,
   onSelectElement,
-  onRunSmoke,
   onSavePlan,
-  onOpenXml,
   onEditScript,
   onClose,
 }) => {
@@ -74,7 +57,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
     });
   };
 
-  const renderNode = (node: PlanNode, depth: number): React.ReactNode => {
+  const renderNode = (node: PlanNode): React.ReactNode => {
     const hasChildren = node.children && node.children.length > 0;
     const isCollapsed = collapsed.has(node.id);
     const isSelected = selectedId === node.id;
@@ -83,7 +66,6 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
       <div key={node.id}>
         <div
           className={`fw-tree-row ${isSelected ? 'selected' : ''} ${!node.enabled ? 'disabled' : ''}`}
-          style={{ paddingLeft: `${6 + depth * 14}px` }}
           role="treeitem"
           aria-selected={isSelected}
           aria-expanded={hasChildren ? !isCollapsed : undefined}
@@ -114,12 +96,16 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
             {node.summary && <span className="fw-tree-summary">{node.summary}</span>}
           </div>
           {node.changeKind && (
-            <span className={changeBadgeClass(node.changeKind)} style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 5px' }}>
-              {node.changeKind}
+            <span className={changeClass(node.changeKind)}>
+              {changeText(node.changeKind)}
             </span>
           )}
         </div>
-        {hasChildren && !isCollapsed && node.children.map((child) => renderNode(child, depth + 1))}
+        {hasChildren && !isCollapsed && (
+          <div className="fw-tree-children" role="group">
+            {node.children.map((child) => renderNode(child))}
+          </div>
+        )}
       </div>
     );
   };
@@ -135,25 +121,15 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
   return (
     <aside className="fw-peek" aria-label="Test plan panel">
       <div className="fw-pane-header">
-        <div className="fw-pane-title" style={{ overflow: 'hidden' }}>
+        <div className="fw-pane-title fw-peek-title">
           <span>Test plan</span>
           {plan?.dirty && (
-            <span className="fw-badge fw-badge-warn" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 5px' }}>
+            <span className="fw-badge fw-badge-warn fw-plan-modified">
               Modified
             </span>
           )}
         </div>
-        <div className="fw-header-group" style={{ gap: '2px' }}>
-          <button
-            type="button"
-            className="fw-icon-btn"
-            title="Run smoke test"
-            aria-label="Run smoke test"
-            disabled={!plan || smokeRunning}
-            onClick={onRunSmoke}
-          >
-            <PlayIcon size={12} />
-          </button>
+        <div className="fw-header-group fw-peek-header-actions">
           <button
             type="button"
             className="fw-icon-btn"
@@ -163,15 +139,6 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
             onClick={onSavePlan}
           >
             <SaveIcon size={13} />
-          </button>
-          <button
-            type="button"
-            className="fw-icon-btn"
-            title="Open raw .jmx XML"
-            aria-label="Open raw XML"
-            onClick={onOpenXml}
-          >
-            <CodeIcon size={13} />
           </button>
           <button
             type="button"
@@ -186,22 +153,12 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
       </div>
 
       {plan && (
-        <div
-          className="fw-small fw-muted"
-          style={{
-            padding: '5px 10px',
-            borderBottom: '1px solid var(--fw-border)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div className="fw-small fw-muted fw-plan-name-row">
+          <span className="fw-plan-name">
             {plan.planName || 'Untitled'}
           </span>
           {plan.pendingChanges > 0 && (
-            <span className="fw-badge fw-badge-warn fw-tabular">{plan.pendingChanges} pending</span>
+            <span className="fw-badge fw-badge-warn fw-tabular fw-plan-pending">{plan.pendingChanges} pending</span>
           )}
         </div>
       )}
@@ -210,17 +167,17 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
         {treeRoots.length === 0 ? (
           <div className="fw-empty">No test plan loaded.</div>
         ) : (
-          treeRoots.map((node) => renderNode(node, 0))
+          treeRoots.map((node) => renderNode(node))
         )}
       </div>
 
       {elementDetails && (
         <div className="fw-inspector" aria-label="Element inspector">
           <div className="fw-inspector-head">
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: 'var(--fw-text-sm)' }}>
+            <div className="fw-inspector-title-wrap">
+              <div className="fw-inspector-title">
                 <CategoryIcon category={elementDetails.category} isScript={elementDetails.isScript} size={13} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="fw-inspector-element-name">
                   {elementDetails.name || elementDetails.type}
                 </span>
               </div>
@@ -230,12 +187,12 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
           </div>
 
           {(elementDetails.method || elementDetails.url) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <div className="fw-inspector-request-line">
               {elementDetails.method && (
                 <span className="fw-badge fw-badge-info fw-tabular">{elementDetails.method}</span>
               )}
               {elementDetails.url && (
-                <span className="fw-small fw-tabular" style={{ wordBreak: 'break-all' }}>
+                <span className="fw-small fw-tabular fw-inspector-url">
                   {elementDetails.url}
                 </span>
               )}
@@ -249,16 +206,18 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
               onClick={() => onEditScript(elementDetails.id, elementDetails.scriptLanguage)}
             >
               <CodeIcon size={13} />
-              <span>Edit {elementDetails.scriptLanguage === 'javascript' ? 'JS' : 'Groovy'} Script</span>
+              <span>
+                {elementDetails.scriptLanguage === 'javascript' ? 'Edit JavaScript script' : 'Edit Groovy script'}
+              </span>
             </button>
           )}
 
           {elementDetails.assertions.length > 0 && (
             <div>
-              <div className="fw-small fw-muted" style={{ marginBottom: '4px', fontWeight: 600 }}>
+              <div className="fw-small fw-muted fw-inspector-section-heading">
                 Assertions
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+              <div className="fw-inspector-chip-row">
                 {elementDetails.assertions.map((a, i) => (
                   <span key={`${a}-${i}`} className="fw-badge">
                     {a}
@@ -270,10 +229,10 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
 
           {elementDetails.variables.length > 0 && (
             <div>
-              <div className="fw-small fw-muted" style={{ marginBottom: '4px', fontWeight: 600 }}>
+              <div className="fw-small fw-muted fw-inspector-section-heading">
                 Variables
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+              <div className="fw-inspector-chip-row">
                 {elementDetails.variables.map((v) => (
                   <span
                     key={`${v.name}-${v.source}`}
@@ -291,8 +250,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
             <div>
               <button
                 type="button"
-                className="fw-btn fw-btn-ghost fw-btn-sm"
-                style={{ paddingLeft: 0 }}
+                className="fw-btn fw-btn-ghost fw-btn-sm fw-inspector-properties-toggle"
                 onClick={() => setShowAllProps((prev) => !prev)}
               >
                 {showAllProps ? <ChevronDownIcon size={11} /> : <ChevronRightIcon size={11} />}
@@ -303,7 +261,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
                   {elementDetails.properties.map((p) => (
                     <div key={p.name} className="fw-prop-row">
                       <span className="fw-prop-key" title={p.name}>
-                        {p.name}
+                        {propertyLabel(p.name)}
                       </span>
                       <span className="fw-prop-val">{p.value}</span>
                     </div>
