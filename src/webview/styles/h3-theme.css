@@ -608,6 +608,7 @@ select:focus-visible,
 
 .fw-model-btn {
   display: inline-flex;
+  flex: 0 1 auto;
   min-width: 0;
   align-items: center;
   gap: 5px;
@@ -1501,7 +1502,6 @@ body.vscode-high-contrast .fw-composer:focus-within {
   min-width: 0;
   flex: 1;
   flex-wrap: nowrap;
-  overflow: hidden;
 }
 
 .fw-composer-right {
@@ -1534,6 +1534,23 @@ body.vscode-high-contrast .fw-composer:focus-within {
 }
 
 @media (max-width: 520px) {
+  .fw-composer-bar {
+    flex-wrap: wrap;
+  }
+
+  .fw-composer-left {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .fw-composer-right {
+    margin-left: auto;
+  }
+
+  .fw-model-btn-label {
+    max-width: 140px;
+  }
+
   .fw-thinking-label {
     display: none;
   }
