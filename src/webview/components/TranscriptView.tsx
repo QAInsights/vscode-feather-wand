@@ -107,7 +107,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
 
         {run.topFailures.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div className="fw-small" style={{ color: 'var(--fw-danger)', fontWeight: 600 }}>
+            <div className="fw-small" style={{ color: 'var(--fw-danger-fg)', fontWeight: 600 }}>
               Top failures
             </div>
             {run.topFailures.slice(0, 5).map((f) => (

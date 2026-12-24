@@ -22,12 +22,16 @@
   --fw-focus: var(--vscode-focusBorder, #60a5fa);
 
   --fw-success: var(--vscode-testing-iconPassed, #22c55e);
+  --fw-success-fg: #4ac26b;
   --fw-success-soft: color-mix(in srgb, var(--fw-success) 16%, transparent);
   --fw-warn: var(--vscode-editorWarning-foreground, #f59e0b);
+  --fw-warn-fg: #e3b341;
   --fw-warn-soft: color-mix(in srgb, var(--fw-warn) 16%, transparent);
   --fw-danger: var(--vscode-errorForeground, #ef4444);
+  --fw-danger-fg: #ff7b72;
   --fw-danger-soft: color-mix(in srgb, var(--fw-danger) 16%, transparent);
   --fw-info: var(--vscode-editorInfo-foreground, #38bdf8);
+  --fw-info-fg: #6cb6ff;
   --fw-info-soft: color-mix(in srgb, var(--fw-info) 16%, transparent);
 
   --fw-code-bg: var(--vscode-textCodeBlock-background, rgba(15, 23, 42, 0.45));
@@ -73,6 +77,29 @@
   --fw-border: rgba(148, 163, 184, 0.22);
   --fw-border-strong: rgba(148, 163, 184, 0.36);
   --fw-code-bg: #18191c;
+}
+
+body.vscode-light,
+[data-fw-theme='light'] {
+  --fw-success-fg: #116329;
+  --fw-warn-fg: #7a4d00;
+  --fw-danger-fg: #b42318;
+  --fw-info-fg: #0b5cad;
+}
+
+body.vscode-dark,
+[data-fw-theme='darcula'] {
+  --fw-success-fg: #4ac26b;
+  --fw-warn-fg: #e3b341;
+  --fw-danger-fg: #ff7b72;
+  --fw-info-fg: #6cb6ff;
+}
+
+body.vscode-high-contrast {
+  --fw-success-fg: var(--vscode-foreground);
+  --fw-warn-fg: var(--vscode-foreground);
+  --fw-danger-fg: var(--vscode-foreground);
+  --fw-info-fg: var(--vscode-foreground);
 }
 
 * {
@@ -268,7 +295,7 @@ select:focus-visible,
 .fw-btn-danger {
   background: var(--fw-danger-soft);
   border-color: color-mix(in srgb, var(--fw-danger) 40%, transparent);
-  color: var(--fw-danger);
+  color: var(--fw-danger-fg);
 }
 
 .fw-btn-ghost {
@@ -705,25 +732,25 @@ select:focus-visible,
 .fw-badge-success {
   border-color: color-mix(in srgb, var(--fw-success) 38%, transparent);
   background: var(--fw-success-soft);
-  color: var(--fw-success);
+  color: var(--fw-success-fg);
 }
 
 .fw-badge-warn {
   border-color: color-mix(in srgb, var(--fw-warn) 38%, transparent);
   background: var(--fw-warn-soft);
-  color: var(--fw-warn);
+  color: var(--fw-warn-fg);
 }
 
 .fw-badge-danger {
   border-color: color-mix(in srgb, var(--fw-danger) 38%, transparent);
   background: var(--fw-danger-soft);
-  color: var(--fw-danger);
+  color: var(--fw-danger-fg);
 }
 
 .fw-badge-info {
   border-color: color-mix(in srgb, var(--fw-info) 38%, transparent);
   background: var(--fw-info-soft);
-  color: var(--fw-info);
+  color: var(--fw-info-fg);
 }
 
 .fw-starter-list {
@@ -1145,12 +1172,12 @@ select:focus-visible,
 }
 
 .fw-diff-before {
-  color: var(--fw-danger);
+  color: var(--fw-danger-fg);
   text-decoration: line-through;
 }
 
 .fw-diff-after {
-  color: var(--fw-success);
+  color: var(--fw-success-fg);
 }
 
 /* Composer */
