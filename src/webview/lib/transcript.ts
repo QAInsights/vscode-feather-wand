@@ -1,5 +1,21 @@
 import type { TranscriptEntry } from '../webviewTypes';
 
+export function splitNextSuggestions(text: string): { text: string; suggestions: string[] } {
+  const suggestions: string[] = [];
+  const strippedText = text
+    .replace(/(?:\s*<next>[\s\S]*?<\/next>)+\s*$/i, (block) => {
+      for (const match of block.matchAll(/<next>([\s\S]*?)<\/next>/gi)) {
+        const trimmed = match[1].trim();
+        if (trimmed && !suggestions.includes(trimmed)) {
+          suggestions.push(trimmed);
+        }
+      }
+      return '';
+    })
+    .trimEnd();
+  return { text: strippedText, suggestions };
+}
+
 export function isWaitingOnUser(entry: TranscriptEntry): boolean {
   return (
     entry.question?.status === 'pending' ||

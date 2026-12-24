@@ -45,6 +45,7 @@ import { CloseIcon } from './components/Icons';
 import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
+import { splitNextSuggestions } from './lib/transcript';
 import type {
   ChatMode,
   PendingAttachment,
@@ -426,22 +427,14 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         }
         case 'chat_completed': {
-          // Replace streamed buffer cleanly with data.text and strip any trailing
-          // <next>...</next> follow-up tags that survived daemon-side parsing
-          // (only at the end of the reply so literal XML in prose/code blocks is preserved).
-          const rawText = String(data.text ?? '');
+          // Replace streamed buffer cleanly with data.text after parsing trailing suggestions.
+          const parsed = splitNextSuggestions(String(data.text ?? ''));
           const suggestions = Array.isArray(data.suggestions) ? data.suggestions.map(String) : [];
-          const finalText = rawText
-            .replace(/(?:\s*<next>[\s\S]*?<\/next>)+\s*$/i, (block) => {
-              for (const match of block.matchAll(/<next>([\s\S]*?)<\/next>/gi)) {
-                const trimmed = match[1].trim();
-                if (trimmed && !suggestions.includes(trimmed)) {
-                  suggestions.push(trimmed);
-                }
-              }
-              return '';
-            })
-            .trimEnd();
+          for (const suggestion of parsed.suggestions) {
+            if (!suggestions.includes(suggestion)) {
+              suggestions.push(suggestion);
+            }
+          }
           const error = typeof data.error === 'string' ? data.error : undefined;
           if (data.usage) {
             setUsage(data.usage as UsageSnapshot);
@@ -450,7 +443,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           flushQueuedMessage();
           updateTurn(turnId, (e) => ({
             ...e,
-            text: finalText,
+            text: parsed.text,
             suggestions,
             error,
             streaming: false,
@@ -563,7 +556,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             (loaded.turns ?? []).map((t) => ({
               id: uid(),
               role: t.role,
-              text: t.text,
+              text: t.role === 'assistant' ? splitNextSuggestions(t.text).text : t.text,
               streaming: false,
             })),
           );
