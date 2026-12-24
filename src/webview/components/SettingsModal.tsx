@@ -126,7 +126,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
       title="Settings"
       icon={<WrenchIcon size={15} />}
       onClose={onClose}
-      size="md"
+      size="lg"
       maxHeight="82vh"
       bodyClassName="fw-settings-modal-body"
     >

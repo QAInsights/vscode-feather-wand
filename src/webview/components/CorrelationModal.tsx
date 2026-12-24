@@ -41,6 +41,12 @@ export const CorrelationModal: React.FC<CorrelationModalProps> = ({
       icon={<LinkIcon size={15} />}
       onClose={onClose}
       size="lg"
+      headerActions={
+        <button type="button" className="fw-btn fw-btn-sm" disabled={scanning} onClick={onScan}>
+          <RefreshIcon size={12} />
+          <span>{scanning ? 'Scanning...' : 'Scan plan'}</span>
+        </button>
+      }
       footer={
         <>
           <span className="fw-small fw-muted">Inserts JMeter extractors and replaces hardcoded values automatically.</span>
@@ -60,12 +66,6 @@ export const CorrelationModal: React.FC<CorrelationModalProps> = ({
         </>
       }
     >
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="button" className="fw-btn fw-btn-sm" disabled={scanning} onClick={onScan}>
-              <RefreshIcon size={12} />
-              <span>{scanning ? 'Scanning...' : 'Scan plan'}</span>
-            </button>
-          </div>
           {appliedCount !== null && (
             <div className="fw-banner fw-banner-info" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
               <span>Applied {appliedCount} correlation extractor(s) to the active test plan.</span>

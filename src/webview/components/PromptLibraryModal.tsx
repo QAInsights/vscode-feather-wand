@@ -116,15 +116,15 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
       size="lg"
       maxHeight="84vh"
       bodyClassName="fw-prompt-modal-body"
+      headerActions={
+        !editorOpen && (
+          <button type="button" className="fw-btn fw-btn-sm" onClick={startNew}>
+            <PlusIcon size={12} />
+            <span>New prompt</span>
+          </button>
+        )
+      }
     >
-          {!editorOpen && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="fw-btn fw-btn-sm" onClick={startNew}>
-                <PlusIcon size={12} />
-                <span>New prompt</span>
-              </button>
-            </div>
-          )}
           {editorOpen ? (
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <label className="fw-field">

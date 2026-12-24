@@ -102,7 +102,7 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
   };
 
   return (
-    <Modal title="Quick Replies" onClose={onClose} size="md">
+    <Modal title="Quick Replies" onClose={onClose} size="lg">
         {isLoading ? (
           <>
             <div className="fw-small fw-muted">Loading quick replies...</div>

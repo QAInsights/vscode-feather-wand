@@ -199,7 +199,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       title="Connectors"
       icon={<PlugIcon size={15} />}
       onClose={onClose}
-      size="lg"
+      size="xl"
       maxHeight="85vh"
       bodyClassName="fw-connectors-modal-body"
     >

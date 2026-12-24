@@ -1527,6 +1527,10 @@ select:focus-visible,
   width: min(680px, 100%);
 }
 
+.fw-modal-xl {
+  width: min(820px, 100%);
+}
+
 .fw-modal-header {
   display: flex;
   align-items: center;

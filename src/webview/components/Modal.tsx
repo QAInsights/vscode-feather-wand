@@ -5,8 +5,9 @@ import { CloseIcon } from './Icons';
 interface ModalProps {
   title: React.ReactNode;
   icon?: React.ReactNode;
+  headerActions?: React.ReactNode;
   onClose: () => void;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   maxHeight?: string;
   footer?: React.ReactNode;
   bodyClassName?: string;
@@ -17,6 +18,7 @@ interface ModalProps {
 export const Modal: React.FC<ModalProps> = ({
   title,
   icon,
+  headerActions,
   onClose,
   size = 'md',
   maxHeight,
@@ -92,6 +94,7 @@ export const Modal: React.FC<ModalProps> = ({
             {icon && <span aria-hidden="true">{icon}</span>}
             <span id={titleId}>{title}</span>
           </div>
+          {headerActions && <div className="fw-header-group">{headerActions}</div>}
           <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
             <CloseIcon size={14} />
           </button>

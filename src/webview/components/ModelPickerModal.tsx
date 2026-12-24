@@ -136,6 +136,12 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
       onClose={onClose}
       size="lg"
       initialFocusRef={queryInputRef}
+      headerActions={
+        <button type="button" className="fw-btn fw-btn-sm" onClick={onRefresh}>
+          <RefreshIcon size={12} />
+          <span>Refresh</span>
+        </button>
+      }
       footer={
         <>
           <button
@@ -155,12 +161,6 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
         </>
       }
     >
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="button" className="fw-btn fw-btn-sm" onClick={onRefresh}>
-              <RefreshIcon size={12} />
-              <span>Refresh</span>
-            </button>
-          </div>
           <div className="fw-search-wrap">
             <span className="fw-search-icon">
               <SearchIcon size={12} />
