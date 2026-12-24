@@ -40,13 +40,29 @@ export function smokeFailureCount(
   return run.samplers.reduce((count, sampler) => count + samplerFailureCount(sampler), 0);
 }
 
+export function smokeHasFailures(
+  run: Pick<SmokeRunSnapshot, 'samples' | 'errorRate' | 'samplers' | 'hasTransactionFailures' | 'transactions'>,
+): boolean {
+  return smokeFailureCount(run) > 0
+    || run.hasTransactionFailures
+    || run.transactions.some((transaction) => transaction.failed > 0);
+}
+
 export function smokeResultLine(
-  run: Pick<SmokeRunSnapshot, 'samples' | 'errorRate' | 'samplers' | 'stopped' | 'timedOut'>,
+  run: Pick<
+    SmokeRunSnapshot,
+    'samples' | 'errorRate' | 'samplers' | 'hasTransactionFailures' | 'transactions' | 'stopped' | 'timedOut'
+  >,
 ): string {
   const failures = smokeFailureCount(run);
+  const failedTransactions = run.transactions.filter((transaction) => transaction.failed > 0).length;
   const result = failures > 0
     ? `${failures} of ${run.samples} requests failed`
-    : `All ${run.samples} requests passed`;
+    : failedTransactions > 0
+      ? `${failedTransactions} of ${run.transactions.length} transactions failed`
+      : run.hasTransactionFailures
+        ? 'A transaction failed'
+        : `All ${run.samples} requests passed`;
   return `${result}${run.stopped ? ' · Stopped' : ''}${run.timedOut ? ' · Timed out' : ''}`;
 }
 

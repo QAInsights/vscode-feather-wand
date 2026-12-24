@@ -24,7 +24,7 @@ import {
   latencySummary,
   samplerFailureCount,
   samplerLatency,
-  smokeFailureCount,
+  smokeHasFailures,
   smokeResultLine,
   sortSmokeSamplers,
 } from '../lib/smokeLatency';
@@ -58,8 +58,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: st
 }) => {
   const maxLatency = Math.max(1, ...run.samplers.map(samplerLatency));
   const summary = latencySummary(run);
-  const failureCount = smokeFailureCount(run);
-  const hasErrors = failureCount > 0;
+  const hasErrors = smokeHasFailures(run);
 
   return (
     <div className="fw-card" role="region" aria-label="Smoke run summary">

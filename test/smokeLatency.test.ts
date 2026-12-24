@@ -3,6 +3,7 @@ import type { SamplerStats, SmokeRunSnapshot } from '../src/daemon/types';
 import {
   latencySummary,
   samplerLatency,
+  smokeHasFailures,
   smokeResultLine,
   sortSmokeSamplers,
 } from '../src/webview/lib/smokeLatency';
@@ -48,6 +49,13 @@ const resultSampler = (
   responseCode: '200',
   firstAssertionMessage: '',
   latency: { medianMs: latencyMs, maxMs: latencyMs },
+});
+
+const transaction = (label: string, samples: number, failed: number) => ({
+  label,
+  samples,
+  failed,
+  latency: {},
 });
 
 describe('smoke latency summaries', () => {
@@ -108,11 +116,41 @@ describe('smoke result summaries', () => {
       .toBe('3 of 11 requests failed');
   });
 
+  it('reports transaction-only failures', () => {
+    expect(smokeResultLine(smokeRun({
+      transactions: [
+        transaction('Checkout', 4, 1),
+        transaction('Search', 6, 0),
+      ],
+    }))).toBe('1 of 2 transactions failed');
+  });
+
+  it('reports an unspecified transaction failure when no transaction stats are available', () => {
+    expect(smokeResultLine(smokeRun({ hasTransactionFailures: true })))
+      .toBe('A transaction failed');
+  });
+
+  it('keeps request failures ahead of transaction failures in the result line', () => {
+    expect(smokeResultLine(smokeRun({
+      samplers: [resultSampler('Login', 10, 90, 1)],
+      transactions: [transaction('Checkout', 1, 1)],
+    }))).toBe('1 of 10 requests failed');
+  });
+
   it('appends stopped and timed out statuses', () => {
     expect(smokeResultLine(smokeRun({ stopped: true })))
       .toBe('All 10 requests passed · Stopped');
     expect(smokeResultLine(smokeRun({ timedOut: true })))
       .toBe('All 10 requests passed · Timed out');
+  });
+});
+
+describe('smoke failure detection', () => {
+  it('detects request and transaction failures', () => {
+    expect(smokeHasFailures(smokeRun())).toBe(false);
+    expect(smokeHasFailures(smokeRun({ samplers: [resultSampler('Login', 10, 90, 1)] }))).toBe(true);
+    expect(smokeHasFailures(smokeRun({ hasTransactionFailures: true }))).toBe(true);
+    expect(smokeHasFailures(smokeRun({ transactions: [transaction('Checkout', 4, 1)] }))).toBe(true);
   });
 });
 
