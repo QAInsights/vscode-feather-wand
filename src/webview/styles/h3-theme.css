@@ -799,9 +799,8 @@ select:focus-visible,
 
 .fw-starter-row {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
   width: 100%;
   padding: 9px 8px;
   border: none;
@@ -819,31 +818,10 @@ select:focus-visible,
 .fw-starter-title {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   font-weight: 500;
   font-size: var(--fw-text-sm);
   color: var(--fw-fg);
   white-space: nowrap;
-}
-
-.fw-starter-desc {
-  font-size: var(--fw-text-sm);
-  color: var(--fw-fg-muted);
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 560px) {
-  .fw-starter-row {
-    flex-direction: column;
-    gap: 2px;
-  }
-  .fw-starter-desc {
-    text-align: left;
-    white-space: normal;
-  }
 }
 
 .fw-setup-card {
