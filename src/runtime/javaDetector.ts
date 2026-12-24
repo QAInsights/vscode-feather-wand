@@ -83,6 +83,26 @@ async function resolvePathExecutable(exe: string): Promise<string> {
   }
 }
 
+/**
+ * Resolves a bare `java` found on PATH to its absolute binary, but only adopts
+ * the resolved path when that exact file runs Java 17+ itself. Otherwise the
+ * launcher command that already passed the version check is kept.
+ */
+async function resolveVerifiedPathExecutable(exe: string): Promise<string> {
+  const resolved = await resolvePathExecutable(exe);
+  if (resolved === exe) {
+    return exe;
+  }
+  try {
+    const { stderr, stdout } = await execFileAsync(resolved, ['-version'], { timeout: 5000 });
+    const major = parseJavaMajorVersion(`${stderr}
+${stdout}`);
+    return major !== null && major >= 17 ? resolved : exe;
+  } catch {
+    return exe;
+  }
+}
+
 /** Finds a Java 17+ executable, checking configured path, JAVA_HOME, PATH, and standard JVM dirs. */
 export async function detectJava(configuredPath?: string): Promise<JavaInfo | null> {
   const candidates = candidateExecutables(configuredPath);
@@ -101,7 +121,7 @@ export async function detectJava(configuredPath?: string): Promise<JavaInfo | nu
         };
         if (major >= 17) {
           if (candidate.source === 'path') {
-            info.executable = await resolvePathExecutable(candidate.exe);
+            info.executable = await resolveVerifiedPathExecutable(candidate.exe);
           }
           return info;
         }
