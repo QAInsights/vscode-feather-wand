@@ -1237,6 +1237,29 @@ select:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
+.fw-smoke-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.fw-smoke-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fw-smoke-kpi-label {
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+}
+
+.fw-smoke-kpi-value {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .fw-smoke-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(48px, 1fr) max-content max-content;
@@ -1859,11 +1882,6 @@ select:focus-visible,
 
 .fw-peek-header-actions {
   gap: 2px;
-}
-
-.fw-plan-modified {
-  padding: 1px 5px;
-  font-size: var(--fw-text-sm);
 }
 
 .fw-plan-name-row {

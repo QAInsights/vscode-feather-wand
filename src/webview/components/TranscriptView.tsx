@@ -73,15 +73,15 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: st
         </span>
       </div>
       <div className="fw-card-body">
-        <div className="fw-kpi-grid">
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">Requests</div>
-            <div className="fw-kpi-val">{run.samples}</div>
+        <div className="fw-smoke-kpis">
+          <div className="fw-smoke-kpi">
+            <div className="fw-smoke-kpi-label">Requests</div>
+            <div className="fw-smoke-kpi-value">{run.samples}</div>
           </div>
           {summary.map((item) => (
-            <div className="fw-kpi" key={item.label}>
-              <div className="fw-kpi-label">{item.label}</div>
-              <div className="fw-kpi-val">{fmtMs(item.ms)}</div>
+            <div className="fw-smoke-kpi" key={item.label}>
+              <div className="fw-smoke-kpi-label">{item.label}</div>
+              <div className="fw-smoke-kpi-value">{fmtMs(item.ms)}</div>
             </div>
           ))}
         </div>
@@ -89,7 +89,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: st
         {run.samplers.length > 0 && (
           <div className="fw-smoke-section">
             <div className="fw-small fw-muted fw-smoke-section-heading">
-              Requests
+              By request
             </div>
             <div className="fw-smoke-grid">
               {sortSmokeSamplers(run.samplers).slice(0, 10).map((s, index) => {
@@ -126,7 +126,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: st
         {hasErrors && (
           <button
             type="button"
-            className="fw-btn fw-btn-ghost fw-btn-sm fw-smoke-find-why"
+            className="fw-btn fw-btn-sm fw-smoke-find-why"
             onClick={() => onQuickReply('Why did the smoke run fail? Look at the failed requests and suggest fixes.')}
           >
             Find out why

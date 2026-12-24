@@ -124,8 +124,8 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
         <div className="fw-pane-title fw-peek-title">
           <span>Test plan</span>
           {plan?.dirty && (
-            <span className="fw-badge fw-badge-warn fw-plan-modified">
-              Modified
+            <span className="fw-small fw-muted">
+              Unsaved
             </span>
           )}
         </div>
