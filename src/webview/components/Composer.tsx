@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import { ProviderLogo } from './ProviderLogo';
@@ -67,6 +67,15 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const autoFocusedRef = useRef(false);
+
+  useEffect(() => {
+    if (runtimeReady && !autoFocusedRef.current) {
+      autoFocusedRef.current = true;
+      textareaRef.current?.focus();
+    }
+  }, [runtimeReady]);
 
   React.useEffect(() => {
     if (externalDraft && externalDraft.text) {
@@ -185,6 +194,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
         <div className="fw-textarea-wrap">
           <textarea
+            ref={textareaRef}
             className="fw-textarea"
             value={text}
             onChange={(e) => setText(e.target.value)}

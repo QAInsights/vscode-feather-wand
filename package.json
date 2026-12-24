@@ -42,17 +42,25 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
+    "onStartupFinished",
     "onCustomEditor:featherWand.agentView",
     "onLanguage:jmx",
     "workspaceContains:**/*.jmx",
     "onCommand:featherWand.openAgentView",
     "onCommand:featherWand.openRawXml",
     "onCommand:featherWand.newTestPlan",
+    "onCommand:featherWand.openOrNewTestPlan",
     "onCommand:featherWand.runSmokeTest",
     "onCommand:featherWand.configureRuntime",
     "onCommand:featherWand.connectProvider",
     "onCommand:featherWand.copyMcpConfig"
   ],
+  "capabilities": {
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Feather Wand runs an Apache JMeter daemon that requires a disk-backed local or remote workspace."
+    }
+  },
   "contributes": {
     "languages": [
       {
@@ -113,7 +121,19 @@
       {
         "command": "featherWand.newTestPlan",
         "title": "Feather Wand: New JMeter Test Plan",
-        "icon": "$(new-file)"
+        "shortTitle": "JMeter Test Plan (.jmx)",
+        "icon": {
+          "light": "media/feather-wand-32.png",
+          "dark": "media/feather-wand-32.png"
+        }
+      },
+      {
+        "command": "featherWand.openOrNewTestPlan",
+        "title": "Feather Wand: Open Chat or New JMeter Test Plan",
+        "icon": {
+          "light": "media/feather-wand-32.png",
+          "dark": "media/feather-wand-32.png"
+        }
       },
       {
         "command": "featherWand.runSmokeTest",
@@ -137,7 +157,18 @@
       }
     ],
     "menus": {
+      "file/newFile": [
+        {
+          "command": "featherWand.newTestPlan",
+          "group": "file"
+        }
+      ],
       "explorer/context": [
+        {
+          "command": "featherWand.newTestPlan",
+          "when": "explorerResourceIsFolder",
+          "group": "1_modification@1"
+        },
         {
           "command": "featherWand.openAgentView",
           "when": "resourceExtname == .jmx",
@@ -162,6 +193,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "featherWand.newTestPlan",
+          "when": "view == workbench.explorer.fileView",
+          "group": "navigation@2"
+        },
         {
           "command": "featherWand.newTestPlan",
           "when": "view == featherWand.sidebar",
