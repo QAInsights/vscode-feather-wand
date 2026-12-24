@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { ChevronLeftIcon } from '../Icons';
+import { ChevronLeftIcon, CloseIcon } from '../Icons';
 import { isModalOpen } from '../Modal';
 import { SettingsPage } from './SettingsPage';
 import { SETTINGS_SECTIONS, shouldEscapeLeaveSettings, type SettingsSection } from './sections';
@@ -8,8 +8,11 @@ interface SettingsViewProps {
   section: SettingsSection;
   isNarrow: boolean;
   runtimeReady: boolean;
+  statusMessage: string;
+  bannerError: string;
   onSectionChange: (section: SettingsSection) => void;
   onBack: () => void;
+  onDismissError: () => void;
   children: React.ReactNode;
 }
 
@@ -17,8 +20,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   section,
   isNarrow,
   runtimeReady,
+  statusMessage,
+  bannerError,
   onSectionChange,
   onBack,
+  onDismissError,
   children,
 }) => {
   const navButtonRefs = useRef<Partial<Record<SettingsSection, HTMLButtonElement | null>>>({});
@@ -73,6 +79,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ))}
         </nav>
         <main className="fw-settings-content">
+          {statusMessage && (
+            <div className="fw-banner fw-banner-info">
+              <span>{statusMessage}</span>
+            </div>
+          )}
+          {bannerError && (
+            <div className="fw-banner fw-banner-error" role="alert">
+              <span>{bannerError}</span>
+              <button
+                type="button"
+                className="fw-icon-btn"
+                aria-label="Dismiss error"
+                onClick={onDismissError}
+              >
+                <CloseIcon size={12} />
+              </button>
+            </div>
+          )}
           {showRuntimeWarning ? (
             <SettingsPage title={currentSection.label}>
               <div className="fw-settings-runtime-warning">

@@ -1264,8 +1264,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           section={settingsSection}
           isNarrow={isNarrow}
           runtimeReady={runtimeReady}
+          statusMessage={statusMessage}
+          bannerError={bannerError}
           onSectionChange={openSettings}
           onBack={closeSettings}
+          onDismissError={() => setBannerError('')}
         >
           {settingsContent}
         </SettingsView>
