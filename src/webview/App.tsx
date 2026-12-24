@@ -255,7 +255,29 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const planNames = useMemo(() => {
     return buildElementNames(plan?.root);
   }, [plan]);
-  const resolveElementName = useCallback((id: string) => planNames.get(id), [planNames]);
+  const planNameHistoryRef = useRef(new Map<string, string>());
+  const planNameScopeRef = useRef<{
+    planPath: string | null;
+    sessionId: string | null;
+  } | null>(null);
+  const planNameScope = {
+    planPath: plan?.planPath ?? null,
+    sessionId: sessions?.activeSessionId ?? null,
+  };
+  const previousPlanNameScope = planNameScopeRef.current;
+  if (
+    previousPlanNameScope &&
+    (previousPlanNameScope.planPath !== planNameScope.planPath ||
+      previousPlanNameScope.sessionId !== planNameScope.sessionId)
+  ) {
+    planNameHistoryRef.current.clear();
+  }
+  planNameScopeRef.current = planNameScope;
+  planNames.forEach((name, id) => planNameHistoryRef.current.set(id, name));
+  const resolveElementName = useCallback(
+    (id: string) => planNameHistoryRef.current.get(id),
+    [],
+  );
 
   const lastSuggestion = useMemo(() => {
     for (let i = entries.length - 1; i >= 0; i--) {
@@ -646,6 +668,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         case 'sessionReset':
           restoreQueuedMessage();
+          planNameHistoryRef.current.clear();
           setSessions(msg.sessions as SessionsResponse);
           setEntries([]);
           setAttachments([]);
