@@ -43,7 +43,7 @@ import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
 import type { ProviderTestResult } from './lib/providerTestMessage';
-import { appendQueuedMessage } from './lib/queuedMessage';
+import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
 import type {
   ChatMode,
@@ -54,6 +54,7 @@ import type {
 } from './webviewTypes';
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'>;
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -112,7 +113,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [reviewMode, setReviewMode] = useState<ReviewMode>('review');
   const [entries, setEntries] = useState<TranscriptEntry[]>([]);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
-  const [queuedMessage, setQueuedMessage] = useState<string | null>(null);
+  const [queuedMessage, setQueuedMessage] = useState<QueuedMessage | null>(null);
   const [restoreDraft, setRestoreDraft] = useState<{ text: string; nonce: number } | null>(null);
   const [usage, setUsage] = useState<UsageSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -192,9 +193,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   reviewModeRef.current = reviewMode;
   const selectedModelIdRef = useRef(selectedModelId);
   selectedModelIdRef.current = selectedModelId;
-  const queuedMessageRef = useRef<string | null>(queuedMessage);
+  const queuedMessageRef = useRef<QueuedMessage | null>(queuedMessage);
   queuedMessageRef.current = queuedMessage;
-  const sendMessageRef = useRef<(message: string) => void>(() => undefined);
+  const sendPreparedRef = useRef<(text: string, expanded: string, options: PreparedMessageOptions) => void>(
+    () => undefined,
+  );
   const restoreDraftNonceRef = useRef(0);
 
   useEffect(() => {
@@ -257,7 +260,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (!message) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
-    sendMessageRef.current(message);
+    sendPreparedRef.current(message.text, message.expanded, message);
   }, []);
 
   const handleSse = useCallback(
@@ -687,22 +690,25 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     return unsubscribe;
   }, [activeBridge, flushQueuedMessage, handleSse, post]);
 
-  const sendMessage = useCallback(
-    (rawMessage: string) => {
-      const trimmed = rawMessage.trim();
-      if (!trimmed) return;
-      let expanded = trimmed;
-      if (trimmed.includes('@this') && elementDetailsRef.current) {
-        const el = elementDetailsRef.current;
-        expanded = `${trimmed}\n\n[Selected element: ${el.name} (${el.type}), id=${el.id}]`;
-      }
-      if (trimmed.includes('@testplan') && planRef.current) {
-        expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
-      }
+  const expandMessage = useCallback((text: string) => {
+    let expanded = text;
+    if (text.includes('@this') && elementDetailsRef.current) {
+      const el = elementDetailsRef.current;
+      expanded = `${text}\n\n[Selected element: ${el.name} (${el.type}), id=${el.id}]`;
+    }
+    if (text.includes('@testplan') && planRef.current) {
+      expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
+    }
+    return expanded;
+  }, []);
+
+  const sendPrepared = useCallback(
+    (text: string, expanded: string, options: PreparedMessageOptions) => {
+      if (!text.trim()) return;
       const attachmentIds = attachments.map((a) => a.id);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text: trimmed },
+        { id: uid(), role: 'user', text },
         { id: uid(), role: 'assistant', text: '', streaming: true },
       ]);
       setAttachments([]);
@@ -711,22 +717,43 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
       post({
         type: 'sendMessage',
         message: expanded,
-        model: selectedModelIdRef.current,
-        mode: modeRef.current,
-        reviewMode: reviewModeRef.current,
+        model: options.model,
+        mode: options.mode,
+        reviewMode: options.reviewMode,
         attachmentIds,
       });
     },
     [attachments, post],
   );
-  sendMessageRef.current = sendMessage;
+  sendPreparedRef.current = sendPrepared;
+
+  const sendMessage = useCallback(
+    (rawMessage: string) => {
+      const text = rawMessage.trim();
+      if (!text) return;
+      sendPrepared(text, expandMessage(text), {
+        mode: modeRef.current,
+        reviewMode: reviewModeRef.current,
+        model: selectedModelIdRef.current,
+      });
+    },
+    [expandMessage, sendPrepared],
+  );
 
   const handleComposerSend = (message: string) => {
     if (!busy) {
       sendMessage(message);
       return;
     }
-    const next = appendQueuedMessage(queuedMessageRef.current, message);
+    const text = message.trim();
+    if (!text) return;
+    const next = appendQueuedMessage(queuedMessageRef.current, {
+      text,
+      expanded: expandMessage(text),
+      mode: modeRef.current,
+      reviewMode: reviewModeRef.current,
+      model: selectedModelIdRef.current,
+    });
     queuedMessageRef.current = next;
     setQueuedMessage(next);
   };
@@ -736,7 +763,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (!message) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
-    setRestoreDraft({ text: message, nonce: ++restoreDraftNonceRef.current });
+    setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
   };
 
   const handleRetry = (assistantIndex: number) => {

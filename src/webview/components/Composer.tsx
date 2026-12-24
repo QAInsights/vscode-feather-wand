@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
+import type { QueuedMessage } from '../lib/queuedMessage';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import { ProviderLogo } from './ProviderLogo';
 import {
@@ -24,7 +25,7 @@ interface ComposerProps {
   prompts: PromptItem[];
   suggestion: string;
   externalDraft?: { id: number; text: string } | null;
-  queuedMessage?: string | null;
+  queuedMessage?: QueuedMessage | null;
   restoreDraft?: { text: string; nonce: number } | null;
   onEditQueued?: () => void;
   onRemoveQueued?: () => void;
@@ -210,7 +211,7 @@ export const Composer: React.FC<ComposerProps> = ({
         {queuedMessage && (
           <div className="fw-queued-message">
             <span className="fw-small fw-muted">Sends after this reply</span>
-            <span className="fw-queued-message-text" title={queuedMessage}>{queuedMessage}</span>
+            <span className="fw-queued-message-text" title={queuedMessage.text}>{queuedMessage.text}</span>
             <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onEditQueued}>
               Edit
             </button>
