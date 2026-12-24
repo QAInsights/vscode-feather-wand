@@ -976,12 +976,14 @@ textarea.fw-input {
    reserved so the transcript does not shift. */
 .fw-quick-reply-strip {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 120ms ease;
 }
 
 .fw-msg-assistant:hover .fw-quick-reply-strip,
 .fw-quick-reply-strip:focus-within {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .fw-qr-symbol {
