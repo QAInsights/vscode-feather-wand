@@ -263,6 +263,14 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     sendPreparedRef.current(message.text, message.expanded, message);
   }, []);
 
+  const restoreQueuedMessage = useCallback(() => {
+    const message = queuedMessageRef.current;
+    if (!message) return;
+    queuedMessageRef.current = null;
+    setQueuedMessage(null);
+    setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
+  }, []);
+
   const handleSse = useCallback(
     (eventType: string, data: Record<string, unknown>) => {
       const turnId = typeof data.turnId === 'string' ? data.turnId : undefined;
@@ -676,7 +684,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setStatusMessage('');
           setBootstrapping(false);
           setBusy(false);
-          flushQueuedMessage();
+          restoreQueuedMessage();
           setWorkloadCalculating(false);
           setCorrelationScanning(false);
           setConnectorTesting(false);
@@ -688,7 +696,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
     post({ type: 'ready' });
     return unsubscribe;
-  }, [activeBridge, flushQueuedMessage, handleSse, post]);
+  }, [activeBridge, flushQueuedMessage, handleSse, post, restoreQueuedMessage]);
 
   const expandMessage = useCallback((text: string) => {
     let expanded = text;
@@ -756,14 +764,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     });
     queuedMessageRef.current = next;
     setQueuedMessage(next);
-  };
-
-  const restoreQueuedMessage = () => {
-    const message = queuedMessageRef.current;
-    if (!message) return;
-    queuedMessageRef.current = null;
-    setQueuedMessage(null);
-    setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
   };
 
   const handleRetry = (assistantIndex: number) => {
