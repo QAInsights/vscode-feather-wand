@@ -9,6 +9,7 @@ import { JmxAgentViewProvider } from './editors/jmxAgentViewProvider';
 import { buildMcpConfigs, registerMcpProvider } from './mcp/mcpProvider';
 import { bootstrapFeatherWandJar, bootstrapJMeter } from './runtime/bootstrapper';
 import { inspectRuntime } from './runtime/runtimeManager';
+import { normalizeJmxFilename, suggestDefaultJmxName } from './utils/newTestPlan';
 import { FeatherWandSidebarProvider } from './views/sidebarProvider';
 
 const EMPTY_JMX_TEMPLATE = `<?xml version="1.0" encoding="UTF-8"?>
@@ -66,7 +67,12 @@ export function activate(context: vscode.ExtensionContext) {
 
   const sidebar = new FeatherWandSidebarProvider();
   const sidebarView = vscode.window.createTreeView('featherWand.sidebar', { treeDataProvider: sidebar });
-  context.subscriptions.push(output, sidebarView);
+  const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+  statusBarItem.text = '$(sparkle) Feather Wand';
+  statusBarItem.tooltip = 'Open active .jmx in Feather Wand Agent View, or create a new JMeter Test Plan';
+  statusBarItem.command = 'featherWand.openOrNewTestPlan';
+  statusBarItem.show();
+  context.subscriptions.push(output, sidebarView, statusBarItem);
 
   const getPrefs = () => {
     const cfg = vscode.workspace.getConfiguration('featherWand');
@@ -298,18 +304,114 @@ export function activate(context: vscode.ExtensionContext) {
       }
       await vscode.commands.executeCommand('vscode.openWith', target, 'default');
     }),
-    vscode.commands.registerCommand('featherWand.newTestPlan', async () => {
-      const defaultDir = vscode.workspace.workspaceFolders?.[0]?.uri;
-      const target = await vscode.window.showSaveDialog({
-        defaultUri: defaultDir ? vscode.Uri.joinPath(defaultDir, 'test-plan.jmx') : undefined,
-        filters: { 'JMeter Test Plan': ['jmx'] },
-      });
-      if (!target) {
-        return;
+    vscode.commands.registerCommand('featherWand.newTestPlan', async (contextUri?: vscode.Uri) => {
+      let targetDir: vscode.Uri | undefined;
+      if (contextUri && contextUri.scheme === 'file') {
+        try {
+          const stat = await fs.promises.stat(contextUri.fsPath);
+          targetDir = stat.isDirectory()
+            ? contextUri
+            : vscode.Uri.file(path.dirname(contextUri.fsPath));
+        } catch {
+          targetDir = undefined;
+        }
       }
-      await fs.promises.writeFile(target.fsPath, EMPTY_JMX_TEMPLATE, 'utf8');
+      if (!targetDir) {
+        const folders = vscode.workspace.workspaceFolders ?? [];
+        if (folders.length === 1) {
+          targetDir = folders[0].uri;
+        } else if (folders.length > 1) {
+          const activeUri = vscode.window.activeTextEditor?.document.uri;
+          const activeFolder = activeUri ? vscode.workspace.getWorkspaceFolder(activeUri) : undefined;
+          if (activeFolder) {
+            targetDir = activeFolder.uri;
+          } else {
+            const picked = await vscode.window.showWorkspaceFolderPick({
+              placeHolder: 'Select folder for the new JMeter Test Plan (.jmx)',
+            });
+            if (!picked) {
+              return;
+            }
+            targetDir = picked.uri;
+          }
+        }
+      }
+
+      let target: vscode.Uri | undefined;
+      if (targetDir) {
+        let existingEntries: string[] = [];
+        try {
+          existingEntries = await fs.promises.readdir(targetDir.fsPath);
+        } catch {
+          existingEntries = [];
+        }
+        const existingLower = new Set(existingEntries.map((name) => name.toLowerCase()));
+        const defaultName = suggestDefaultJmxName(existingEntries);
+        const relDir = vscode.workspace.asRelativePath(targetDir, false) || targetDir.fsPath;
+
+        const entered = await vscode.window.showInputBox({
+          title: 'Feather Wand: New JMeter Test Plan',
+          prompt: `Filename in ${relDir} — opens directly in Feather Wand chat`,
+          value: defaultName,
+          valueSelection: [0, Math.max(0, defaultName.length - 4)],
+          validateInput: (val) => {
+            const checked = normalizeJmxFilename(val);
+            if (!checked.ok) {
+              return checked.error;
+            }
+            if (existingLower.has(checked.filename.toLowerCase())) {
+              return `A file named "${checked.filename}" already exists in this folder.`;
+            }
+            return undefined;
+          },
+        });
+        if (entered === undefined) {
+          return;
+        }
+        const normalized = normalizeJmxFilename(entered);
+        if (!normalized.ok) {
+          vscode.window.showErrorMessage(normalized.error);
+          return;
+        }
+        target = vscode.Uri.joinPath(targetDir, normalized.filename);
+        try {
+          await fs.promises.writeFile(target.fsPath, EMPTY_JMX_TEMPLATE, { encoding: 'utf8', flag: 'wx' });
+        } catch (err) {
+          const code = (err as NodeJS.ErrnoException)?.code;
+          if (code === 'EEXIST') {
+            vscode.window.showErrorMessage(`"${normalized.filename}" already exists.`);
+          } else {
+            vscode.window.showErrorMessage(
+              `Could not create test plan: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+          return;
+        }
+      } else {
+        target = await vscode.window.showSaveDialog({
+          filters: { 'JMeter Test Plan': ['jmx'] },
+          saveLabel: 'Create Test Plan',
+        });
+        if (!target) {
+          return;
+        }
+        await fs.promises.writeFile(target.fsPath, EMPTY_JMX_TEMPLATE, 'utf8');
+      }
+
       sidebar.refresh();
       await vscode.commands.executeCommand('vscode.openWith', target, JmxAgentViewProvider.viewType);
+    }),
+    vscode.commands.registerCommand('featherWand.openOrNewTestPlan', async () => {
+      const activeJmx = resolveActiveJmxTarget();
+      if (activeJmx) {
+        await vscode.commands.executeCommand(
+          'vscode.openWith',
+          vscode.Uri.file(activeJmx.fsPath),
+          JmxAgentViewProvider.viewType,
+        );
+        return;
+      }
+      await vscode.commands.executeCommand('featherWand.newTestPlan');
     }),
     vscode.commands.registerCommand('featherWand.runSmokeTest', async () => {
       const target = resolveActiveJmxTarget();
