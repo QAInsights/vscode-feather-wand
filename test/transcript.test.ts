@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TranscriptEntry } from '../src/webview/webviewTypes';
-import { isWaitingOnUser, splitNextSuggestions } from '../src/webview/lib/transcript';
+import { isWaitingOnUser, splitNextSuggestions, visibleSuggestions } from '../src/webview/lib/transcript';
 
 const entry = (overrides: Partial<TranscriptEntry>): TranscriptEntry => ({
   id: 'entry',
@@ -57,5 +57,16 @@ describe('splitNextSuggestions', () => {
       text: 'Use `<next>` like this. More text.',
       suggestions: ['Run it'],
     });
+  });
+});
+
+describe('visibleSuggestions', () => {
+  it('hides only the first suggestion while the composer is empty', () => {
+    expect(visibleSuggestions(['Shown in composer', 'Second'], true)).toEqual(['Second']);
+    expect(visibleSuggestions(['Shown in composer', 'Second'], false)).toEqual([
+      'Shown in composer',
+      'Second',
+    ]);
+    expect(visibleSuggestions(undefined, true)).toEqual([]);
   });
 });

@@ -49,6 +49,7 @@ import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
 import { splitNextSuggestions } from './lib/transcript';
+import { buildElementNames } from './lib/toolLabels';
 import type {
   ChatMode,
   PendingAttachment,
@@ -127,6 +128,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [quickRepliesSendImmediately, setQuickRepliesSendImmediately] = useState(true);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
   const [externalDraft, setExternalDraft] = useState<{ id: number; text: string } | null>(null);
+  const [composerEmpty, setComposerEmpty] = useState(true);
 
   const [mode, setMode] = useState<ChatMode>('chat');
   const [reviewMode, setReviewMode] = useState<ReviewMode>('review');
@@ -248,6 +250,33 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const selectedModel = useMemo(
     () => modelsResponse?.models.find((m) => m.id === selectedModelId) ?? null,
     [modelsResponse, selectedModelId],
+  );
+
+  const planNames = useMemo(() => {
+    return buildElementNames(plan?.root);
+  }, [plan]);
+  const planNameHistoryRef = useRef(new Map<string, string>());
+  const planNameScopeRef = useRef<{
+    planPath: string | null;
+    sessionId: string | null;
+  } | null>(null);
+  const planNameScope = {
+    planPath: plan?.planPath ?? null,
+    sessionId: sessions?.activeSessionId ?? null,
+  };
+  const previousPlanNameScope = planNameScopeRef.current;
+  if (
+    previousPlanNameScope &&
+    (previousPlanNameScope.planPath !== planNameScope.planPath ||
+      previousPlanNameScope.sessionId !== planNameScope.sessionId)
+  ) {
+    planNameHistoryRef.current.clear();
+  }
+  planNameScopeRef.current = planNameScope;
+  planNames.forEach((name, id) => planNameHistoryRef.current.set(id, name));
+  const resolveElementName = useCallback(
+    (id: string) => planNameHistoryRef.current.get(id),
+    [],
   );
 
   const lastSuggestion = useMemo(() => {
@@ -639,6 +668,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         case 'sessionReset':
           restoreQueuedMessage();
+          planNameHistoryRef.current.clear();
           setSessions(msg.sessions as SessionsResponse);
           setEntries([]);
           setAttachments([]);
@@ -1176,6 +1206,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 <TranscriptView
                   entries={entries}
                   quickReplies={quickReplies}
+                  hideFirstSuggestion={composerEmpty}
+                  resolveName={resolveElementName}
                   onCopy={(text) => post({ type: 'copyText', text })}
                   onRetry={handleRetry}
                   onQuickReply={(message) => {
@@ -1209,6 +1241,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               attachments={attachments}
               prompts={prompts}
               suggestion={lastSuggestion}
+              onDraftEmptyChange={setComposerEmpty}
               externalDraft={externalDraft}
               height={composerHeight}
               onHeightChange={(height) => {

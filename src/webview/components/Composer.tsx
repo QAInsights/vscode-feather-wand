@@ -31,6 +31,7 @@ interface ComposerProps {
   attachments: PendingAttachment[];
   prompts: PromptItem[];
   suggestion: string;
+  onDraftEmptyChange?: (empty: boolean) => void;
   externalDraft?: { id: number; text: string } | null;
   height: number | null;
   onHeightChange: (height: number | null) => void;
@@ -57,6 +58,8 @@ const BUILTIN_COMMANDS = [
   { cmd: '@testplan', desc: 'Include the full active test plan outline' },
 ];
 
+const TOKEN_METER_MIN_WIDTH = 900;
+
 interface AtMatch {
   cmd: string;
   desc: string;
@@ -77,6 +80,7 @@ export const Composer: React.FC<ComposerProps> = ({
   attachments,
   prompts,
   suggestion,
+  onDraftEmptyChange,
   externalDraft,
   height,
   onHeightChange,
@@ -95,15 +99,19 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+  const draftEmpty = text === '';
   const [caret, setCaret] = useState(0);
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
+  const [isNarrow, setIsNarrow] = useState(false);
+  const [showTokenMeter, setShowTokenMeter] = useState(false);
   const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
   const [atPopoverMaxHeight, setAtPopoverMaxHeight] = useState(240);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
+  const composerWrapRef = useRef<HTMLDivElement | null>(null);
   const suppressedQueryResetRef = useRef<string | null | undefined>(undefined);
   const resizeDragRef = useRef<{
     pointerId: number;
@@ -114,6 +122,26 @@ export const Composer: React.FC<ComposerProps> = ({
   const autoFocusedRef = useRef(false);
   const mentionQuery = useMemo(() => findMentionQuery(text, caret), [text, caret]);
   const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
+  const atPopoverHeight = Math.max(48, Math.floor(atPopoverMaxHeight / 16) * 16);
+
+  useEffect(() => {
+    onDraftEmptyChange?.(draftEmpty);
+  }, [draftEmpty, onDraftEmptyChange]);
+
+  useLayoutEffect(() => {
+    const wrapper = composerWrapRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+
+    const update = () => {
+      const width = wrapper.getBoundingClientRect().width;
+      setIsNarrow(width <= 520);
+      setShowTokenMeter(width >= TOKEN_METER_MIN_WIDTH);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (runtimeReady && !autoFocusedRef.current) {
@@ -155,7 +183,7 @@ export const Composer: React.FC<ComposerProps> = ({
           ? COMPOSER_MIN_HEIGHT
           : Math.min(maximum, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
         textarea.style.height = `${next}px`;
-        textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
+        textarea.style.overflowY = empty ? 'hidden' : 'auto';
         setMeasuredHeight((current) => (current === next ? current : next));
         return;
       }
@@ -388,9 +416,54 @@ export const Composer: React.FC<ComposerProps> = ({
     const fmt = total >= 1000 ? `${(total / 1000).toFixed(1)}k tok` : `${total} tok`;
     return usage.costKnown ? `${fmt} · $${usage.costUsd.toFixed(4)}` : fmt;
   }, [usage]);
-
+  const modelButtonTitle =
+    tokenMeter && !showTokenMeter
+      ? `Select AI model or connect a provider. Token usage: ${tokenMeter}`
+      : 'Select AI model or connect a provider';
+  const reviewControl =
+    mode === 'agent' ? (
+      <select
+        className="fw-select fw-composer-review-select"
+        aria-label="Plan review policy"
+        value={reviewMode}
+        onChange={(e) => onReviewModeChange(e.target.value as ReviewMode)}
+      >
+        <option value="review">{isNarrow ? 'Review' : 'Review edits'}</option>
+        <option value="auto-edits">{isNarrow ? 'Auto edits' : 'Auto-accept edits'}</option>
+        <option value="full-auto">Full auto</option>
+      </select>
+    ) : null;
+  const thinkingControl = selectedModel?.thinking ? (
+    <div className="fw-thinking-controls">
+      <button
+        type="button"
+        className={`fw-btn fw-btn-sm ${thinkingEnabled ? 'fw-badge-info' : ''}`}
+        title="Toggle reasoning / extended thinking"
+        aria-label="Thinking"
+        aria-pressed={thinkingEnabled}
+        onClick={() => onUpdateReasoning(!thinkingEnabled, thinkingEffort)}
+      >
+        <BrainIcon size={11} />
+        <span className="fw-thinking-label">{isNarrow ? '' : 'Think'}</span>
+      </button>
+      {thinkingEnabled && selectedModel.effortLevels.length > 0 && (
+        <select
+          className="fw-select fw-composer-effort-select"
+          aria-label="Thinking effort"
+          value={thinkingEffort}
+          onChange={(e) => onUpdateReasoning(true, e.target.value)}
+        >
+          {selectedModel.effortLevels.map((lvl) => (
+            <option key={lvl} value={lvl}>
+              {lvl}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  ) : null;
   return (
-    <div className="fw-composer-wrap">
+    <div className={`fw-composer-wrap${isNarrow ? ' is-narrow' : ''}`} ref={composerWrapRef}>
       <div className="fw-composer" ref={composerRef}>
         <div
           className={`fw-composer-resize ${isResizing ? 'is-dragging' : ''}`}
@@ -412,10 +485,9 @@ export const Composer: React.FC<ComposerProps> = ({
         {mentionMenuOpen && (
           <div
             id="fw-at-popover"
-            className="fw-at-popover"
+            className={`fw-at-popover fw-at-popover-size-${atPopoverHeight}`}
             role="listbox"
             aria-label="Slash and @ commands"
-            style={{ maxHeight: atPopoverMaxHeight }}
           >
             {visibleAtMatches.map((item, index) => (
               <button
@@ -442,8 +514,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 <span>{att.fileName}</span>
                 <button
                   type="button"
-                  className="fw-icon-btn"
-                  style={{ width: '16px', height: '16px' }}
+                  className="fw-icon-btn fw-attachment-remove-btn"
                   aria-label={`Remove ${att.fileName}`}
                   onClick={() => onRemoveAttachment(att.id)}
                 >
@@ -495,7 +566,7 @@ export const Composer: React.FC<ComposerProps> = ({
             }
             placeholder={
               !runtimeReady
-                ? 'Set up Apache JMeter runtime to start...'
+                ? 'Set up JMeter to start'
                 : suggestion
                   ? ''
                   : 'Ask Feather Wand. Type @ for commands.'
@@ -527,66 +598,33 @@ export const Composer: React.FC<ComposerProps> = ({
               </button>
             </div>
 
-            {mode === 'agent' && (
-              <select
-                className="fw-select"
-                aria-label="Plan review policy"
-                value={reviewMode}
-                onChange={(e) => onReviewModeChange(e.target.value as ReviewMode)}
-              >
-                <option value="review">Review edits</option>
-                <option value="auto-edits">Auto-accept edits</option>
-                <option value="full-auto">Full auto</option>
-              </select>
-            )}
+            {!isNarrow && reviewControl}
 
             <button
               type="button"
               className="fw-btn fw-btn-sm fw-model-btn"
               onClick={onOpenModelPicker}
               aria-haspopup="dialog"
-              title="Select AI model or connect a provider"
+              title={modelButtonTitle}
             >
               <ProviderLogo provider={selectedModel?.provider ?? 'free'} />
-              <span>{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
+              <span className="fw-model-btn-label">{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
               <ChevronDownIcon size={11} />
             </button>
 
-            {selectedModel?.thinking && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <button
-                  type="button"
-                  className={`fw-btn fw-btn-sm ${thinkingEnabled ? 'fw-badge-info' : ''}`}
-                  title="Toggle reasoning / extended thinking"
-                  onClick={() => onUpdateReasoning(!thinkingEnabled, thinkingEffort)}
-                >
-                  <BrainIcon size={11} />
-                  <span>Think</span>
-                </button>
-                {thinkingEnabled && selectedModel.effortLevels.length > 0 && (
-                  <select
-                    className="fw-select"
-                    aria-label="Thinking effort"
-                    value={thinkingEffort}
-                    onChange={(e) => onUpdateReasoning(true, e.target.value)}
-                  >
-                    {selectedModel.effortLevels.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            )}
+            {!isNarrow && thinkingControl}
           </div>
 
           <div className="fw-composer-right">
-            {tokenMeter && <span className="fw-small fw-muted fw-tabular">{tokenMeter}</span>}
+            {isNarrow && reviewControl}
+            {isNarrow && thinkingControl}
+            {showTokenMeter && tokenMeter && (
+              <span className="fw-small fw-muted fw-tabular">{tokenMeter}</span>
+            )}
 
             <button
               type="button"
-              className="fw-icon-btn"
+              className="fw-icon-btn fw-composer-attach-btn"
               title="Attach HAR, OpenAPI, JTL, CSV, or Groovy file"
               aria-label="Attach file"
               disabled={!runtimeReady}
@@ -603,8 +641,9 @@ export const Composer: React.FC<ComposerProps> = ({
                     className="fw-btn fw-btn-sm"
                     onClick={submit}
                     title="Send after this reply"
+                    aria-label="Queue message"
                   >
-                    Queue
+                    {isNarrow ? <SendIcon size={11} /> : 'Queue'}
                   </button>
                 )}
                 <button
@@ -612,21 +651,23 @@ export const Composer: React.FC<ComposerProps> = ({
                   className="fw-btn fw-btn-danger fw-btn-sm"
                   onClick={onStop}
                   title="Stop generation"
+                  aria-label="Stop"
                 >
                   <StopIcon size={11} />
-                  <span>Stop</span>
+                  {!isNarrow && <span>Stop</span>}
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 className="fw-btn fw-btn-primary fw-btn-sm"
+                aria-label={isNarrow ? 'Send message' : undefined}
                 disabled={!runtimeReady || !text.trim()}
                 onClick={submit}
                 title="Send message"
               >
                 <SendIcon size={11} />
-                <span>Send</span>
+                {!isNarrow && <span>Send</span>}
               </button>
             )}
           </div>

@@ -16,6 +16,11 @@ export function splitNextSuggestions(text: string): { text: string; suggestions:
   return { text: strippedText, suggestions };
 }
 
+export function visibleSuggestions(suggestions: string[] | undefined, hideFirst: boolean): string[] {
+  const items = suggestions ?? [];
+  return hideFirst ? items.slice(1) : items;
+}
+
 export function isWaitingOnUser(entry: TranscriptEntry): boolean {
   return (
     entry.question?.status === 'pending' ||
