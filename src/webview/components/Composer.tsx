@@ -135,12 +135,12 @@ export const Composer: React.FC<ComposerProps> = ({
 
     if (height === null) {
       textarea.style.height = 'auto';
-      const next = Math.min(
-        COMPOSER_AUTO_MAX_HEIGHT,
-        Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight),
-      );
+      const empty = text.length === 0;
+      const next = empty
+        ? COMPOSER_MIN_HEIGHT
+        : Math.min(COMPOSER_AUTO_MAX_HEIGHT, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
       textarea.style.height = `${next}px`;
-      textarea.style.overflowY = textarea.scrollHeight > next ? 'auto' : 'hidden';
+      textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
       setMeasuredHeight((current) => (current === next ? current : next));
       return;
     }
@@ -453,7 +453,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 ? 'Set up Apache JMeter runtime to start...'
                 : suggestion
                   ? ''
-                  : 'Ask Feather Wand to build, correlate, debug, or smoke-test (@ for commands)...'
+                  : 'Ask Feather Wand. Type @ for commands.'
             }
           />
           {!text && runtimeReady && suggestion && (
