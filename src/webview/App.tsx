@@ -42,6 +42,7 @@ import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
+import { clampComposerHeight } from './lib/composerHeight';
 import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
@@ -81,6 +82,18 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const activeBridge = useMemo(() => bridge ?? createAutoBridge(), [bridge]);
   const isNarrow = useMediaQuery('(max-width: 900px)');
 
+  const [initialBridgeState] = useState(() => activeBridge.getState?.());
+  const initialComposerHeight = initialBridgeState?.composerHeight;
+  const hasSavedComposerHeightRef = useRef(
+    typeof initialComposerHeight === 'number' ||
+      (initialComposerHeight === null &&
+        Object.prototype.hasOwnProperty.call(initialBridgeState ?? {}, 'composerHeight')),
+  );
+  const [composerHeight, setComposerHeight] = useState<number | null>(() => {
+    return typeof initialComposerHeight === 'number'
+      ? clampComposerHeight(initialComposerHeight, window.innerHeight)
+      : null;
+  });
   const [sidebarOpen, setSidebarOpen] = useState(!isNarrow);
   const [peekOpen, setPeekOpen] = useState(!isNarrow);
   const providerTestProviderIdRef = useRef<string | null>(null);
@@ -456,9 +469,34 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   );
 
   useEffect(() => {
+    const onResize = () => {
+      setComposerHeight((current) =>
+        current === null ? null : clampComposerHeight(current, window.innerHeight),
+      );
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
+        case 'uiState': {
+          const savedHeight = msg.composerHeight;
+          if (
+            !hasSavedComposerHeightRef.current &&
+            (typeof savedHeight === 'number' || savedHeight === null)
+          ) {
+            setComposerHeight(
+              typeof savedHeight === 'number'
+                ? clampComposerHeight(savedHeight, window.innerHeight)
+                : null,
+            );
+            hasSavedComposerHeightRef.current = true;
+          }
+          break;
+        }
         case 'init': {
           const initModels = msg.models as ModelsResponse;
           setStatusMessage('');
@@ -1028,6 +1066,15 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             prompts={prompts}
             suggestion={lastSuggestion}
             externalDraft={externalDraft}
+            height={composerHeight}
+            onHeightChange={(height) => {
+              const next =
+                height === null ? null : clampComposerHeight(height, window.innerHeight);
+              hasSavedComposerHeightRef.current = true;
+              setComposerHeight(next);
+              activeBridge.setState?.({ composerHeight: next });
+              post({ type: 'setComposerHeight', height: next });
+            }}
             queuedMessage={queuedMessage}
             restoreDraft={restoreDraft}
             onEditQueued={restoreQueuedMessage}

@@ -1,5 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
+import {
+  clampComposerHeight,
+  composerMaxHeight,
+  COMPOSER_AUTO_MAX_HEIGHT,
+  COMPOSER_MIN_HEIGHT,
+} from '../lib/composerHeight';
+import { applyMention, cycleIndex, findMentionQuery } from '../lib/mentions';
 import type { QueuedMessage } from '../lib/queuedMessage';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import { ProviderLogo } from './ProviderLogo';
@@ -25,6 +32,8 @@ interface ComposerProps {
   prompts: PromptItem[];
   suggestion: string;
   externalDraft?: { id: number; text: string } | null;
+  height: number | null;
+  onHeightChange: (height: number | null) => void;
   queuedMessage?: QueuedMessage | null;
   restoreDraft?: { text: string; nonce: number } | null;
   onEditQueued?: () => void;
@@ -48,6 +57,14 @@ const BUILTIN_COMMANDS = [
   { cmd: '@testplan', desc: 'Include the full active test plan outline' },
 ];
 
+interface AtMatch {
+  cmd: string;
+  desc: string;
+  insert: string;
+}
+
+const mentionOptionId = (cmd: string) => `fw-at-item-${encodeURIComponent(cmd)}`;
+
 export const Composer: React.FC<ComposerProps> = ({
   busy,
   runtimeReady,
@@ -61,6 +78,8 @@ export const Composer: React.FC<ComposerProps> = ({
   prompts,
   suggestion,
   externalDraft,
+  height,
+  onHeightChange,
   queuedMessage,
   restoreDraft,
   onEditQueued,
@@ -76,8 +95,25 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+  const [caret, setCaret] = useState(0);
+  const [activeMentionIndex, setActiveMentionIndex] = useState(0);
+  const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
+  const [atPopoverMaxHeight, setAtPopoverMaxHeight] = useState(240);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const suppressedQueryResetRef = useRef<string | null | undefined>(undefined);
+  const resizeDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    height: number;
+  } | null>(null);
   const autoFocusedRef = useRef(false);
+  const mentionQuery = useMemo(() => findMentionQuery(text, caret), [text, caret]);
+  const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
 
   useEffect(() => {
     if (runtimeReady && !autoFocusedRef.current) {
@@ -88,17 +124,129 @@ export const Composer: React.FC<ComposerProps> = ({
 
   React.useEffect(() => {
     if (externalDraft && externalDraft.text) {
-      setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${externalDraft.text}` : externalDraft.text));
+      const nextText = text.trim()
+        ? `${text.trimEnd()}\n${externalDraft.text}`
+        : externalDraft.text;
+      setText(nextText);
+      setCaret(nextText.length);
     }
   }, [externalDraft]);
 
+  useEffect(() => {
+    setActiveMentionIndex(0);
+    if (suppressedQueryResetRef.current === mentionQueryKey) {
+      setDismissedMentionKey(mentionQueryKey);
+    } else {
+      setDismissedMentionKey(null);
+    }
+    suppressedQueryResetRef.current = undefined;
+  }, [mentionQueryKey]);
+
+  useLayoutEffect(() => {
+    const updateHeight = () => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+
+      if (height === null) {
+        textarea.style.height = 'auto';
+        const empty = text.length === 0;
+        const maximum = Math.min(COMPOSER_AUTO_MAX_HEIGHT, composerMaxHeight(window.innerHeight));
+        const next = empty
+          ? COMPOSER_MIN_HEIGHT
+          : Math.min(maximum, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
+        textarea.style.height = `${next}px`;
+        textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
+        setMeasuredHeight((current) => (current === next ? current : next));
+        return;
+      }
+
+      textarea.style.height = `${height}px`;
+      textarea.style.overflowY = 'auto';
+      setMeasuredHeight((current) => (current === height ? current : height));
+    };
+
+    updateHeight();
+    window.addEventListener('resize', updateHeight);
+    return () => window.removeEventListener('resize', updateHeight);
+  }, [height, text]);
+
+  const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    event.preventDefault();
+    const startHeight = textarea.offsetHeight;
+    resizeDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight,
+      height: startHeight,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragHeight(startHeight);
+    setIsResizing(true);
+  };
+
+  const handleResizePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = resizeDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const next = clampComposerHeight(drag.startHeight + (drag.startY - event.clientY), window.innerHeight);
+    drag.height = next;
+    setDragHeight(next);
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.style.height = `${next}px`;
+      textarea.style.overflowY = 'auto';
+    }
+    setMeasuredHeight((current) => (current === next ? current : next));
+  };
+
+  const finishResize = () => {
+    const drag = resizeDragRef.current;
+    if (!drag) return;
+    resizeDragRef.current = null;
+    setDragHeight(null);
+    setIsResizing(false);
+    onHeightChange(drag.height);
+  };
+
+  const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onHeightChange(null);
+      return;
+    }
+
+    const current = height ?? textareaRef.current?.offsetHeight ?? measuredHeight;
+    const maximum = composerMaxHeight(window.innerHeight);
+    let next: number | null = null;
+    switch (event.key) {
+      case 'ArrowUp':
+        next = current + 16;
+        break;
+      case 'ArrowDown':
+        next = current - 16;
+        break;
+      case 'Home':
+        next = COMPOSER_MIN_HEIGHT;
+        break;
+      case 'End':
+        next = maximum;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    onHeightChange(clampComposerHeight(next, window.innerHeight));
+  };
+
+  const resetHeight = () => onHeightChange(null);
+
   React.useEffect(() => {
     if (!restoreDraft?.text) return;
-    setText((prev) =>
-      prev.trim() ? `${restoreDraft.text}\n\n${prev}` : restoreDraft.text,
-    );
+    const nextText = text.trim() ? `${restoreDraft.text}\n\n${text}` : restoreDraft.text;
+    setText(nextText);
+    setCaret(nextText.length);
   }, [restoreDraft]);
-
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -126,13 +274,10 @@ export const Composer: React.FC<ComposerProps> = ({
     }
   };
 
-  const atMatches = useMemo(() => {
-    const trimmed = text.trimStart();
-    if (!trimmed.startsWith('@') || trimmed.includes('\n')) {
-      return [];
-    }
-    const lower = trimmed.toLowerCase();
-    const promptEntries = prompts.map((p) => ({
+  const atMatches = useMemo<AtMatch[]>(() => {
+    if (!mentionQuery) return [];
+    const query = mentionQuery.query.toLowerCase();
+    const promptEntries: AtMatch[] = prompts.map((p) => ({
       cmd: `@prompts ${p.name}`,
       desc: p.preview || (p.builtin ? 'Built-in prompt' : 'Custom prompt'),
       insert: p.body,
@@ -140,25 +285,100 @@ export const Composer: React.FC<ComposerProps> = ({
     return [
       ...BUILTIN_COMMANDS.map((c) => ({ ...c, insert: c.cmd })),
       ...promptEntries,
-    ].filter((item) => item.cmd.toLowerCase().startsWith(lower) || lower === '@');
-  }, [text, prompts]);
+    ].filter((item) => item.cmd.toLowerCase().startsWith(query) || query === '@');
+  }, [mentionQuery, prompts]);
+  const visibleAtMatches = atMatches.slice(0, 10);
+  const mentionMenuOpen =
+    Boolean(mentionQuery) &&
+    visibleAtMatches.length > 0 &&
+    dismissedMentionKey !== mentionQueryKey;
+  const activeMention = visibleAtMatches[activeMentionIndex] ?? visibleAtMatches[0];
+
+  useEffect(() => {
+    if (!mentionMenuOpen || !activeMention) return;
+    document.getElementById(mentionOptionId(activeMention.cmd))?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeMention, mentionMenuOpen]);
+
+  useLayoutEffect(() => {
+    if (!mentionMenuOpen) return;
+
+    const updatePopoverMaxHeight = () => {
+      const composer = composerRef.current;
+      if (!composer) return;
+      const center = composer.closest<HTMLElement>('.fw-center');
+      const composerTop = composer.getBoundingClientRect().top;
+      const centerTop = center?.getBoundingClientRect().top ?? 0;
+      const available = composerTop - centerTop - 12;
+      setAtPopoverMaxHeight(Math.max(48, Math.min(240, available)));
+    };
+
+    updatePopoverMaxHeight();
+    window.addEventListener('resize', updatePopoverMaxHeight);
+    return () => window.removeEventListener('resize', updatePopoverMaxHeight);
+  }, [mentionMenuOpen, height, measuredHeight]);
 
   const submit = () => {
     const trimmed = text.trim();
     if (!trimmed || !runtimeReady) return;
     onSend(trimmed);
     setText('');
+    setCaret(0);
+  };
+
+  const insertMention = (item: AtMatch) => {
+    if (!mentionQuery) return;
+    const result = applyMention(text, mentionQuery.start, caret, item.insert, item.cmd);
+    const nextQuery = findMentionQuery(result.text, result.caret);
+    const nextQueryKey = nextQuery ? `${nextQuery.start}:${nextQuery.query}` : null;
+    suppressedQueryResetRef.current = nextQueryKey;
+    setDismissedMentionKey(nextQueryKey);
+    setText(result.text);
+    setCaret(result.caret);
+    window.requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(result.caret, result.caret);
+      setCaret(result.caret);
+    });
+  };
+
+  const trackCaret = (event: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    setCaret(event.currentTarget.selectionStart);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Tab' && !text && suggestion) {
-      e.preventDefault();
-      setText(suggestion);
-      return;
+    if (mentionMenuOpen && mentionQuery && visibleAtMatches.length > 0) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveMentionIndex(
+          cycleIndex(visibleAtMatches.length, activeMentionIndex, e.key === 'ArrowDown' ? 1 : -1),
+        );
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDismissedMentionKey(mentionQueryKey);
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+        e.preventDefault();
+        const item = visibleAtMatches[activeMentionIndex] ?? visibleAtMatches[0];
+        if (item) insertMention(item);
+        return;
+      }
     }
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       submit();
+      return;
+    }
+    if (e.key === 'Tab' && !text && suggestion) {
+      e.preventDefault();
+      setText(suggestion);
+      setCaret(suggestion.length);
+      return;
     }
   };
 
@@ -171,22 +391,48 @@ export const Composer: React.FC<ComposerProps> = ({
 
   return (
     <div className="fw-composer-wrap">
-      <div className="fw-composer">
-        {atMatches.length > 0 && (
-          <div className="fw-at-popover" role="listbox" aria-label="Slash and @ commands">
-            {atMatches.slice(0, 10).map((item) => (
+      <div className="fw-composer" ref={composerRef}>
+        <div
+          className={`fw-composer-resize ${isResizing ? 'is-dragging' : ''}`}
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize message box"
+          aria-valuemin={COMPOSER_MIN_HEIGHT}
+          aria-valuemax={composerMaxHeight(window.innerHeight)}
+          aria-valuenow={dragHeight ?? height ?? measuredHeight}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={finishResize}
+          onPointerCancel={finishResize}
+          onKeyDown={handleResizeKeyDown}
+          onDoubleClick={resetHeight}
+        />
+        {mentionMenuOpen && (
+          <div
+            id="fw-at-popover"
+            className="fw-at-popover"
+            role="listbox"
+            aria-label="Slash and @ commands"
+            style={{ maxHeight: atPopoverMaxHeight }}
+          >
+            {visibleAtMatches.map((item, index) => (
               <button
                 key={item.cmd}
+                id={mentionOptionId(item.cmd)}
                 type="button"
-                className="fw-at-item"
+                className={`fw-at-item ${index === activeMentionIndex ? 'is-active' : ''}`}
                 role="option"
-                onClick={() => setText(item.insert)}
+                aria-selected={index === activeMentionIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => insertMention(item)}
               >
                 <span className="fw-at-cmd">{item.cmd.trim()}</span>
                 <span className="fw-at-desc">{item.desc}</span>
               </button>
             ))}
-          </div>
+  </div>
         )}
 
         {attachments.length > 0 && (
@@ -231,17 +477,28 @@ export const Composer: React.FC<ComposerProps> = ({
             ref={textareaRef}
             className="fw-textarea"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setCaret(e.target.selectionStart);
+            }}
+            onSelect={trackCaret}
+            onKeyUp={trackCaret}
+            onClick={trackCaret}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             disabled={!runtimeReady}
             aria-label="Message Feather Wand"
+            aria-controls={mentionMenuOpen ? 'fw-at-popover' : undefined}
+            aria-expanded={mentionMenuOpen}
+            aria-activedescendant={
+              mentionMenuOpen && activeMention ? mentionOptionId(activeMention.cmd) : undefined
+            }
             placeholder={
               !runtimeReady
                 ? 'Set up Apache JMeter runtime to start...'
                 : suggestion
                   ? ''
-                  : 'Ask Feather Wand to build, correlate, debug, or smoke-test (@ for commands)...'
+                  : 'Ask Feather Wand. Type @ for commands.'
             }
           />
           {!text && runtimeReady && suggestion && (
