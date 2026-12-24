@@ -2233,6 +2233,28 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   white-space: nowrap;
 }
 
+.fw-model-price-short {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .fw-model-results {
+    --fw-model-grid-columns: 20px minmax(0, 1fr) auto 28px;
+  }
+
+  .fw-model-context {
+    display: none;
+  }
+
+  .fw-model-price-long {
+    display: none;
+  }
+
+  .fw-model-price-short {
+    display: inline;
+  }
+}
+
 .fw-model-logo {
   display: flex;
   justify-content: center;

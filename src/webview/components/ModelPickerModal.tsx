@@ -174,7 +174,10 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
             <span />
             <span>Model</span>
             <span className="fw-model-context fw-tabular">Context</span>
-            <span className="fw-model-price fw-tabular">Price / 1M tokens</span>
+            <span className="fw-model-price fw-tabular">
+              <span className="fw-model-price-long">Price / 1M tokens</span>
+              <span className="fw-model-price-short">$ / 1M</span>
+            </span>
             <span />
           </div>
         )}
