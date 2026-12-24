@@ -114,7 +114,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
             {node.summary && <span className="fw-tree-summary">{node.summary}</span>}
           </div>
           {node.changeKind && (
-            <span className={changeBadgeClass(node.changeKind)} style={{ fontSize: '9.5px', padding: '1px 5px' }}>
+            <span className={changeBadgeClass(node.changeKind)} style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 5px' }}>
               {node.changeKind}
             </span>
           )}
@@ -138,7 +138,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
         <div className="fw-pane-title" style={{ overflow: 'hidden' }}>
           <span>Test plan</span>
           {plan?.dirty && (
-            <span className="fw-badge fw-badge-warn" style={{ fontSize: '10px', padding: '1px 5px' }}>
+            <span className="fw-badge fw-badge-warn" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 5px' }}>
               Modified
             </span>
           )}
@@ -218,7 +218,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
         <div className="fw-inspector" aria-label="Element inspector">
           <div className="fw-inspector-head">
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '12.5px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: 'var(--fw-text-sm)' }}>
                 <CategoryIcon category={elementDetails.category} isScript={elementDetails.isScript} size={13} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {elementDetails.name || elementDetails.type}

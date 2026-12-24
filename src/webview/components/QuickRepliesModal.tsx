@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { QuickRepliesResponse } from '../../daemon/types';
-import { CloseIcon, PlusIcon, TrashIcon } from './Icons';
+import { PlusIcon, TrashIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface QuickRepliesModalProps {
   data: QuickRepliesResponse | null;
@@ -101,157 +102,136 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
   };
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Quick Replies"
-      onClick={onClose}
-    >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(600px, 100%)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <span>Quick Replies</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        {isLoading ? (
-          <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div className="fw-small fw-muted">Loading quick replies...</div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        ) : (
-        <form className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onSubmit={handleSave}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-            {items.map((it, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`fw-chip ${idx === selectedIdx ? 'active' : ''}`}
-                style={idx === selectedIdx ? { borderColor: 'var(--fw-accent)' } : undefined}
-                onClick={() => setSelectedIdx(idx)}
-              >
-                {it.label || '(untitled)'}
-              </button>
-            ))}
-            {items.length < 7 && (
-              <button type="button" className="fw-btn fw-btn-sm" onClick={addItem}>
-                <PlusIcon size={12} />
-                <span>Add</span>
-              </button>
-            )}
-          </div>
-
-          {current && (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '10px' }}>
-                <label className="fw-field">
-                  <span className="fw-small fw-muted">Symbol</span>
-                  <select
-                    className="fw-select"
-                    value={current.symbol}
-                    onChange={(e) => updateCurrent({ symbol: e.target.value })}
-                  >
-                    {SYMBOLS.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="fw-field">
-                  <span className="fw-small fw-muted">Label (max 20 chars)</span>
-                  <input
-                    type="text"
-                    className="fw-input"
-                    maxLength={20}
-                    value={current.label}
-                    onChange={(e) => updateCurrent({ label: e.target.value })}
-                  />
-                </label>
-              </div>
-
-              <label className="fw-field">
-                <span className="fw-small fw-muted">Message to send (max 280 chars)</span>
-                <textarea
-                  className="fw-input"
-                  rows={3}
-                  maxLength={280}
-                  value={current.message}
-                  onChange={(e) => updateCurrent({ message: e.target.value })}
-                />
-              </label>
-
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <button
-                  type="button"
-                  className="fw-btn fw-btn-sm"
-                  disabled={selectedIdx === 0}
-                  onClick={() => moveCurrent(-1)}
-                >
-                  Move earlier
-                </button>
-                <button
-                  type="button"
-                  className="fw-btn fw-btn-sm"
-                  disabled={selectedIdx >= items.length - 1}
-                  onClick={() => moveCurrent(1)}
-                >
-                  Move later
-                </button>
-                <button
-                  type="button"
-                  className="fw-btn fw-btn-ghost fw-btn-sm"
-                  disabled={items.length <= 1}
-                  onClick={removeCurrent}
-                >
-                  <TrashIcon size={12} />
-                  <span>Remove</span>
-                </button>
-              </div>
-            </>
-          )}
-
-          <label className="fw-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-            <input
-              type="checkbox"
-              checked={sendImmediately}
-              onChange={(e) => setSendImmediately(e.target.checked)}
-            />
-            <span className="fw-small">
-              Send immediately on click (uncheck to insert into the chat input instead)
-            </span>
-          </label>
-
-          {error && (
-            <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+    <Modal title="Quick Replies" onClose={onClose} size="lg">
+      {isLoading ? (
+        <>
+          <div className="fw-small fw-muted">Loading quick replies...</div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm">
-              Save quick replies
-            </button>
           </div>
-        </form>
+        </>
+      ) : (
+      <form className="fw-modal-form" onSubmit={handleSave}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+          {items.map((it, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className={`fw-chip ${idx === selectedIdx ? 'active' : ''}`}
+              style={idx === selectedIdx ? { borderColor: 'var(--fw-accent)' } : undefined}
+              onClick={() => setSelectedIdx(idx)}
+            >
+              {it.label || '(untitled)'}
+            </button>
+          ))}
+          {items.length < 7 && (
+            <button type="button" className="fw-btn fw-btn-sm" onClick={addItem}>
+              <PlusIcon size={12} />
+              <span>Add</span>
+            </button>
+          )}
+        </div>
+
+        {current && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: '10px' }}>
+              <label className="fw-field">
+                <span className="fw-small fw-muted">Symbol</span>
+                <select
+                  className="fw-select"
+                  value={current.symbol}
+                  onChange={(e) => updateCurrent({ symbol: e.target.value })}
+                >
+                  {SYMBOLS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="fw-field">
+                <span className="fw-small fw-muted">Label (max 20 chars)</span>
+                <input
+                  type="text"
+                  className="fw-input"
+                  maxLength={20}
+                  value={current.label}
+                  onChange={(e) => updateCurrent({ label: e.target.value })}
+                />
+              </label>
+            </div>
+
+            <label className="fw-field">
+              <span className="fw-small fw-muted">Message to send (max 280 chars)</span>
+              <textarea
+                className="fw-input"
+                rows={3}
+                maxLength={280}
+                value={current.message}
+                onChange={(e) => updateCurrent({ message: e.target.value })}
+              />
+            </label>
+
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                className="fw-btn fw-btn-sm"
+                disabled={selectedIdx === 0}
+                onClick={() => moveCurrent(-1)}
+              >
+                Move earlier
+              </button>
+              <button
+                type="button"
+                className="fw-btn fw-btn-sm"
+                disabled={selectedIdx >= items.length - 1}
+                onClick={() => moveCurrent(1)}
+              >
+                Move later
+              </button>
+              <button
+                type="button"
+                className="fw-btn fw-btn-ghost fw-btn-sm"
+                disabled={items.length <= 1}
+                onClick={removeCurrent}
+              >
+                <TrashIcon size={12} />
+                <span>Remove</span>
+              </button>
+            </div>
+          </>
         )}
-      </div>
-    </div>
+
+        <label className="fw-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
+          <input
+            type="checkbox"
+            checked={sendImmediately}
+            onChange={(e) => setSendImmediately(e.target.checked)}
+          />
+          <span className="fw-small">
+            Send immediately on click (uncheck to insert into the chat input instead)
+          </span>
+        </label>
+
+        {error && (
+          <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm">
+            Save quick replies
+          </button>
+        </div>
+      </form>
+      )}
+    </Modal>
   );
 };

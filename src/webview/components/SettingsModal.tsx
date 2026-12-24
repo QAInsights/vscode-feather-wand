@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { FeatherWandSettings } from '../../daemon/types';
-import { CloseIcon, SearchIcon, WrenchIcon } from './Icons';
+import { SearchIcon, WrenchIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface SettingsModalProps {
   settings: FeatherWandSettings | null;
@@ -121,71 +122,54 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
   }, [rows, query]);
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Feather Wand Settings"
-      onClick={onClose}
+    <Modal
+      title="Settings"
+      icon={<WrenchIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      maxHeight="82vh"
+      bodyClassName="fw-settings-modal-body"
     >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(580px, 100%)', maxHeight: '82vh', display: 'flex', flexDirection: 'column' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <WrenchIcon size={15} />
-            <span>Settings</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflow: 'hidden' }}>
-          <div className="fw-search-wrap">
-            <span className="fw-search-icon">
-              <SearchIcon size={12} />
-            </span>
-            <input
-              type="text"
-              className="fw-input fw-input-search"
-              placeholder="Search settings..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-
-          {settings?.warning && (
-            <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
-              <span>{settings.warning}</span>
-            </div>
-          )}
-
-          <div className="fw-list" style={{ overflowY: 'auto' }}>
-            {!settings ? (
-              <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>Loading settings...</div>
-            ) : filtered.length === 0 ? (
-              <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>No matching setting.</div>
-            ) : (
-              filtered.map((row) => (
-                <div
-                  key={row.id}
-                  className="fw-list-row"
-                  style={{ alignItems: 'center' }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: '12.5px' }}>{row.title}</div>
-                    <div className="fw-small fw-muted">{row.description}</div>
-                  </div>
-                  <div style={{ flexShrink: 0 }}>{row.render()}</div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+      <div className="fw-search-wrap">
+        <span className="fw-search-icon">
+          <SearchIcon size={12} />
+        </span>
+        <input
+          type="text"
+          className="fw-input fw-input-search"
+          placeholder="Search settings..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
       </div>
-    </div>
+
+      {settings?.warning && (
+        <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+          <span>{settings.warning}</span>
+        </div>
+      )}
+
+      <div className="fw-list" role="region" aria-label="Settings" tabIndex={0} style={{ overflowY: 'auto' }}>
+        {!settings ? (
+          <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>Loading settings...</div>
+        ) : filtered.length === 0 ? (
+          <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>No matching setting.</div>
+        ) : (
+          filtered.map((row) => (
+            <div
+              key={row.id}
+              className="fw-list-row"
+              style={{ alignItems: 'center' }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 500, fontSize: 'var(--fw-text-sm)' }}>{row.title}</div>
+                <div className="fw-small fw-muted">{row.description}</div>
+              </div>
+              <div style={{ flexShrink: 0 }}>{row.render()}</div>
+            </div>
+          ))
+        )}
+      </div>
+    </Modal>
   );
 };

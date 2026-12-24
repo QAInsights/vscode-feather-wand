@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import type { WorkloadResult } from '../../daemon/types';
 import { workloadShape } from '../lib/workloadShape';
-import { CheckIcon, CloseIcon, CopyIcon, SlidersIcon } from './Icons';
+import { CheckIcon, CopyIcon, SlidersIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface WorkloadDesignerModalProps {
   result: WorkloadResult | null;
@@ -65,132 +66,126 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
   const displayCommand = result?.command ? formatCliCommandForPlatform(result.command, isWindows) : '';
 
   return (
-    <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Workload Designer" onClick={onClose}>
-      <div className="fw-modal" style={{ width: 'min(620px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <SlidersIcon size={15} />
-            <span>Workload Designer</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        <form className="fw-modal-body" onSubmit={handleCalculate}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
-            <div className="fw-field">
-              <label htmlFor="fw-wl-users">Virtual users</label>
-              <input id="fw-wl-users" className="fw-input" value={users} onChange={(e) => setUsers(e.target.value)} placeholder="100" />
-            </div>
-            <div className="fw-field">
-              <label htmlFor="fw-wl-rps">Target / cap RPS (optional)</label>
-              <input id="fw-wl-rps" className="fw-input" value={rps} onChange={(e) => setRps(e.target.value)} placeholder="e.g. 50" />
-            </div>
-            <div className="fw-field">
-              <label htmlFor="fw-wl-think">Think time (ms)</label>
-              <input id="fw-wl-think" className="fw-input" value={thinkMs} onChange={(e) => setThinkMs(e.target.value)} placeholder="1000" />
-            </div>
-            <div className="fw-field">
-              <label htmlFor="fw-wl-ramp">Ramp-up</label>
-              <input id="fw-wl-ramp" className="fw-input" value={ramp} onChange={(e) => setRamp(e.target.value)} placeholder="2m" />
-            </div>
-            <div className="fw-field">
-              <label htmlFor="fw-wl-hold">Hold duration</label>
-              <input id="fw-wl-hold" className="fw-input" value={hold} onChange={(e) => setHold(e.target.value)} placeholder="10m" />
-            </div>
-            <div className="fw-field" style={{ justifyContent: 'flex-end' }}>
-              <button type="submit" className="fw-btn fw-btn-primary" disabled={calculating}>
-                {calculating ? 'Calculating...' : 'Calculate'}
-              </button>
-            </div>
-          </div>
-
-          {result && (
-            <>
-              <div className="fw-kpi-grid">
-                <div className="fw-kpi">
-                  <div className="fw-kpi-label">Threads</div>
-                  <div className="fw-kpi-val">{result.threads}</div>
-                </div>
-                <div className="fw-kpi">
-                  <div className="fw-kpi-label">Ramp-up</div>
-                  <div className="fw-kpi-val">{result.rampSeconds}s</div>
-                </div>
-                <div className="fw-kpi">
-                  <div className="fw-kpi-label">Hold</div>
-                  <div className="fw-kpi-val">{result.holdSeconds}s</div>
-                </div>
-                <div className="fw-kpi">
-                  <div className="fw-kpi-label">Generators</div>
-                  <div className="fw-kpi-val">{result.agents}</div>
-                </div>
-              </div>
-
-              <div className="fw-review-node">
-                <div className="fw-small fw-muted" style={{ marginBottom: '4px', fontWeight: 600 }}>
-                  Load shape preview
-                </div>
-                <svg viewBox="0 0 320 90" width="100%" height="90" aria-label="Load shape chart">
-                  <line x1="20" y1="74" x2="300" y2="74" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
-                  <polygon
-                    points={shape.points}
-                    fill="var(--fw-link)"
-                    fillOpacity="0.18"
-                  />
-                  <polyline
-                    points={shape.points}
-                    fill="none"
-                    stroke="var(--fw-link)"
-                    strokeWidth="2"
-                  />
-                  <text x="20" y="86" fontSize="9" fill="var(--fw-fg-muted)">0s</text>
-                  <text x={Math.round((rampSec / (shape.totalSec || 1)) * 280) + 20} y="13" fontSize="9" textAnchor="middle" fill="var(--fw-fg)">{result.threads} VU</text>
-                  <text x="300" y="86" fontSize="9" textAnchor="end" fill="var(--fw-fg-muted)">{shape.totalSec}s</text>
-                </svg>
-              </div>
-
-              {displayCommand && (
-                <div className="fw-code-block" style={{ margin: 0 }}>
-                  <div className="fw-code-header">
-                    <span>JMeter CLI command{isWindows ? ' (PowerShell)' : ''}</span>
-                    <button
-                      type="button"
-                      className="fw-btn fw-btn-ghost fw-btn-sm"
-                      onClick={() => {
-                        onCopy(displayCommand);
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 1500);
-                      }}
-                    >
-                      {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
-                      <span>{copied ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
-                  <pre>
-                    <code>{displayCommand}</code>
-                  </pre>
-                </div>
-              )}
-
-              {result.warnings.length > 0 && (
-                <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
-                  {result.warnings.map((w) => (
-                    <div key={w} className="fw-small">{w}</div>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </form>
-
-        <div className="fw-modal-footer">
+    <Modal
+      title="Workload Designer"
+      icon={<SlidersIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
           <span className="fw-small fw-muted">Uses the same WorkloadCalculator engine as JMeter.</span>
           <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
             Close
           </button>
+        </>
+      }
+    >
+      <form className="fw-modal-form" onSubmit={handleCalculate}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+          <div className="fw-field">
+            <label htmlFor="fw-wl-users">Virtual users</label>
+            <input id="fw-wl-users" className="fw-input" value={users} onChange={(e) => setUsers(e.target.value)} placeholder="100" />
+          </div>
+          <div className="fw-field">
+            <label htmlFor="fw-wl-rps">Target / cap RPS (optional)</label>
+            <input id="fw-wl-rps" className="fw-input" value={rps} onChange={(e) => setRps(e.target.value)} placeholder="e.g. 50" />
+          </div>
+          <div className="fw-field">
+            <label htmlFor="fw-wl-think">Think time (ms)</label>
+            <input id="fw-wl-think" className="fw-input" value={thinkMs} onChange={(e) => setThinkMs(e.target.value)} placeholder="1000" />
+          </div>
+          <div className="fw-field">
+            <label htmlFor="fw-wl-ramp">Ramp-up</label>
+            <input id="fw-wl-ramp" className="fw-input" value={ramp} onChange={(e) => setRamp(e.target.value)} placeholder="2m" />
+          </div>
+          <div className="fw-field">
+            <label htmlFor="fw-wl-hold">Hold duration</label>
+            <input id="fw-wl-hold" className="fw-input" value={hold} onChange={(e) => setHold(e.target.value)} placeholder="10m" />
+          </div>
+          <div className="fw-field" style={{ justifyContent: 'flex-end' }}>
+            <button type="submit" className="fw-btn fw-btn-primary" disabled={calculating}>
+              {calculating ? 'Calculating...' : 'Calculate'}
+            </button>
+          </div>
         </div>
-      </div>
-    </div>
+
+        {result && (
+          <>
+            <div className="fw-kpi-grid">
+              <div className="fw-kpi">
+                <div className="fw-kpi-label">Threads</div>
+                <div className="fw-kpi-val">{result.threads}</div>
+              </div>
+              <div className="fw-kpi">
+                <div className="fw-kpi-label">Ramp-up</div>
+                <div className="fw-kpi-val">{result.rampSeconds}s</div>
+              </div>
+              <div className="fw-kpi">
+                <div className="fw-kpi-label">Hold</div>
+                <div className="fw-kpi-val">{result.holdSeconds}s</div>
+              </div>
+              <div className="fw-kpi">
+                <div className="fw-kpi-label">Generators</div>
+                <div className="fw-kpi-val">{result.agents}</div>
+              </div>
+            </div>
+
+            <div className="fw-review-node">
+              <div className="fw-small fw-muted" style={{ marginBottom: '4px', fontWeight: 600 }}>
+                Load shape preview
+              </div>
+              <svg viewBox="0 0 320 90" width="100%" height="90" aria-label="Load shape chart">
+                <line x1="20" y1="74" x2="300" y2="74" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
+                <polygon
+                  points={shape.points}
+                  fill="var(--fw-link)"
+                  fillOpacity="0.18"
+                />
+                <polyline
+                  points={shape.points}
+                  fill="none"
+                  stroke="var(--fw-link)"
+                  strokeWidth="2"
+                />
+                <text x="20" y="86" fontSize="9" fill="var(--fw-fg-muted)">0s</text>
+                <text x={Math.round((rampSec / (shape.totalSec || 1)) * 280) + 20} y="13" fontSize="9" textAnchor="middle" fill="var(--fw-fg)">{result.threads} VU</text>
+                <text x="300" y="86" fontSize="9" textAnchor="end" fill="var(--fw-fg-muted)">{shape.totalSec}s</text>
+              </svg>
+            </div>
+
+            {displayCommand && (
+              <div className="fw-code-block" style={{ margin: 0 }}>
+                <div className="fw-code-header">
+                  <span>JMeter CLI command{isWindows ? ' (PowerShell)' : ''}</span>
+                  <button
+                    type="button"
+                    className="fw-btn fw-btn-ghost fw-btn-sm"
+                    onClick={() => {
+                      onCopy(displayCommand);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1500);
+                    }}
+                  >
+                    {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                <pre tabIndex={0} role="region" aria-label="JMeter CLI command preview">
+                  <code>{displayCommand}</code>
+                </pre>
+              </div>
+            )}
+
+            {result.warnings.length > 0 && (
+              <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
+                {result.warnings.map((w) => (
+                  <div key={w} className="fw-small">{w}</div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </form>
+    </Modal>
   );
 };

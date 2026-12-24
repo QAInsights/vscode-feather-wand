@@ -1,15 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { ModelInfo, ModelsResponse } from '../../daemon/types';
 import { ProviderLogo } from './ProviderLogo';
 import {
   BrainIcon,
-  CloseIcon,
   EyeIcon,
   PlugIcon,
   RefreshIcon,
   SearchIcon,
   StarIcon,
 } from './Icons';
+import { Modal } from './Modal';
 
 interface ModelPickerModalProps {
   modelsResponse: ModelsResponse | null;
@@ -37,6 +37,7 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
   onClose,
 }) => {
   const [query, setQuery] = useState('');
+  const queryInputRef = useRef<HTMLInputElement>(null);
 
   const sections = useMemo(() => {
     const all = modelsResponse?.models ?? [];
@@ -84,12 +85,12 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
             <ProviderLogo provider={m.provider} />
-            <strong style={{ fontSize: '12.5px' }}>{m.displayName}</strong>
-            <span className="fw-badge" style={{ fontSize: '10px', padding: '1px 6px' }}>
+            <strong style={{ fontSize: 'var(--fw-text-sm)' }}>{m.displayName}</strong>
+            <span className="fw-badge" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 6px' }}>
               {m.provider}
             </span>
             {m.supportsAgent && (
-              <span className="fw-badge fw-badge-success" style={{ fontSize: '10px', padding: '1px 6px' }}>
+              <span className="fw-badge fw-badge-success" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 6px' }}>
                 Agent
               </span>
             )}
@@ -130,51 +131,19 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
   };
 
   return (
-    <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Select model" onClick={onClose}>
-      <div className="fw-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">Select AI model</div>
-          <div className="fw-header-group">
-            <button type="button" className="fw-btn fw-btn-sm" onClick={onRefresh}>
-              <RefreshIcon size={12} />
-              <span>Refresh</span>
-            </button>
-            <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-              <CloseIcon size={14} />
-            </button>
-          </div>
-        </div>
-
-        <div className="fw-modal-body">
-          <div className="fw-search-wrap">
-            <span className="fw-search-icon">
-              <SearchIcon size={12} />
-            </span>
-            <input
-              type="text"
-              className="fw-input fw-input-search"
-              placeholder="Search models or providers..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoFocus
-            />
-          </div>
-
-          {sections.length === 0 ? (
-            <div className="fw-empty">No models match your search.</div>
-          ) : (
-            sections.map((section) => (
-              <div key={section.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div className="fw-session-group-label" style={{ paddingLeft: '4px' }}>
-                  {section.label}
-                </div>
-                {section.items.map(renderRow)}
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="fw-modal-footer">
+    <Modal
+      title="Select AI model"
+      onClose={onClose}
+      size="lg"
+      initialFocusRef={queryInputRef}
+      headerActions={
+        <button type="button" className="fw-btn fw-btn-sm" onClick={onRefresh}>
+          <RefreshIcon size={12} />
+          <span>Refresh</span>
+        </button>
+      }
+      footer={
+        <>
           <button
             type="button"
             className="fw-btn"
@@ -189,8 +158,36 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
           <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
             Close
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="fw-search-wrap">
+        <span className="fw-search-icon">
+          <SearchIcon size={12} />
+        </span>
+        <input
+          ref={queryInputRef}
+          type="text"
+          className="fw-input fw-input-search"
+          placeholder="Search models or providers..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          autoFocus
+        />
       </div>
-    </div>
+
+      {sections.length === 0 ? (
+        <div className="fw-empty">No models match your search.</div>
+      ) : (
+        sections.map((section) => (
+          <div key={section.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <div className="fw-session-group-label" style={{ paddingLeft: '4px' }}>
+              {section.label}
+            </div>
+            {section.items.map(renderRow)}
+          </div>
+          ))
+      )}
+    </Modal>
   );
 };

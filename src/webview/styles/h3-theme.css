@@ -22,12 +22,16 @@
   --fw-focus: var(--vscode-focusBorder, #60a5fa);
 
   --fw-success: var(--vscode-testing-iconPassed, #22c55e);
+  --fw-success-fg: #4ac26b;
   --fw-success-soft: color-mix(in srgb, var(--fw-success) 16%, transparent);
   --fw-warn: var(--vscode-editorWarning-foreground, #f59e0b);
+  --fw-warn-fg: #e3b341;
   --fw-warn-soft: color-mix(in srgb, var(--fw-warn) 16%, transparent);
   --fw-danger: var(--vscode-errorForeground, #ef4444);
+  --fw-danger-fg: #ff7b72;
   --fw-danger-soft: color-mix(in srgb, var(--fw-danger) 16%, transparent);
   --fw-info: var(--vscode-editorInfo-foreground, #38bdf8);
+  --fw-info-fg: #6cb6ff;
   --fw-info-soft: color-mix(in srgb, var(--fw-info) 16%, transparent);
 
   --fw-code-bg: var(--vscode-textCodeBlock-background, rgba(15, 23, 42, 0.45));
@@ -37,6 +41,10 @@
   --fw-shadow-md: 0 8px 24px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.44));
   --fw-font: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
   --fw-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  --fw-text-sm: 12px;
+  --fw-text-md: 13px;
+  --fw-text-lg: 15px;
+  --fw-text-xl: 18px;
 
   --fw-radius-sm: 3px;
   --fw-radius-md: 4px;
@@ -75,6 +83,29 @@
   --fw-code-bg: #18191c;
 }
 
+body.vscode-light,
+[data-fw-theme='light'] {
+  --fw-success-fg: #116329;
+  --fw-warn-fg: #7a4d00;
+  --fw-danger-fg: #b42318;
+  --fw-info-fg: #0b5cad;
+}
+
+body.vscode-dark,
+[data-fw-theme='darcula'] {
+  --fw-success-fg: #4ac26b;
+  --fw-warn-fg: #e3b341;
+  --fw-danger-fg: #ff7b72;
+  --fw-info-fg: #6cb6ff;
+}
+
+body.vscode-high-contrast {
+  --fw-success-fg: var(--vscode-foreground);
+  --fw-warn-fg: var(--vscode-foreground);
+  --fw-danger-fg: var(--vscode-foreground);
+  --fw-info-fg: var(--vscode-foreground);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -90,7 +121,7 @@ body,
   background: var(--fw-bg);
   color: var(--fw-fg);
   font-family: var(--fw-font);
-  font-size: 13px;
+  font-size: var(--fw-text-md);
   line-height: 1.48;
   -webkit-font-smoothing: antialiased;
 }
@@ -184,7 +215,7 @@ select:focus-visible,
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: var(--fw-text-sm);
   white-space: nowrap;
 }
 
@@ -238,7 +269,7 @@ select:focus-visible,
   border-radius: var(--fw-radius-sm);
   background: var(--fw-bg-surface);
   color: var(--fw-fg);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -268,7 +299,7 @@ select:focus-visible,
 .fw-btn-danger {
   background: var(--fw-danger-soft);
   border-color: color-mix(in srgb, var(--fw-danger) 40%, transparent);
-  color: var(--fw-danger);
+  color: var(--fw-danger-fg);
 }
 
 .fw-btn-ghost {
@@ -285,7 +316,7 @@ select:focus-visible,
 .fw-btn-sm {
   height: 24px;
   padding: 0 8px;
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
 }
 
 /* Segmented controls */
@@ -309,7 +340,7 @@ select:focus-visible,
   border-radius: 2px;
   background: transparent;
   color: var(--fw-fg-muted);
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -346,14 +377,14 @@ select:focus-visible,
 
 .fw-menu-section {
   padding: 5px 9px 2px;
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   font-weight: 600;
   color: var(--fw-fg-muted);
 }
 
 .fw-menu-footer {
   padding: 5px 9px 3px;
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
 }
 
@@ -368,7 +399,7 @@ select:focus-visible,
   background: transparent;
   color: var(--fw-fg);
   text-align: left;
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   cursor: pointer;
 }
 
@@ -430,7 +461,7 @@ select:focus-visible,
 }
 
 .fw-pane-title {
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   font-weight: 600;
   color: var(--fw-fg);
   display: flex;
@@ -469,7 +500,7 @@ select:focus-visible,
   border-radius: var(--fw-radius-sm);
   background: var(--fw-bg-input);
   color: var(--fw-fg);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-input-search {
@@ -483,7 +514,7 @@ select:focus-visible,
 }
 
 .fw-session-group-label {
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   font-weight: 600;
   color: var(--fw-fg-muted);
   padding: 8px 8px 4px;
@@ -520,7 +551,7 @@ select:focus-visible,
 }
 
 .fw-session-title {
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -528,7 +559,7 @@ select:focus-visible,
 }
 
 .fw-session-sub {
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
   display: flex;
   align-items: center;
@@ -616,7 +647,7 @@ select:focus-visible,
   justify-content: space-between;
   gap: 10px;
   padding: 7px 14px;
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   border-bottom: 1px solid var(--fw-border);
 }
 
@@ -678,14 +709,14 @@ select:focus-visible,
 
 .fw-welcome h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fw-text-xl);
   font-weight: 600;
 }
 
 .fw-welcome p {
   margin: 0;
   color: var(--fw-fg-muted);
-  font-size: 12.5px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-badge {
@@ -694,7 +725,7 @@ select:focus-visible,
   gap: 4px;
   padding: 1px 6px;
   border-radius: var(--fw-radius-pill);
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   border: 1px solid var(--fw-border);
   background: var(--fw-bg-surface);
@@ -705,25 +736,25 @@ select:focus-visible,
 .fw-badge-success {
   border-color: color-mix(in srgb, var(--fw-success) 38%, transparent);
   background: var(--fw-success-soft);
-  color: var(--fw-success);
+  color: var(--fw-success-fg);
 }
 
 .fw-badge-warn {
   border-color: color-mix(in srgb, var(--fw-warn) 38%, transparent);
   background: var(--fw-warn-soft);
-  color: var(--fw-warn);
+  color: var(--fw-warn-fg);
 }
 
 .fw-badge-danger {
   border-color: color-mix(in srgb, var(--fw-danger) 38%, transparent);
   background: var(--fw-danger-soft);
-  color: var(--fw-danger);
+  color: var(--fw-danger-fg);
 }
 
 .fw-badge-info {
   border-color: color-mix(in srgb, var(--fw-info) 38%, transparent);
   background: var(--fw-info-soft);
-  color: var(--fw-info);
+  color: var(--fw-info-fg);
 }
 
 .fw-starter-list {
@@ -758,13 +789,13 @@ select:focus-visible,
   align-items: center;
   gap: 7px;
   font-weight: 500;
-  font-size: 12.5px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg);
   white-space: nowrap;
 }
 
 .fw-starter-desc {
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
   text-align: right;
   overflow: hidden;
@@ -849,7 +880,7 @@ select:focus-visible,
   border: 1px solid var(--fw-border);
   background: var(--fw-bg-surface);
   color: var(--fw-fg-muted);
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
   cursor: pointer;
 }
 
@@ -882,10 +913,10 @@ select:focus-visible,
   line-height: 1.3;
 }
 
-.fw-md h1 { font-size: 16px; }
-.fw-md h2 { font-size: 14.5px; }
-.fw-md h3 { font-size: 13.5px; }
-.fw-md h4 { font-size: 13px; }
+.fw-md h1 { font-size: var(--fw-text-xl); }
+.fw-md h2 { font-size: var(--fw-text-lg); }
+.fw-md h3 { font-size: var(--fw-text-md); }
+.fw-md h4 { font-size: var(--fw-text-md); }
 
 .fw-md ul,
 .fw-md ol {
@@ -909,7 +940,7 @@ select:focus-visible,
   border-radius: 4px;
   background: var(--fw-code-bg);
   font-family: var(--fw-mono);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-code-block {
@@ -926,7 +957,7 @@ select:focus-visible,
   justify-content: space-between;
   padding: 4px 10px;
   border-bottom: 1px solid var(--fw-border);
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
   background: rgba(0, 0, 0, 0.14);
 }
@@ -936,7 +967,7 @@ select:focus-visible,
   padding: 10px 12px;
   overflow-x: auto;
   font-family: var(--fw-mono);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   line-height: 1.45;
 }
 
@@ -944,7 +975,7 @@ select:focus-visible,
   border-collapse: collapse;
   width: 100%;
   margin: 8px 0;
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-md th,
@@ -977,7 +1008,7 @@ select:focus-visible,
   border: none;
   background: transparent;
   color: var(--fw-fg-muted);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   cursor: pointer;
   text-align: left;
@@ -991,7 +1022,7 @@ select:focus-visible,
 .fw-drawer-body {
   padding: 8px 10px 10px;
   border-top: 1px solid var(--fw-border);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
   white-space: pre-wrap;
   word-break: break-word;
@@ -1012,7 +1043,7 @@ select:focus-visible,
 
 .fw-tool-name {
   font-family: var(--fw-mono);
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg);
 }
 
@@ -1039,7 +1070,7 @@ select:focus-visible,
   align-items: center;
   gap: 7px;
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-card-body {
@@ -1079,12 +1110,12 @@ select:focus-visible,
 }
 
 .fw-kpi-label {
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
 }
 
 .fw-kpi-val {
-  font-size: 14px;
+  font-size: var(--fw-text-lg);
   font-weight: 600;
   font-family: var(--fw-mono);
   font-variant-numeric: tabular-nums;
@@ -1095,7 +1126,7 @@ select:focus-visible,
   grid-template-columns: minmax(100px, 1.4fr) 1fr auto;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-bar-track {
@@ -1131,7 +1162,7 @@ select:focus-visible,
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-diff-prop {
@@ -1140,17 +1171,17 @@ select:focus-visible,
   gap: 5px;
   padding-left: 22px;
   font-family: var(--fw-mono);
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
 }
 
 .fw-diff-before {
-  color: var(--fw-danger);
+  color: var(--fw-danger-fg);
   text-decoration: line-through;
 }
 
 .fw-diff-after {
-  color: var(--fw-success);
+  color: var(--fw-success-fg);
 }
 
 /* Composer */
@@ -1228,7 +1259,7 @@ select:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-textarea-wrap {
@@ -1286,7 +1317,7 @@ select:focus-visible,
   border-radius: var(--fw-radius-sm);
   background: var(--fw-bg-surface);
   color: var(--fw-fg);
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
   cursor: pointer;
 }
 
@@ -1324,13 +1355,13 @@ select:focus-visible,
 
 .fw-at-cmd {
   font-family: var(--fw-mono);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   font-weight: 600;
   color: var(--fw-link);
 }
 
 .fw-at-desc {
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
 }
 
@@ -1398,7 +1429,7 @@ select:focus-visible,
 }
 
 .fw-tree-name {
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1406,7 +1437,7 @@ select:focus-visible,
 }
 
 .fw-tree-summary {
-  font-size: 10.5px;
+  font-size: var(--fw-text-sm);
   font-family: var(--fw-mono);
   color: var(--fw-fg-muted);
   overflow: hidden;
@@ -1436,7 +1467,7 @@ select:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 11px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-prop-row {
@@ -1484,6 +1515,22 @@ select:focus-visible,
   overflow: hidden;
 }
 
+.fw-modal-sm {
+  width: min(440px, 100%);
+}
+
+.fw-modal-md {
+  width: min(560px, 100%);
+}
+
+.fw-modal-lg {
+  width: min(680px, 100%);
+}
+
+.fw-modal-xl {
+  width: min(820px, 100%);
+}
+
 .fw-modal-header {
   display: flex;
   align-items: center;
@@ -1497,7 +1544,7 @@ select:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--fw-text-lg);
   font-weight: 600;
 }
 
@@ -1507,6 +1554,33 @@ select:focus-visible,
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.fw-modal-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  width: 100%;
+}
+
+.fw-modal-body.fw-connectors-modal-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.fw-modal-body.fw-prompt-modal-body,
+.fw-modal-body.fw-settings-modal-body {
+  gap: 10px;
+  overflow: hidden;
+}
+
+.fw-modal-body.fw-record-modal-body {
   gap: 12px;
 }
 
@@ -1572,7 +1646,7 @@ select:focus-visible,
   background: transparent;
   text-align: left;
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-provider-item:hover {
@@ -1584,6 +1658,33 @@ select:focus-visible,
   border-color: var(--fw-border);
 }
 
+body.vscode-high-contrast .fw-btn {
+  border-color: var(--vscode-contrastBorder);
+}
+
+body.vscode-high-contrast .fw-btn-primary {
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastActiveBorder, var(--vscode-contrastBorder)));
+  font-weight: 600;
+}
+
+body.vscode-high-contrast .fw-icon-btn.active,
+body.vscode-high-contrast .fw-segmented-btn.active,
+body.vscode-high-contrast .fw-model-row.selected,
+body.vscode-high-contrast .fw-menu-item.active,
+body.vscode-high-contrast .fw-provider-item.active {
+  outline: 1px solid var(--vscode-contrastActiveBorder);
+  outline-offset: -1px;
+}
+
+body.vscode-high-contrast .fw-btn:not(:disabled):hover,
+body.vscode-high-contrast .fw-icon-btn:not(:disabled):hover,
+body.vscode-high-contrast .fw-segmented-btn:hover,
+body.vscode-high-contrast .fw-model-row:hover,
+body.vscode-high-contrast .fw-menu-item:not(:disabled):hover,
+body.vscode-high-contrast .fw-provider-item:hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder);
+}
+
 .fw-field {
   display: flex;
   flex-direction: column;
@@ -1591,7 +1692,7 @@ select:focus-visible,
 }
 
 .fw-field label {
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
   font-weight: 500;
   color: var(--fw-fg-muted);
 }
@@ -1615,14 +1716,14 @@ select:focus-visible,
 }
 
 .fw-small {
-  font-size: 11.5px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-empty {
   padding: 20px 12px;
   text-align: center;
   color: var(--fw-fg-muted);
-  font-size: 12px;
+  font-size: var(--fw-text-sm);
 }
 
 .fw-cat-plan { color: var(--fw-link); }

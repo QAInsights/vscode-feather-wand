@@ -46,6 +46,12 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
 
+  const runMenuAction = (action: () => void) => {
+    triggerRef.current?.focus();
+    setOpenMenu(null);
+    action();
+  };
+
   useEffect(() => {
     setOpenMenu(null);
   }, [tab]);
@@ -253,7 +259,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                         <input
                           type="text"
                           className="fw-input"
-                          style={{ height: '22px', fontSize: '12px' }}
+                          style={{ height: '22px', fontSize: 'var(--fw-text-sm)' }}
                           value={draftTitle}
                           autoFocus
                           onClick={(e) => e.stopPropagation()}
@@ -342,8 +348,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const id = openMenu.item.id;
-                  setOpenMenu(null);
-                  onSessionAction(id, 'restore');
+                  runMenuAction(() => onSessionAction(id, 'restore'));
                 }}
               >
                 <RestoreIcon size={12} />
@@ -355,8 +360,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const id = openMenu.item.id;
-                  setOpenMenu(null);
-                  onSessionAction(id, 'deletePermanent');
+                  runMenuAction(() => onSessionAction(id, 'deletePermanent'));
                 }}
               >
                 <TrashIcon size={12} />
@@ -371,9 +375,10 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const target = openMenu.item;
-                  setOpenMenu(null);
-                  setEditingId(target.id);
-                  setDraftTitle(target.title || '');
+                  runMenuAction(() => {
+                    setEditingId(target.id);
+                    setDraftTitle(target.title || '');
+                  });
                 }}
               >
                 <EditIcon size={12} />
@@ -385,8 +390,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const target = openMenu.item;
-                  setOpenMenu(null);
-                  onSessionAction(target.id, target.pinned ? 'unpin' : 'pin');
+                  runMenuAction(() => onSessionAction(target.id, target.pinned ? 'unpin' : 'pin'));
                 }}
               >
                 <PinIcon size={12} filled={openMenu.item.pinned} />
@@ -398,8 +402,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const target = openMenu.item;
-                  setOpenMenu(null);
-                  onSessionAction(target.id, target.archived ? 'unarchive' : 'archive');
+                  runMenuAction(() => onSessionAction(target.id, target.archived ? 'unarchive' : 'archive'));
                 }}
               >
                 <ArchiveIcon size={12} />
@@ -412,8 +415,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const id = openMenu.item.id;
-                  setOpenMenu(null);
-                  onExportSession(id, 'md');
+                  runMenuAction(() => onExportSession(id, 'md'));
                 }}
               >
                 <DownloadIcon size={12} />
@@ -425,8 +427,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const id = openMenu.item.id;
-                  setOpenMenu(null);
-                  onExportSession(id, 'html');
+                  runMenuAction(() => onExportSession(id, 'html'));
                 }}
               >
                 <DownloadIcon size={12} />
@@ -439,8 +440,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 role="menuitem"
                 onClick={() => {
                   const id = openMenu.item.id;
-                  setOpenMenu(null);
-                  onSessionAction(id, 'delete');
+                  runMenuAction(() => onSessionAction(id, 'delete'));
                 }}
               >
                 <TrashIcon size={12} />
