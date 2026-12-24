@@ -203,252 +203,252 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       maxHeight="85vh"
       bodyClassName="fw-connectors-modal-body"
     >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', paddingRight: '6px', borderRight: '1px solid var(--fw-border)' }}>
-            {entries.namedPresets.map((p) => {
-              const saved = savedConnectors.find((c) => c.id === p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`fw-menu-item ${selectedKey === p.id ? 'active' : ''}`}
-                  style={{
-                    justifyContent: 'space-between',
-                    borderRadius: 'var(--fw-radius-sm)',
-                    background: selectedKey === p.id ? 'var(--fw-bg-active)' : undefined,
-                  }}
-                  onClick={() => setSelectedKey(p.id)}
-                >
-                  <div style={{ textAlign: 'left', minWidth: 0 }}>
-                    <div style={{ fontWeight: 500 }}>{p.name}</div>
-                    <div className="fw-small fw-muted" style={{ fontSize: 'var(--fw-text-sm)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {p.summary}
-                    </div>
-                  </div>
-                  {saved && (
-                    <span className="fw-small fw-muted">
-                      {saved.enabled ? 'On' : 'Off'}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-
-            {entries.customSaved.length > 0 && <div className="fw-menu-sep" />}
-
-            {entries.customSaved.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className={`fw-menu-item ${selectedKey === c.id ? 'active' : ''}`}
-                style={{
-                  justifyContent: 'space-between',
-                  borderRadius: 'var(--fw-radius-sm)',
-                  background: selectedKey === c.id ? 'var(--fw-bg-active)' : undefined,
-                }}
-                onClick={() => setSelectedKey(c.id)}
-              >
-                <span style={{ fontWeight: 500 }}>{c.name}</span>
-                <span className="fw-small fw-muted">
-                  {c.enabled ? 'On' : 'Off'}
-                </span>
-              </button>
-            ))}
-
-            <div className="fw-menu-sep" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', paddingRight: '6px', borderRight: '1px solid var(--fw-border)' }}>
+        {entries.namedPresets.map((p) => {
+          const saved = savedConnectors.find((c) => c.id === p.id);
+          return (
             <button
+              key={p.id}
               type="button"
-              className="fw-menu-item"
+              className={`fw-menu-item ${selectedKey === p.id ? 'active' : ''}`}
               style={{
+                justifyContent: 'space-between',
                 borderRadius: 'var(--fw-radius-sm)',
-                background: selectedKey === '__custom__' ? 'var(--fw-bg-active)' : undefined,
+                background: selectedKey === p.id ? 'var(--fw-bg-active)' : undefined,
               }}
-              onClick={() => setSelectedKey('__custom__')}
+              onClick={() => setSelectedKey(p.id)}
             >
-              <PlusIcon size={13} />
-              <span>Custom MCP server</span>
+              <div style={{ textAlign: 'left', minWidth: 0 }}>
+                <div style={{ fontWeight: 500 }}>{p.name}</div>
+                <div className="fw-small fw-muted" style={{ fontSize: 'var(--fw-text-sm)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {p.summary}
+                </div>
+              </div>
+              {saved && (
+                <span className="fw-small fw-muted">
+                  {saved.enabled ? 'On' : 'Off'}
+                </span>
+              )}
             </button>
-          </div>
+          );
+        })}
 
-          <form
-            style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}
-            onSubmit={handleSave}
+        {entries.customSaved.length > 0 && <div className="fw-menu-sep" />}
+
+        {entries.customSaved.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={`fw-menu-item ${selectedKey === c.id ? 'active' : ''}`}
+            style={{
+              justifyContent: 'space-between',
+              borderRadius: 'var(--fw-radius-sm)',
+              background: selectedKey === c.id ? 'var(--fw-bg-active)' : undefined,
+            }}
+            onClick={() => setSelectedKey(c.id)}
           >
-            {selectedPreset?.hint && (
-              <div className="fw-card fw-small fw-muted" style={{ whiteSpace: 'pre-line' }}>
-                {selectedPreset.hint}
-              </div>
-            )}
+            <span style={{ fontWeight: 500 }}>{c.name}</span>
+            <span className="fw-small fw-muted">
+              {c.enabled ? 'On' : 'Off'}
+            </span>
+          </button>
+        ))}
 
-            {(selectedKey === '__custom__' || !entries.namedPresets.some((p) => p.id === selectedKey)) && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <label className="fw-field">
-                  <span className="fw-small fw-muted">Connector ID (lowercase letters/digits)</span>
-                  <input
-                    type="text"
-                    className="fw-input"
-                    value={id}
-                    disabled={Boolean(existingSaved)}
-                    onChange={(e) => {
-                      setId(e.target.value);
-                      setLocalError(null);
-                    }}
-                    placeholder="datadog"
-                    required
-                  />
-                </label>
-                <label className="fw-field">
-                  <span className="fw-small fw-muted">Display name</span>
-                  <input
-                    type="text"
-                    className="fw-input"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Datadog"
-                    required
-                  />
-                </label>
-              </div>
-            )}
+        <div className="fw-menu-sep" />
+        <button
+          type="button"
+          className="fw-menu-item"
+          style={{
+            borderRadius: 'var(--fw-radius-sm)',
+            background: selectedKey === '__custom__' ? 'var(--fw-bg-active)' : undefined,
+          }}
+          onClick={() => setSelectedKey('__custom__')}
+        >
+          <PlusIcon size={13} />
+          <span>Custom MCP server</span>
+        </button>
+      </div>
 
+      <form
+        style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}
+        onSubmit={handleSave}
+      >
+        {selectedPreset?.hint && (
+          <div className="fw-card fw-small fw-muted" style={{ whiteSpace: 'pre-line' }}>
+            {selectedPreset.hint}
+          </div>
+        )}
+
+        {(selectedKey === '__custom__' || !entries.namedPresets.some((p) => p.id === selectedKey)) && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <label className="fw-field">
-              <span className="fw-small fw-muted">Command (stdio) or Remote MCP URL (https://)</span>
+              <span className="fw-small fw-muted">Connector ID (lowercase letters/digits)</span>
               <input
                 type="text"
-                className="fw-input fw-mono"
-                value={command}
-                onChange={(e) => setCommand(e.target.value)}
-                placeholder="uvx mcp-grafana or https://..."
+                className="fw-input"
+                value={id}
+                disabled={Boolean(existingSaved)}
+                onChange={(e) => {
+                  setId(e.target.value);
+                  setLocalError(null);
+                }}
+                placeholder="datadog"
                 required
               />
             </label>
-
-            {selectedPreset && selectedPreset.id !== '' ? (
-              selectedPreset.environment.map((v) => {
-                const rawVal = envMap[v.name] ?? '';
-                const isKeptSecret = rawVal === '__KEEP_SECRET__';
-                return (
-                  <React.Fragment key={v.name}>
-                    {v.userLabel && (
-                      <label className="fw-field">
-                        <span className="fw-small fw-muted">{v.userLabel}</span>
-                        <input
-                          type="text"
-                          className="fw-input"
-                          value={userMap[v.name] ?? ''}
-                          onChange={(e) => {
-                            setUserMap((prev) => ({ ...prev, [v.name]: e.target.value }));
-                            setLocalError(null);
-                          }}
-                          placeholder={v.userLabel}
-                        />
-                      </label>
-                    )}
-                    <label className="fw-field">
-                      <span className="fw-small fw-muted">
-                        {v.label} {isKeptSecret ? '(saved — leave blank to keep)' : ''}
-                      </span>
-                      <input
-                        type={v.secret ? 'password' : 'text'}
-                        className="fw-input fw-mono"
-                        value={isKeptSecret ? '' : rawVal}
-                        onChange={(e) =>
-                          setEnvMap((prev) => ({
-                            ...prev,
-                            [v.name]: e.target.value || (existingSaved?.secretKeys.includes(v.name) ? '__KEEP_SECRET__' : ''),
-                          }))
-                        }
-                        placeholder={isKeptSecret ? 'Saved' : v.placeholder}
-                      />
-                    </label>
-                  </React.Fragment>
-                );
-              })
-            ) : (
-              <label className="fw-field">
-                <span className="fw-small fw-muted">Environment variables / HTTP headers (KEY=VALUE, one per line)</span>
-                <textarea
-                  className="fw-input fw-mono"
-                  rows={4}
-                  value={rawEnvText}
-                  onChange={(e) => setRawEnvText(e.target.value)}
-                  placeholder="Authorization=Bearer ..."
-                />
-              </label>
-            )}
-
-            <label className="fw-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
+            <label className="fw-field">
+              <span className="fw-small fw-muted">Display name</span>
               <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
+                type="text"
+                className="fw-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Datadog"
+                required
               />
-              <span className="fw-small">Enable this connector in Agent mode</span>
             </label>
+          </div>
+        )}
 
-            {testResult && (
-              <div
-                className={`fw-banner ${testResult.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
-                style={{ borderRadius: 'var(--fw-radius-sm)', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}
+        <label className="fw-field">
+          <span className="fw-small fw-muted">Command (stdio) or Remote MCP URL (https://)</span>
+          <input
+            type="text"
+            className="fw-input fw-mono"
+            value={command}
+            onChange={(e) => setCommand(e.target.value)}
+            placeholder="uvx mcp-grafana or https://..."
+            required
+          />
+        </label>
+
+        {selectedPreset && selectedPreset.id !== '' ? (
+          selectedPreset.environment.map((v) => {
+            const rawVal = envMap[v.name] ?? '';
+            const isKeptSecret = rawVal === '__KEEP_SECRET__';
+            return (
+              <React.Fragment key={v.name}>
+                {v.userLabel && (
+                  <label className="fw-field">
+                    <span className="fw-small fw-muted">{v.userLabel}</span>
+                    <input
+                      type="text"
+                      className="fw-input"
+                      value={userMap[v.name] ?? ''}
+                      onChange={(e) => {
+                        setUserMap((prev) => ({ ...prev, [v.name]: e.target.value }));
+                        setLocalError(null);
+                      }}
+                      placeholder={v.userLabel}
+                    />
+                  </label>
+                )}
+                <label className="fw-field">
+                  <span className="fw-small fw-muted">
+                    {v.label} {isKeptSecret ? '(saved — leave blank to keep)' : ''}
+                  </span>
+                  <input
+                    type={v.secret ? 'password' : 'text'}
+                    className="fw-input fw-mono"
+                    value={isKeptSecret ? '' : rawVal}
+                    onChange={(e) =>
+                      setEnvMap((prev) => ({
+                        ...prev,
+                        [v.name]: e.target.value || (existingSaved?.secretKeys.includes(v.name) ? '__KEEP_SECRET__' : ''),
+                      }))
+                    }
+                    placeholder={isKeptSecret ? 'Saved' : v.placeholder}
+                  />
+                </label>
+              </React.Fragment>
+            );
+          })
+        ) : (
+          <label className="fw-field">
+            <span className="fw-small fw-muted">Environment variables / HTTP headers (KEY=VALUE, one per line)</span>
+            <textarea
+              className="fw-input fw-mono"
+              rows={4}
+              value={rawEnvText}
+              onChange={(e) => setRawEnvText(e.target.value)}
+              placeholder="Authorization=Bearer ..."
+            />
+          </label>
+        )}
+
+        <label className="fw-field" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
+          />
+          <span className="fw-small">Enable this connector in Agent mode</span>
+        </label>
+
+        {testResult && (
+          <div
+            className={`fw-banner ${testResult.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
+            style={{ borderRadius: 'var(--fw-radius-sm)', flexDirection: 'column', alignItems: 'flex-start', gap: '4px' }}
+          >
+            {testResult.ok ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <CheckIcon size={13} />
+                  <strong>Connected — {testResult.tools?.length ?? 0} tool(s) discovered</strong>
+                </div>
+                {(testResult.tools ?? []).slice(0, 6).map((t) => (
+                  <div key={t.name} className="fw-small fw-mono">
+                    {t.name} {t.readOnly ? '(read-only)' : '(write)'}
+                  </div>
+                ))}
+              </>
+            ) : (
+              <span>{testResult.error ?? 'Connection test failed'}</span>
+            )}
+          </div>
+        )}
+
+        {(localError || saveError) && (
+          <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+            <span>{localError || saveError}</span>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '8px' }}>
+          <div>
+            {existingSaved && (
+              <button
+                type="button"
+                className="fw-btn fw-btn-ghost fw-btn-sm"
+                onClick={() => onRemove(existingSaved.id)}
               >
-                {testResult.ok ? (
-                  <>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <CheckIcon size={13} />
-                      <strong>Connected — {testResult.tools?.length ?? 0} tool(s) discovered</strong>
-                    </div>
-                    {(testResult.tools ?? []).slice(0, 6).map((t) => (
-                      <div key={t.name} className="fw-small fw-mono">
-                        {t.name} {t.readOnly ? '(read-only)' : '(write)'}
-                      </div>
-                    ))}
-                  </>
-                ) : (
-                  <span>{testResult.error ?? 'Connection test failed'}</span>
-                )}
-              </div>
+                <TrashIcon size={12} />
+                <span>Remove</span>
+              </button>
             )}
-
-            {(localError || saveError) && (
-              <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
-                <span>{localError || saveError}</span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: '8px' }}>
-              <div>
-                {existingSaved && (
-                  <button
-                    type="button"
-                    className="fw-btn fw-btn-ghost fw-btn-sm"
-                    onClick={() => onRemove(existingSaved.id)}
-                  >
-                    <TrashIcon size={12} />
-                    <span>Remove</span>
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="fw-btn fw-btn-sm"
-                  disabled={testing || !command.trim() || !id.trim()}
-                  onClick={() => {
-                    const payload = buildPayload();
-                    if (payload) onTest(payload);
-                  }}
-                >
-                  <span>{testing ? 'Testing...' : 'Test connection'}</span>
-                </button>
-                <button
-                  type="submit"
-                  className="fw-btn fw-btn-primary fw-btn-sm"
-                  disabled={!command.trim() || !id.trim()}
-                >
-                  <span>Save</span>
-                </button>
-              </div>
-            </div>
-          </form>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              className="fw-btn fw-btn-sm"
+              disabled={testing || !command.trim() || !id.trim()}
+              onClick={() => {
+                const payload = buildPayload();
+                if (payload) onTest(payload);
+              }}
+            >
+              <span>{testing ? 'Testing...' : 'Test connection'}</span>
+            </button>
+            <button
+              type="submit"
+              className="fw-btn fw-btn-primary fw-btn-sm"
+              disabled={!command.trim() || !id.trim()}
+            >
+              <span>Save</span>
+            </button>
+          </div>
+        </div>
+      </form>
     </Modal>
   );
 };

@@ -161,33 +161,33 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
         </>
       }
     >
-          <div className="fw-search-wrap">
-            <span className="fw-search-icon">
-              <SearchIcon size={12} />
-            </span>
-            <input
-              ref={queryInputRef}
-              type="text"
-              className="fw-input fw-input-search"
-              placeholder="Search models or providers..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              autoFocus
-            />
-          </div>
+      <div className="fw-search-wrap">
+        <span className="fw-search-icon">
+          <SearchIcon size={12} />
+        </span>
+        <input
+          ref={queryInputRef}
+          type="text"
+          className="fw-input fw-input-search"
+          placeholder="Search models or providers..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          autoFocus
+        />
+      </div>
 
-          {sections.length === 0 ? (
-            <div className="fw-empty">No models match your search.</div>
-          ) : (
-            sections.map((section) => (
-              <div key={section.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div className="fw-session-group-label" style={{ paddingLeft: '4px' }}>
-                  {section.label}
-                </div>
-                {section.items.map(renderRow)}
-              </div>
-              ))
-          )}
+      {sections.length === 0 ? (
+        <div className="fw-empty">No models match your search.</div>
+      ) : (
+        sections.map((section) => (
+          <div key={section.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <div className="fw-session-group-label" style={{ paddingLeft: '4px' }}>
+              {section.label}
+            </div>
+            {section.items.map(renderRow)}
+          </div>
+          ))
+      )}
     </Modal>
   );
 };

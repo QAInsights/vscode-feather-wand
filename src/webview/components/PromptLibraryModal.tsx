@@ -125,122 +125,122 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
         )
       }
     >
-          {editorOpen ? (
-            <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <label className="fw-field">
-                <span className="fw-small fw-muted">Prompt name</span>
-                <input
-                  type="text"
-                  className="fw-input"
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    setLocalError(null);
-                  }}
-                  placeholder="My latency audit prompt"
-                  required
-                />
-              </label>
-              <label className="fw-field">
-                <span className="fw-small fw-muted">Prompt text</span>
-                <textarea
-                  className="fw-input"
-                  rows={7}
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  placeholder="Write reusable instructions..."
-                  required
-                />
-              </label>
-              {displayedError && (
-                <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
-                  <span>{displayedError}</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="fw-btn fw-btn-ghost fw-btn-sm"
-                  onClick={() => {
-                    setEditorOpen(false);
-                    setLocalError(null);
-                    setPendingSave(false);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm" disabled={pendingSave}>
-                  {pendingSave ? 'Saving...' : 'Save prompt'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <>
-              <div className="fw-search-wrap">
-                <span className="fw-search-icon">
-                  <SearchIcon size={12} />
-                </span>
-                <input
-                  type="text"
-                  className="fw-input fw-input-search"
-                  placeholder="Search prompts..."
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
-
-              <div className="fw-list" style={{ overflowY: 'auto' }}>
-                {filtered.map((p) => (
-                  <div
-                    key={p.name}
-                    className="fw-list-row"
-                  >
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <strong style={{ fontSize: 'var(--fw-text-md)' }}>{p.name}</strong>
-                        {p.builtin && <span className="fw-badge">Built-in</span>}
-                      </div>
-                      <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
-                        {p.preview}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className="fw-btn fw-btn-sm"
-                        onClick={() => {
-                          onUsePrompt(p.body);
-                          onClose();
-                        }}
-                      >
-                        Use
-                      </button>
-                      <button
-                        type="button"
-                        className="fw-icon-btn"
-                        title={p.builtin ? 'Save as copy' : 'Edit prompt'}
-                        aria-label={p.builtin ? 'Save as copy' : 'Edit prompt'}
-                        onClick={() => startEdit(p)}
-                      >
-                        <EditIcon size={12} />
-                      </button>
-                      {!p.builtin && (
-                        <button
-                          type="button"
-                          className="fw-icon-btn"
-                          title="Delete prompt"
-                          aria-label="Delete prompt"
-                          onClick={() => onDelete(p.name)}
-                        >
-                          <TrashIcon size={12} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+      {editorOpen ? (
+        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <label className="fw-field">
+            <span className="fw-small fw-muted">Prompt name</span>
+            <input
+              type="text"
+              className="fw-input"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setLocalError(null);
+              }}
+              placeholder="My latency audit prompt"
+              required
+            />
+          </label>
+          <label className="fw-field">
+            <span className="fw-small fw-muted">Prompt text</span>
+            <textarea
+              className="fw-input"
+              rows={7}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Write reusable instructions..."
+              required
+            />
+          </label>
+          {displayedError && (
+            <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+              <span>{displayedError}</span>
+            </div>
           )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button
+              type="button"
+              className="fw-btn fw-btn-ghost fw-btn-sm"
+              onClick={() => {
+                setEditorOpen(false);
+                setLocalError(null);
+                setPendingSave(false);
+              }}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm" disabled={pendingSave}>
+              {pendingSave ? 'Saving...' : 'Save prompt'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="fw-search-wrap">
+            <span className="fw-search-icon">
+              <SearchIcon size={12} />
+            </span>
+            <input
+              type="text"
+              className="fw-input fw-input-search"
+              placeholder="Search prompts..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="fw-list" style={{ overflowY: 'auto' }}>
+            {filtered.map((p) => (
+              <div
+                key={p.name}
+                className="fw-list-row"
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <strong style={{ fontSize: 'var(--fw-text-md)' }}>{p.name}</strong>
+                    {p.builtin && <span className="fw-badge">Built-in</span>}
+                  </div>
+                  <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
+                    {p.preview}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="fw-btn fw-btn-sm"
+                    onClick={() => {
+                      onUsePrompt(p.body);
+                      onClose();
+                    }}
+                  >
+                    Use
+                  </button>
+                  <button
+                    type="button"
+                    className="fw-icon-btn"
+                    title={p.builtin ? 'Save as copy' : 'Edit prompt'}
+                    aria-label={p.builtin ? 'Save as copy' : 'Edit prompt'}
+                    onClick={() => startEdit(p)}
+                  >
+                    <EditIcon size={12} />
+                  </button>
+                  {!p.builtin && (
+                    <button
+                      type="button"
+                      className="fw-icon-btn"
+                      title="Delete prompt"
+                      aria-label="Delete prompt"
+                      onClick={() => onDelete(p.name)}
+                    >
+                      <TrashIcon size={12} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </Modal>
   );
 };

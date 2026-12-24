@@ -66,49 +66,49 @@ export const CorrelationModal: React.FC<CorrelationModalProps> = ({
         </>
       }
     >
-          {appliedCount !== null && (
-            <div className="fw-banner fw-banner-info" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
-              <span>Applied {appliedCount} correlation extractor(s) to the active test plan.</span>
-            </div>
-          )}
+      {appliedCount !== null && (
+        <div className="fw-banner fw-banner-info" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+          <span>Applied {appliedCount} correlation extractor(s) to the active test plan.</span>
+        </div>
+      )}
 
-          {scanning ? (
-            <div className="fw-empty">Replaying test plan headlessly and detecting dynamic tokens...</div>
-          ) : candidates.length === 0 ? (
-            <div className="fw-empty">
-              {appliedCount !== null
-                ? 'Extractors applied. Click Scan plan to rescan the updated test plan.'
-                : <>No dynamic correlation candidates detected yet. Click <strong>Scan plan</strong> to replay and detect dynamic values.</>}
-            </div>
-          ) : (
-            candidates.map((c) => (
-              <div key={c.index} className="fw-review-node">
-                <label className="fw-review-node-head" style={{ cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={selected.has(c.index)}
-                    onChange={() => toggle(c.index)}
-                  />
-                  <span className="fw-badge fw-badge-info fw-tabular">{c.extractorType}</span>
-                  <strong>${`{${c.variableName || c.parameterName}}`}</strong>
-                  <span className="fw-small fw-muted">from {c.sourceSamplerName}</span>
-                  <span className="fw-badge fw-tabular" style={{ marginLeft: 'auto' }}>
-                    {c.usageCount} target{c.usageCount === 1 ? '' : 's'}
-                  </span>
-                </label>
-                {c.extractionPattern && (
-                  <div className="fw-small fw-muted fw-tabular" style={{ paddingLeft: '22px' }}>
-                    Pattern: {c.extractionPattern}
-                  </div>
-                )}
-                {c.targetSamplerNames.length > 0 && (
-                  <div className="fw-small fw-muted" style={{ paddingLeft: '22px' }}>
-                    Used in: {c.targetSamplerNames.join(', ')}
-                  </div>
-                )}
+      {scanning ? (
+        <div className="fw-empty">Replaying test plan headlessly and detecting dynamic tokens...</div>
+      ) : candidates.length === 0 ? (
+        <div className="fw-empty">
+          {appliedCount !== null
+            ? 'Extractors applied. Click Scan plan to rescan the updated test plan.'
+            : <>No dynamic correlation candidates detected yet. Click <strong>Scan plan</strong> to replay and detect dynamic values.</>}
+        </div>
+      ) : (
+        candidates.map((c) => (
+          <div key={c.index} className="fw-review-node">
+            <label className="fw-review-node-head" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={selected.has(c.index)}
+                onChange={() => toggle(c.index)}
+              />
+              <span className="fw-badge fw-badge-info fw-tabular">{c.extractorType}</span>
+              <strong>${`{${c.variableName || c.parameterName}}`}</strong>
+              <span className="fw-small fw-muted">from {c.sourceSamplerName}</span>
+              <span className="fw-badge fw-tabular" style={{ marginLeft: 'auto' }}>
+                {c.usageCount} target{c.usageCount === 1 ? '' : 's'}
+              </span>
+            </label>
+            {c.extractionPattern && (
+              <div className="fw-small fw-muted fw-tabular" style={{ paddingLeft: '22px' }}>
+                Pattern: {c.extractionPattern}
               </div>
-            ))
-          )}
+            )}
+            {c.targetSamplerNames.length > 0 && (
+              <div className="fw-small fw-muted" style={{ paddingLeft: '22px' }}>
+                Used in: {c.targetSamplerNames.join(', ')}
+              </div>
+            )}
+          </div>
+        ))
+      )}
     </Modal>
   );
 };

@@ -64,157 +64,157 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
         </>
       }
     >
-          <div className="fw-provider-layout">
-            <div className="fw-provider-list">
-              {providers.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`fw-provider-item ${selected?.id === p.id ? 'active' : ''}`}
-                  onClick={() => setSelectedId(p.id)}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                    <ProviderLogo provider={p.id} />
-                    <span>{p.displayName}</span>
-                  </span>
-                  {p.configured && (
-                    <span className="fw-badge fw-badge-success" style={{ padding: '1px 5px', fontSize: 'var(--fw-text-sm)' }}>
-                      <CheckIcon size={10} />
-                    </span>
-                  )}
-                </button>
-              ))}
+      <div className="fw-provider-layout">
+        <div className="fw-provider-list">
+          {providers.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`fw-provider-item ${selected?.id === p.id ? 'active' : ''}`}
+              onClick={() => setSelectedId(p.id)}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                <ProviderLogo provider={p.id} />
+                <span>{p.displayName}</span>
+              </span>
+              {p.configured && (
+                <span className="fw-badge fw-badge-success" style={{ padding: '1px 5px', fontSize: 'var(--fw-text-sm)' }}>
+                  <CheckIcon size={10} />
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {selected ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 'var(--fw-text-md)' }}>{selected.displayName}</div>
+              <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
+                {selected.description}
+              </div>
             </div>
 
-            {selected ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 'var(--fw-text-md)' }}>{selected.displayName}</div>
-                  <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
-                    {selected.description}
-                  </div>
-                </div>
-
-                {selected.requiresKey && (
-                  <div className="fw-field">
-                    <label htmlFor="fw-api-key">API key ({selected.keyProperty})</label>
-                    <input
-                      id="fw-api-key"
-                      type="password"
-                      className="fw-input"
-                      placeholder={selected.configured ? 'Leave blank to keep existing key' : 'Enter API key'}
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                {(showGatewayFields || showOllamaFields) && (
-                  <div className="fw-field">
-                    <label htmlFor="fw-base-url">{showOllamaFields ? 'Ollama host URL' : 'Custom gateway base URL (optional)'}</label>
-                    <input
-                      id="fw-base-url"
-                      type="text"
-                      className="fw-input"
-                      placeholder={showOllamaFields ? 'http://localhost' : 'https://...'}
-                      value={baseUrl}
-                      onChange={(e) => setBaseUrl(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                {showOllamaFields && (
-                  <div className="fw-field">
-                    <label htmlFor="fw-ollama-port">Port</label>
-                    <input
-                      id="fw-ollama-port"
-                      type="number"
-                      className="fw-input"
-                      value={port}
-                      onChange={(e) => setPort(e.target.value)}
-                    />
-                  </div>
-                )}
-
-                {showGatewayFields && (
-                  <>
-                    <div className="fw-field">
-                      <label htmlFor="fw-models">Model IDs override (optional, comma-separated)</label>
-                      <input
-                        id="fw-models"
-                        type="text"
-                        className="fw-input"
-                        placeholder="e.g. gpt-4o, claude-sonnet-4"
-                        value={models}
-                        onChange={(e) => setModels(e.target.value)}
-                      />
-                    </div>
-                    <div className="fw-field">
-                      <label htmlFor="fw-headers">Extra headers (optional)</label>
-                      <input
-                        id="fw-headers"
-                        type="text"
-                        className="fw-input"
-                        placeholder="Header: value"
-                        value={extraHeaders}
-                        onChange={(e) => setExtraHeaders(e.target.value)}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {testResult?.providerId === selected.id && (
-                  <div
-                    className={`fw-banner ${testResult.result.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
-                    style={{ borderRadius: 'var(--fw-radius-sm)' }}
-                  >
-                    <span>{describeProviderTest(testResult.result, selected.id, selected.displayName)}</span>
-                  </div>
-                )}
-
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-                  <button
-                    type="button"
-                    className="fw-btn"
-                    onClick={() =>
-                      onTest({
-                        id: selected.id,
-                        apiKey: apiKey || undefined,
-                        baseUrl: baseUrl || undefined,
-                        port: showOllamaFields ? Number(port) : undefined,
-                      })
-                    }
-                  >
-                    Test connection
-                  </button>
-                  <button
-                    type="button"
-                    className="fw-btn fw-btn-primary"
-                    onClick={() =>
-                      onSave({
-                        id: selected.id,
-                        apiKey: apiKey || undefined,
-                        baseUrl: baseUrl || undefined,
-                        extraHeaders: extraHeaders || undefined,
-                        models: models || undefined,
-                        port: showOllamaFields ? Number(port) : undefined,
-                      })
-                    }
-                  >
-                    Save and connect
-                  </button>
-                </div>
-
-                {providersResponse?.propertiesPath && (
-                  <div className="fw-small fw-muted fw-tabular" style={{ marginTop: 'auto' }}>
-                    Persists to: {providersResponse.propertiesPath}
-                  </div>
-                )}
+            {selected.requiresKey && (
+              <div className="fw-field">
+                <label htmlFor="fw-api-key">API key ({selected.keyProperty})</label>
+                <input
+                  id="fw-api-key"
+                  type="password"
+                  className="fw-input"
+                  placeholder={selected.configured ? 'Leave blank to keep existing key' : 'Enter API key'}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                />
               </div>
-            ) : (
-              <div className="fw-empty">Start the Feather Wand daemon to configure providers.</div>
+            )}
+
+            {(showGatewayFields || showOllamaFields) && (
+              <div className="fw-field">
+                <label htmlFor="fw-base-url">{showOllamaFields ? 'Ollama host URL' : 'Custom gateway base URL (optional)'}</label>
+                <input
+                  id="fw-base-url"
+                  type="text"
+                  className="fw-input"
+                  placeholder={showOllamaFields ? 'http://localhost' : 'https://...'}
+                  value={baseUrl}
+                  onChange={(e) => setBaseUrl(e.target.value)}
+                />
+              </div>
+            )}
+
+            {showOllamaFields && (
+              <div className="fw-field">
+                <label htmlFor="fw-ollama-port">Port</label>
+                <input
+                  id="fw-ollama-port"
+                  type="number"
+                  className="fw-input"
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                />
+              </div>
+            )}
+
+            {showGatewayFields && (
+              <>
+                <div className="fw-field">
+                  <label htmlFor="fw-models">Model IDs override (optional, comma-separated)</label>
+                  <input
+                    id="fw-models"
+                    type="text"
+                    className="fw-input"
+                    placeholder="e.g. gpt-4o, claude-sonnet-4"
+                    value={models}
+                    onChange={(e) => setModels(e.target.value)}
+                  />
+                </div>
+                <div className="fw-field">
+                  <label htmlFor="fw-headers">Extra headers (optional)</label>
+                  <input
+                    id="fw-headers"
+                    type="text"
+                    className="fw-input"
+                    placeholder="Header: value"
+                    value={extraHeaders}
+                    onChange={(e) => setExtraHeaders(e.target.value)}
+                  />
+                </div>
+              </>
+            )}
+
+            {testResult?.providerId === selected.id && (
+              <div
+                className={`fw-banner ${testResult.result.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
+                style={{ borderRadius: 'var(--fw-radius-sm)' }}
+              >
+                <span>{describeProviderTest(testResult.result, selected.id, selected.displayName)}</span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+              <button
+                type="button"
+                className="fw-btn"
+                onClick={() =>
+                  onTest({
+                    id: selected.id,
+                    apiKey: apiKey || undefined,
+                    baseUrl: baseUrl || undefined,
+                    port: showOllamaFields ? Number(port) : undefined,
+                  })
+                }
+              >
+                Test connection
+              </button>
+              <button
+                type="button"
+                className="fw-btn fw-btn-primary"
+                onClick={() =>
+                  onSave({
+                    id: selected.id,
+                    apiKey: apiKey || undefined,
+                    baseUrl: baseUrl || undefined,
+                    extraHeaders: extraHeaders || undefined,
+                    models: models || undefined,
+                    port: showOllamaFields ? Number(port) : undefined,
+                  })
+                }
+              >
+                Save and connect
+              </button>
+            </div>
+
+            {providersResponse?.propertiesPath && (
+              <div className="fw-small fw-muted fw-tabular" style={{ marginTop: 'auto' }}>
+                Persists to: {providersResponse.propertiesPath}
+              </div>
             )}
           </div>
+        ) : (
+          <div className="fw-empty">Start the Feather Wand daemon to configure providers.</div>
+        )}
+      </div>
     </Modal>
   );
 };

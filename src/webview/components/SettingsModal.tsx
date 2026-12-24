@@ -130,46 +130,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
       maxHeight="82vh"
       bodyClassName="fw-settings-modal-body"
     >
-          <div className="fw-search-wrap">
-            <span className="fw-search-icon">
-              <SearchIcon size={12} />
-            </span>
-            <input
-              type="text"
-              className="fw-input fw-input-search"
-              placeholder="Search settings..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+      <div className="fw-search-wrap">
+        <span className="fw-search-icon">
+          <SearchIcon size={12} />
+        </span>
+        <input
+          type="text"
+          className="fw-input fw-input-search"
+          placeholder="Search settings..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
 
-          {settings?.warning && (
-            <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
-              <span>{settings.warning}</span>
+      {settings?.warning && (
+        <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+          <span>{settings.warning}</span>
+        </div>
+      )}
+
+      <div className="fw-list" style={{ overflowY: 'auto' }}>
+        {!settings ? (
+          <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>Loading settings...</div>
+        ) : filtered.length === 0 ? (
+          <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>No matching setting.</div>
+        ) : (
+          filtered.map((row) => (
+            <div
+              key={row.id}
+              className="fw-list-row"
+              style={{ alignItems: 'center' }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 500, fontSize: 'var(--fw-text-sm)' }}>{row.title}</div>
+                <div className="fw-small fw-muted">{row.description}</div>
+              </div>
+              <div style={{ flexShrink: 0 }}>{row.render()}</div>
             </div>
-          )}
-
-          <div className="fw-list" style={{ overflowY: 'auto' }}>
-            {!settings ? (
-              <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>Loading settings...</div>
-            ) : filtered.length === 0 ? (
-              <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>No matching setting.</div>
-            ) : (
-              filtered.map((row) => (
-                <div
-                  key={row.id}
-                  className="fw-list-row"
-                  style={{ alignItems: 'center' }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: 'var(--fw-text-sm)' }}>{row.title}</div>
-                    <div className="fw-small fw-muted">{row.description}</div>
-                  </div>
-                  <div style={{ flexShrink: 0 }}>{row.render()}</div>
-                </div>
-              ))
-            )}
-          </div>
+          ))
+        )}
+      </div>
     </Modal>
   );
 };
