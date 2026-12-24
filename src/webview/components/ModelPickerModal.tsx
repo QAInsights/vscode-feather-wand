@@ -172,7 +172,6 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
           placeholder="Search models or providers..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          autoFocus
         />
       </div>
 
