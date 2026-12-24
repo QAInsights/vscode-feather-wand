@@ -122,6 +122,19 @@ export const Composer: React.FC<ComposerProps> = ({
   const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
   const atPopoverHeight = Math.max(48, Math.floor(atPopoverMaxHeight / 16) * 16);
 
+  const getAvailableTextAreaHeight = React.useCallback(() => {
+    const composer = composerRef.current;
+    const wrapper = composer?.parentElement;
+    const center = composer?.closest<HTMLElement>('.fw-center');
+    const textarea = textareaRef.current;
+    if (!composer || !wrapper || !center || !textarea) return undefined;
+
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const centerRect = center.getBoundingClientRect();
+    const fixedHeight = wrapperRect.height - textarea.getBoundingClientRect().height;
+    return Math.max(0, centerRect.bottom - wrapperRect.top - fixedHeight);
+  }, []);
+
   useEffect(() => {
     onDraftEmptyChange?.(draftEmpty);
   }, [draftEmpty, onDraftEmptyChange]);
@@ -169,25 +182,33 @@ export const Composer: React.FC<ComposerProps> = ({
       if (height === null) {
         textarea.style.height = 'auto';
         const empty = text.length === 0;
-        const maximum = Math.min(COMPOSER_AUTO_MAX_HEIGHT, composerMaxHeight(window.innerHeight));
+        const availableHeight = getAvailableTextAreaHeight();
+        const maximum = Math.min(
+          COMPOSER_AUTO_MAX_HEIGHT,
+          composerMaxHeight(window.innerHeight, availableHeight),
+        );
+        const minimum = Math.min(COMPOSER_MIN_HEIGHT, maximum);
         const next = empty
-          ? COMPOSER_MIN_HEIGHT
-          : Math.min(maximum, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
+          ? minimum
+          : Math.min(maximum, Math.max(minimum, textarea.scrollHeight));
         textarea.style.height = `${next}px`;
         textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
         setMeasuredHeight((current) => (current === next ? current : next));
         return;
       }
 
-      textarea.style.height = `${height}px`;
+      const availableHeight = getAvailableTextAreaHeight();
+      const next = clampComposerHeight(height, window.innerHeight, availableHeight);
+      if (next !== height) onHeightChange(next);
+      textarea.style.height = `${next}px`;
       textarea.style.overflowY = 'auto';
-      setMeasuredHeight((current) => (current === height ? current : height));
+      setMeasuredHeight((current) => (current === next ? current : next));
     };
 
     updateHeight();
     window.addEventListener('resize', updateHeight);
     return () => window.removeEventListener('resize', updateHeight);
-  }, [height, text]);
+  }, [height, onHeightChange, text, getAvailableTextAreaHeight]);
 
   const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const textarea = textareaRef.current;
@@ -208,7 +229,11 @@ export const Composer: React.FC<ComposerProps> = ({
   const handleResizePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = resizeDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const next = clampComposerHeight(drag.startHeight + (drag.startY - event.clientY), window.innerHeight);
+    const next = clampComposerHeight(
+      drag.startHeight + (drag.startY - event.clientY),
+      window.innerHeight,
+      getAvailableTextAreaHeight(),
+    );
     drag.height = next;
     setDragHeight(next);
     const textarea = textareaRef.current;
@@ -236,7 +261,8 @@ export const Composer: React.FC<ComposerProps> = ({
     }
 
     const current = height ?? textareaRef.current?.offsetHeight ?? measuredHeight;
-    const maximum = composerMaxHeight(window.innerHeight);
+    const availableHeight = getAvailableTextAreaHeight();
+    const maximum = composerMaxHeight(window.innerHeight, availableHeight);
     let next: number | null = null;
     switch (event.key) {
       case 'ArrowUp':
@@ -255,7 +281,7 @@ export const Composer: React.FC<ComposerProps> = ({
         return;
     }
     event.preventDefault();
-    onHeightChange(clampComposerHeight(next, window.innerHeight));
+    onHeightChange(clampComposerHeight(next, window.innerHeight, availableHeight));
   };
 
   const resetHeight = () => onHeightChange(null);
@@ -407,6 +433,52 @@ export const Composer: React.FC<ComposerProps> = ({
     const fmt = total >= 1000 ? `${(total / 1000).toFixed(1)}k tok` : `${total} tok`;
     return usage.costKnown ? `${fmt} · $${usage.costUsd.toFixed(4)}` : fmt;
   }, [usage]);
+  const reviewControl =
+    mode === 'agent' ? (
+      <select
+        className="fw-select fw-composer-review-select"
+        aria-label="Plan review policy"
+        value={reviewMode}
+        onChange={(e) => onReviewModeChange(e.target.value as ReviewMode)}
+      >
+        <option value="review">{isNarrow ? 'Review' : 'Review edits'}</option>
+        <option value="auto-edits">{isNarrow ? 'Auto edits' : 'Auto-accept edits'}</option>
+        <option value="full-auto">Full auto</option>
+      </select>
+    ) : null;
+  const thinkingControl = selectedModel?.thinking ? (
+    <div className="fw-thinking-controls">
+      <button
+        type="button"
+        className={`fw-btn fw-btn-sm ${thinkingEnabled ? 'fw-badge-info' : ''}`}
+        title="Toggle reasoning / extended thinking"
+        aria-label="Thinking"
+        aria-pressed={thinkingEnabled}
+        onClick={() => onUpdateReasoning(!thinkingEnabled, thinkingEffort)}
+      >
+        <BrainIcon size={11} />
+        <span className="fw-thinking-label">{isNarrow ? '' : 'Think'}</span>
+      </button>
+      {thinkingEnabled && selectedModel.effortLevels.length > 0 && (
+        <select
+          className="fw-select fw-composer-effort-select"
+          aria-label="Thinking effort"
+          value={thinkingEffort}
+          onChange={(e) => onUpdateReasoning(true, e.target.value)}
+        >
+          {selectedModel.effortLevels.map((lvl) => (
+            <option key={lvl} value={lvl}>
+              {lvl}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  ) : null;
+  const effectiveMaxHeight = composerMaxHeight(
+    window.innerHeight,
+    getAvailableTextAreaHeight(),
+  );
 
   return (
     <div className="fw-composer-wrap">
@@ -416,8 +488,8 @@ export const Composer: React.FC<ComposerProps> = ({
           role="separator"
           aria-orientation="horizontal"
           aria-label="Resize message box"
-          aria-valuemin={COMPOSER_MIN_HEIGHT}
-          aria-valuemax={composerMaxHeight(window.innerHeight)}
+          aria-valuemin={Math.min(COMPOSER_MIN_HEIGHT, effectiveMaxHeight)}
+          aria-valuemax={effectiveMaxHeight}
           aria-valuenow={dragHeight ?? height ?? measuredHeight}
           tabIndex={0}
           title="Drag to resize. Double-click to reset."
@@ -544,18 +616,7 @@ export const Composer: React.FC<ComposerProps> = ({
               </button>
             </div>
 
-            {mode === 'agent' && (
-              <select
-                className="fw-select"
-                aria-label="Plan review policy"
-                value={reviewMode}
-                onChange={(e) => onReviewModeChange(e.target.value as ReviewMode)}
-              >
-                <option value="review">{isNarrow ? 'Review' : 'Review edits'}</option>
-                <option value="auto-edits">{isNarrow ? 'Auto edits' : 'Auto-accept edits'}</option>
-                <option value="full-auto">Full auto</option>
-              </select>
-            )}
+            {!isNarrow && reviewControl}
 
             <button
               type="button"
@@ -569,43 +630,19 @@ export const Composer: React.FC<ComposerProps> = ({
               <ChevronDownIcon size={11} />
             </button>
 
-            {selectedModel?.thinking && (
-              <div className="fw-thinking-controls">
-                <button
-                  type="button"
-                  className={`fw-btn fw-btn-sm ${thinkingEnabled ? 'fw-badge-info' : ''}`}
-                  title="Toggle reasoning / extended thinking"
-                  aria-label="Thinking"
-                  aria-pressed={thinkingEnabled}
-                  onClick={() => onUpdateReasoning(!thinkingEnabled, thinkingEffort)}
-                >
-                  <BrainIcon size={11} />
-                  <span className="fw-thinking-label">{isNarrow ? '' : 'Think'}</span>
-                </button>
-                {thinkingEnabled && selectedModel.effortLevels.length > 0 && (
-                  <select
-                    className="fw-select"
-                    aria-label="Thinking effort"
-                    value={thinkingEffort}
-                    onChange={(e) => onUpdateReasoning(true, e.target.value)}
-                  >
-                    {selectedModel.effortLevels.map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            )}
+            {!isNarrow && thinkingControl}
           </div>
 
           <div className="fw-composer-right">
-            {tokenMeter && <span className="fw-small fw-muted fw-tabular">{tokenMeter}</span>}
+            {isNarrow && reviewControl}
+            {isNarrow && thinkingControl}
+            {!isNarrow && tokenMeter && (
+              <span className="fw-small fw-muted fw-tabular">{tokenMeter}</span>
+            )}
 
             <button
               type="button"
-              className="fw-icon-btn"
+              className="fw-icon-btn fw-composer-attach-btn"
               title="Attach HAR, OpenAPI, JTL, CSV, or Groovy file"
               aria-label="Attach file"
               disabled={!runtimeReady}
