@@ -44,6 +44,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   const [draftTitle, setDraftTitle] = useState('');
   const [openMenu, setOpenMenu] = useState<{ item: SessionSummary; top: number; left: number } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setOpenMenu(null);
@@ -51,6 +52,9 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
 
   useEffect(() => {
     if (!openMenu) return;
+    const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    firstItem?.focus();
+
     const onDocMouseDown = (e: MouseEvent) => {
       const target = e.target as Element | null;
       if (
@@ -64,7 +68,9 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setOpenMenu(null);
+        triggerRef.current?.focus();
       }
     };
     window.addEventListener('mousedown', onDocMouseDown);
@@ -74,6 +80,29 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [openMenu]);
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+    );
+    if (items.length === 0) return;
+    const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(currentIdx + 1) % items.length].focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(currentIdx - 1 + items.length) % items.length].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    } else if (e.key === 'Tab') {
+      setOpenMenu(null);
+    }
+  };
 
   const commitRename = (id: string) => {
     const trimmed = draftTitle.trim();
@@ -273,6 +302,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                               rect.bottom + estimatedHeight + 8 > window.innerHeight
                                 ? Math.max(8, rect.top - estimatedHeight - 4)
                                 : rect.bottom + 4;
+                            triggerRef.current = e.currentTarget;
                             setOpenMenu({ item, top, left });
                           }}
                         >
@@ -302,6 +332,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
             zIndex: 80,
           }}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={handleMenuKeyDown}
         >
           {tab === 'trash' ? (
             <>
