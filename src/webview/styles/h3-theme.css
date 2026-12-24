@@ -1495,6 +1495,7 @@ select:focus-visible,
   align-items: center;
   justify-content: space-between;
   flex-wrap: nowrap;
+  min-width: 0;
   gap: 6px;
   padding-top: 4px;
   border-top: 1px solid var(--fw-border);
@@ -1517,6 +1518,7 @@ select:focus-visible,
 .fw-composer-right {
   flex: 0 0 auto;
   flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .fw-thinking-controls {
@@ -1524,6 +1526,7 @@ select:focus-visible,
   flex: 0 0 auto;
   align-items: center;
   gap: 4px;
+  min-width: 0;
 }
 
 .fw-attachment-remove-btn {
@@ -1574,7 +1577,7 @@ select:focus-visible,
 
   .fw-composer-review-select {
     flex: 0 1 auto;
-    min-width: 0;
+    min-width: 56px;
     max-width: 96px;
   }
 

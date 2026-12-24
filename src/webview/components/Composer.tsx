@@ -628,8 +628,9 @@ export const Composer: React.FC<ComposerProps> = ({
                     className="fw-btn fw-btn-sm"
                     onClick={submit}
                     title="Send after this reply"
+                    aria-label="Queue message"
                   >
-                    Queue
+                    {isNarrow ? <SendIcon size={11} /> : 'Queue'}
                   </button>
                 )}
                 <button
@@ -637,9 +638,10 @@ export const Composer: React.FC<ComposerProps> = ({
                   className="fw-btn fw-btn-danger fw-btn-sm"
                   onClick={onStop}
                   title="Stop generation"
+                  aria-label="Stop"
                 >
                   <StopIcon size={11} />
-                  <span>Stop</span>
+                  {!isNarrow && <span>Stop</span>}
                 </button>
               </>
             ) : (
