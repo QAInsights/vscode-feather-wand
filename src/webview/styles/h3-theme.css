@@ -414,6 +414,10 @@ select:focus-visible,
   cursor: pointer;
 }
 
+.fw-header-menu .fw-menu-item {
+  gap: 0;
+}
+
 .fw-menu-item:hover {
   background: var(--fw-bg-hover);
 }
@@ -599,13 +603,6 @@ select:focus-visible,
   gap: 2px;
 }
 
-.fw-header-divider {
-  width: 1px;
-  height: 16px;
-  background: var(--fw-border);
-  margin: 0 4px;
-}
-
 .fw-model-btn {
   display: inline-flex;
   flex: 0 1 auto;
@@ -646,8 +643,8 @@ select:focus-visible,
   }
 }
 
-@media (max-width: 780px) {
-  .fw-header-divider {
+@media (max-width: 480px) {
+  .fw-brand-name {
     display: none;
   }
 }
