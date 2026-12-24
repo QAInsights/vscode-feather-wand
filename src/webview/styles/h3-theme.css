@@ -1685,6 +1685,7 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
 }
 
 .fw-settings-page-content {
+  box-sizing: border-box;
   width: 100%;
   max-width: 760px;
   padding: 0 24px 24px;
@@ -1701,8 +1702,10 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
 }
 
 .fw-settings-page-footer-inner {
+  box-sizing: border-box;
   display: flex;
-  max-width: 760px;
+  width: 100%;
+  max-width: 712px;
   justify-content: flex-end;
   gap: 8px;
   margin: 0;
