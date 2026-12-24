@@ -523,25 +523,19 @@ select:focus-visible,
 }
 
 .fw-session-actions {
-  display: none;
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
+  display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 2px 2px 2px 8px;
-  border-radius: var(--fw-radius-sm);
-  background: var(--fw-bg-hover);
-}
-
-.fw-session-item.active .fw-session-actions {
-  background: var(--fw-bg-active);
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease;
 }
 
 .fw-session-item:hover .fw-session-actions,
-.fw-session-item:focus-within .fw-session-actions {
-  display: flex;
+.fw-session-item:focus-within .fw-session-actions,
+.fw-session-item.menu-open .fw-session-actions {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .fw-header-tools {
