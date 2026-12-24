@@ -192,6 +192,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
+                disabled={!runtimeReady || smokeRunning}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRunSmoke();
+                }}
+              >
+                <PlayIcon size={12} />
+                <span>{smokeRunning ? 'Running smoke test...' : 'Run smoke test'}</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
                 disabled={!runtimeReady}
                 onClick={() => {
                   setMenuOpen(false);
