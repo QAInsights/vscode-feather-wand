@@ -50,41 +50,27 @@ const STARTERS = [
 
 export const WelcomeView: React.FC<WelcomeViewProps> = ({
   runtime,
-  modelDisplayName,
   bootstrapping,
   onStarter,
   onBootstrap,
   onSelectJMeterHome,
   onOpenRuntime,
 }) => {
-  const ready = runtime?.ready ?? false;
-
   return (
     <div className="fw-welcome">
-      <div className="fw-welcome-mark">
-        <FeatherWandIcon size={40} />
+      <div className="fw-welcome-head">
+        <div className="fw-welcome-mark">
+          <FeatherWandIcon size={24} />
+        </div>
+        <h1>Feather Wand</h1>
       </div>
-      <h1>Feather Wand Agent View</h1>
-      <p>
-        Build, debug, correlate, and smoke-test Apache JMeter test plans with live diff previews and headless execution inside VS Code.
-      </p>
-
-      <div className="fw-pill-row">
-        <span className="fw-badge fw-badge-info">{modelDisplayName || 'Feather Wand Free'}</span>
-        {runtime ? (
-          <span className={`fw-badge ${ready ? 'fw-badge-success' : 'fw-badge-warn'}`}>
-            {ready ? `JMeter ${runtime.jmeterSource} · Java ${runtime.javaVersion}` : 'Runtime setup needed'}
-          </span>
-        ) : (
-          <span className="fw-badge">Checking runtime...</span>
-        )}
-      </div>
+      <p>Describe the test plan you want to build, inspect, or run.</p>
 
       {runtime && !runtime.ready && (
         <div className="fw-setup-card" role="region" aria-label="JMeter runtime setup required">
           <div className="fw-card-title">
             <AlertTriangleIcon size={14} />
-            <span>Set up Apache JMeter runtime</span>
+            <span>JMeter runtime setup required</span>
           </div>
           <div className="fw-small">
             {runtime.issues.join(' ')}
@@ -97,7 +83,7 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
               onClick={onBootstrap}
             >
               <DownloadIcon size={13} />
-              <span>{bootstrapping ? 'Bootstrapping...' : 'Bootstrap JMeter 5.6.3'}</span>
+              <span>{bootstrapping ? 'Installing...' : 'Install JMeter 5.6.3'}</span>
             </button>
             <button type="button" className="fw-btn" onClick={onSelectJMeterHome}>
               <FolderIcon size={13} />
@@ -110,21 +96,21 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
         </div>
       )}
 
-      <div className="fw-starter-grid">
+      <div className="fw-starter-list">
         {STARTERS.map((starter) => {
           const Icon = starter.icon;
           return (
             <button
               key={starter.title}
               type="button"
-              className="fw-starter-card"
+              className="fw-starter-row"
               onClick={() => onStarter(starter.prompt)}
             >
-              <div className="fw-starter-title">
+              <span className="fw-starter-title">
                 <Icon size={13} />
                 <span>{starter.title}</span>
-              </div>
-              <div className="fw-starter-desc">{starter.desc}</div>
+              </span>
+              <span className="fw-starter-desc">{starter.desc}</span>
             </button>
           );
         })}

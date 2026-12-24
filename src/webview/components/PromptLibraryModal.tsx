@@ -124,7 +124,6 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
         <div className="fw-modal-header">
           <div className="fw-modal-title">
             <span>Prompt Library</span>
-            <span className="fw-small fw-muted">Saved in ~/.jmeter-ai/prompts.json</span>
           </div>
           <div className="fw-header-group">
             {!editorOpen && (
@@ -204,12 +203,11 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
                 />
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', overflowY: 'auto' }}>
+              <div className="fw-list" style={{ overflowY: 'auto' }}>
                 {filtered.map((p) => (
                   <div
                     key={p.name}
-                    className="fw-card"
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}
+                    className="fw-list-row"
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

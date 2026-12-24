@@ -31,13 +31,17 @@
   --fw-info-soft: color-mix(in srgb, var(--fw-info) 16%, transparent);
 
   --fw-code-bg: var(--vscode-textCodeBlock-background, rgba(15, 23, 42, 0.45));
+  --fw-input-border: var(--vscode-input-border, var(--fw-border));
+  --fw-menu-bg: var(--vscode-menu-background, var(--fw-bg-surface));
+  --fw-shadow-sm: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+  --fw-shadow-md: 0 8px 24px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.44));
   --fw-font: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
   --fw-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 
-  --fw-radius-sm: 6px;
-  --fw-radius-md: 10px;
-  --fw-radius-lg: 14px;
-  --fw-radius-pill: 999px;
+  --fw-radius-sm: 3px;
+  --fw-radius-md: 4px;
+  --fw-radius-lg: 6px;
+  --fw-radius-pill: 3px;
 }
 
 /* Host-neutral presets for IntelliJ JCEF (Darcula / Light) and standalone preview */
@@ -148,8 +152,8 @@ select:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 42px;
-  padding: 0 10px;
+  height: 35px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--fw-border);
   background: var(--fw-bg-elevated);
   flex-shrink: 0;
@@ -158,16 +162,16 @@ select:focus-visible,
 .fw-header-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
 .fw-brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12.5px;
   white-space: nowrap;
 }
 
@@ -175,26 +179,17 @@ select:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-}
-
-.fw-version-pill {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: var(--fw-radius-pill);
-  border: 1px solid var(--fw-border);
-  color: var(--fw-fg-muted);
-  font-family: var(--fw-mono);
+  width: 20px;
+  height: 20px;
+  border-radius: var(--fw-radius-sm);
 }
 
 .fw-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: 1px solid transparent;
   border-radius: var(--fw-radius-sm);
   background: transparent;
@@ -223,8 +218,8 @@ select:focus-visible,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 28px;
+  gap: 5px;
+  height: 26px;
   padding: 0 10px;
   border: 1px solid var(--fw-border);
   border-radius: var(--fw-radius-sm);
@@ -277,28 +272,28 @@ select:focus-visible,
 .fw-btn-sm {
   height: 24px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
 /* Segmented controls */
 .fw-segmented {
   display: inline-flex;
   align-items: center;
-  padding: 2px;
+  padding: 1px;
   border-radius: var(--fw-radius-sm);
   border: 1px solid var(--fw-border);
   background: var(--fw-bg-input);
-  gap: 2px;
+  gap: 1px;
 }
 
 .fw-segmented-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 22px;
-  padding: 0 9px;
+  height: 20px;
+  padding: 0 8px;
   border: none;
-  border-radius: 4px;
+  border-radius: 2px;
   background: transparent;
   color: var(--fw-fg-muted);
   font-size: 11.5px;
@@ -325,15 +320,28 @@ select:focus-visible,
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  min-width: 210px;
-  max-height: calc(100vh - 54px);
+  min-width: 216px;
+  max-height: calc(100vh - 48px);
   overflow-y: auto;
   padding: 4px;
   border-radius: var(--fw-radius-md);
   border: 1px solid var(--fw-border-strong);
-  background: var(--fw-bg-surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  background: var(--fw-menu-bg);
+  box-shadow: var(--fw-shadow-sm);
   z-index: 40;
+}
+
+.fw-menu-section {
+  padding: 5px 9px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fw-fg-muted);
+}
+
+.fw-menu-footer {
+  padding: 5px 9px 3px;
+  font-size: 11px;
+  color: var(--fw-fg-muted);
 }
 
 .fw-menu-item {
@@ -341,7 +349,7 @@ select:focus-visible,
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 6px 9px;
+  padding: 5px 9px;
   border: none;
   border-radius: var(--fw-radius-sm);
   background: transparent;
@@ -355,10 +363,35 @@ select:focus-visible,
   background: var(--fw-bg-hover);
 }
 
+.fw-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .fw-menu-sep {
   height: 1px;
   margin: 4px 6px;
   background: var(--fw-border);
+}
+
+/* Flat list rows (replaces nested card inception in Settings / Prompts) */
+.fw-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--fw-border);
+}
+
+.fw-list-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--fw-border);
+}
+
+.fw-list-row:hover {
+  background: var(--fw-bg-hover);
 }
 
 /* Left Chats sidebar */
@@ -555,9 +588,7 @@ select:focus-visible,
 }
 
 @media (max-width: 780px) {
-  .fw-header-tools,
-  .fw-header-divider,
-  .fw-version-pill {
+  .fw-header-divider {
     display: none;
   }
 }
@@ -611,51 +642,50 @@ select:focus-visible,
   gap: 16px;
 }
 
-/* Welcome view */
+/* Welcome view — flat, left-aligned VS Code empty state */
 .fw-welcome {
-  max-width: 680px;
-  margin: 28px auto;
+  max-width: 560px;
+  margin: 36px auto 24px;
   padding: 0 16px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 12px;
+}
+
+.fw-welcome-head {
+  display: flex;
   align-items: center;
-  text-align: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .fw-welcome-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .fw-welcome h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .fw-welcome p {
   margin: 0;
   color: var(--fw-fg-muted);
-  max-width: 500px;
-}
-
-.fw-pill-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
+  font-size: 12.5px;
 }
 
 .fw-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
+  padding: 1px 6px;
   border-radius: var(--fw-radius-pill);
   font-size: 11px;
   font-weight: 500;
@@ -689,62 +719,73 @@ select:focus-visible,
   color: var(--fw-info);
 }
 
-.fw-starter-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-  margin-top: 6px;
-  text-align: left;
-}
-
-@media (max-width: 560px) {
-  .fw-starter-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.fw-starter-card {
+.fw-starter-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border-radius: var(--fw-radius-md);
-  border: 1px solid var(--fw-border);
-  background: var(--fw-bg-surface);
-  text-align: left;
-  cursor: pointer;
+  width: 100%;
+  margin-top: 6px;
+  border-top: 1px solid var(--fw-border);
 }
 
-.fw-starter-card:hover {
-  border-color: var(--fw-border-strong);
+.fw-starter-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 8px;
+  border: none;
+  border-bottom: 1px solid var(--fw-border);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--fw-fg);
+}
+
+.fw-starter-row:hover {
   background: var(--fw-bg-hover);
 }
 
 .fw-starter-title {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 600;
+  gap: 7px;
+  font-weight: 500;
   font-size: 12.5px;
   color: var(--fw-fg);
+  white-space: nowrap;
 }
 
 .fw-starter-desc {
   font-size: 11.5px;
   color: var(--fw-fg-muted);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .fw-starter-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .fw-starter-desc {
+    text-align: left;
+    white-space: normal;
+  }
 }
 
 .fw-setup-card {
   width: 100%;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border-radius: var(--fw-radius-md);
   border: 1px solid color-mix(in srgb, var(--fw-warn) 42%, transparent);
   background: var(--fw-warn-soft);
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .fw-setup-card-actions {
@@ -753,14 +794,15 @@ select:focus-visible,
   gap: 8px;
 }
 
-/* Messages */
+/* Messages — native VS Code Chat full-width prompt blocks */
 .fw-msg-user {
-  align-self: flex-end;
-  max-width: 82%;
-  padding: 9px 13px;
-  border-radius: 14px 14px 4px 14px;
-  background: var(--fw-accent-soft);
-  border: 1px solid color-mix(in srgb, var(--fw-link) 30%, transparent);
+  align-self: stretch;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--fw-radius-md);
+  background: var(--fw-bg-elevated);
+  border: 1px solid var(--fw-border);
+  border-left: 2px solid var(--fw-focus);
   color: var(--fw-fg);
   white-space: pre-wrap;
   word-break: break-word;
@@ -1384,7 +1426,7 @@ select:focus-visible,
   border-radius: var(--fw-radius-lg);
   border: 1px solid var(--fw-border-strong);
   background: var(--fw-bg-elevated);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--fw-shadow-md);
   overflow: hidden;
 }
 
@@ -1530,16 +1572,16 @@ select:focus-visible,
 }
 
 .fw-cat-plan { color: var(--fw-link); }
-.fw-cat-thread-group { color: #38bdf8; }
-.fw-cat-sampler { color: #22c55e; }
-.fw-cat-controller { color: #a78bfa; }
-.fw-cat-assertion { color: #f59e0b; }
-.fw-cat-timer { color: #fb923c; }
-.fw-cat-pre-processor { color: #2dd4bf; }
-.fw-cat-post-processor { color: #e879f9; }
-.fw-cat-config { color: #94a3b8; }
-.fw-cat-listener { color: #60a5fa; }
-.fw-cat-script { color: #facc15; }
+.fw-cat-thread-group { color: var(--vscode-symbolIcon-moduleForeground, #38bdf8); }
+.fw-cat-sampler { color: var(--vscode-symbolIcon-methodForeground, #22c55e); }
+.fw-cat-controller { color: var(--vscode-symbolIcon-classForeground, #a78bfa); }
+.fw-cat-assertion { color: var(--vscode-editorWarning-foreground, #f59e0b); }
+.fw-cat-timer { color: var(--vscode-symbolIcon-numberForeground, #fb923c); }
+.fw-cat-pre-processor { color: var(--vscode-symbolIcon-interfaceForeground, #2dd4bf); }
+.fw-cat-post-processor { color: var(--vscode-symbolIcon-propertyForeground, #e879f9); }
+.fw-cat-config { color: var(--fw-fg-muted); }
+.fw-cat-listener { color: var(--vscode-symbolIcon-eventForeground, #60a5fa); }
+.fw-cat-script { color: var(--vscode-symbolIcon-functionForeground, #facc15); }
 .fw-cat-other { color: var(--fw-fg-muted); }
 
 /* Responsive collapse hint */
