@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { WorkloadResult } from '../../daemon/types';
+import { formatDuration } from '../lib/formatDuration';
 import { workloadShape } from '../lib/workloadShape';
 import { CheckIcon, CopyIcon, SlidersIcon } from './Icons';
 import { Modal } from './Modal';
@@ -67,27 +68,24 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
 
   return (
     <Modal
-      title="Workload Designer"
+      title="Workload designer"
       icon={<SlidersIcon size={15} />}
       onClose={onClose}
       size="lg"
       footer={
-        <>
-          <span className="fw-small fw-muted">Uses the same WorkloadCalculator engine as JMeter.</span>
-          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </>
+        <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
+          Close
+        </button>
       }
     >
       <form className="fw-modal-form" onSubmit={handleCalculate}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+        <div className="fw-workload-form">
           <div className="fw-field">
             <label htmlFor="fw-wl-users">Virtual users</label>
             <input id="fw-wl-users" className="fw-input" value={users} onChange={(e) => setUsers(e.target.value)} placeholder="100" />
           </div>
           <div className="fw-field">
-            <label htmlFor="fw-wl-rps">Target / cap RPS (optional)</label>
+            <label htmlFor="fw-wl-rps">Requests per second (optional)</label>
             <input id="fw-wl-rps" className="fw-input" value={rps} onChange={(e) => setRps(e.target.value)} placeholder="e.g. 50" />
           </div>
           <div className="fw-field">
@@ -99,64 +97,57 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
             <input id="fw-wl-ramp" className="fw-input" value={ramp} onChange={(e) => setRamp(e.target.value)} placeholder="2m" />
           </div>
           <div className="fw-field">
-            <label htmlFor="fw-wl-hold">Hold duration</label>
+            <label htmlFor="fw-wl-hold">Hold for</label>
             <input id="fw-wl-hold" className="fw-input" value={hold} onChange={(e) => setHold(e.target.value)} placeholder="10m" />
           </div>
-          <div className="fw-field" style={{ justifyContent: 'flex-end' }}>
+          <div className="fw-workload-submit">
             <button type="submit" className="fw-btn fw-btn-primary" disabled={calculating}>
-              {calculating ? 'Calculating...' : 'Calculate'}
+              {calculating ? 'Calculating…' : 'Calculate'}
             </button>
           </div>
         </div>
 
         {result && (
           <>
-            <div className="fw-kpi-grid">
-              <div className="fw-kpi">
-                <div className="fw-kpi-label">Threads</div>
-                <div className="fw-kpi-val">{result.threads}</div>
+            <div className="fw-kpi-row">
+              <div className="fw-kpi-item">
+                <div className="fw-kpi-item-label">Threads</div>
+                <div className="fw-kpi-item-value">{result.threads}</div>
               </div>
-              <div className="fw-kpi">
-                <div className="fw-kpi-label">Ramp-up</div>
-                <div className="fw-kpi-val">{result.rampSeconds}s</div>
+              <div className="fw-kpi-item">
+                <div className="fw-kpi-item-label">Ramp-up</div>
+                <div className="fw-kpi-item-value">{formatDuration(result.rampSeconds)}</div>
               </div>
-              <div className="fw-kpi">
-                <div className="fw-kpi-label">Hold</div>
-                <div className="fw-kpi-val">{result.holdSeconds}s</div>
+              <div className="fw-kpi-item">
+                <div className="fw-kpi-item-label">Hold</div>
+                <div className="fw-kpi-item-value">{formatDuration(result.holdSeconds)}</div>
               </div>
-              <div className="fw-kpi">
-                <div className="fw-kpi-label">Generators</div>
-                <div className="fw-kpi-val">{result.agents}</div>
+              <div className="fw-kpi-item">
+                <div className="fw-kpi-item-label">Load generators</div>
+                <div className="fw-kpi-item-value">{result.agents}</div>
               </div>
             </div>
 
-            <div className="fw-review-node">
-              <div className="fw-small fw-muted" style={{ marginBottom: '4px', fontWeight: 600 }}>
-                Load shape preview
-              </div>
+            <div className="fw-workload-chart">
+              <div className="fw-workload-chart-heading">Load shape</div>
               <svg viewBox="0 0 320 90" width="100%" height="90" aria-label="Load shape chart">
                 <line x1="20" y1="74" x2="300" y2="74" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
-                <polygon
-                  points={shape.points}
-                  fill="var(--fw-link)"
-                  fillOpacity="0.18"
-                />
                 <polyline
                   points={shape.points}
                   fill="none"
                   stroke="var(--fw-link)"
                   strokeWidth="2"
                 />
-                <text x="20" y="86" fontSize="9" fill="var(--fw-fg-muted)">0s</text>
-                <text x={Math.round((rampSec / (shape.totalSec || 1)) * 280) + 20} y="13" fontSize="9" textAnchor="middle" fill="var(--fw-fg)">{result.threads} VU</text>
-                <text x="300" y="86" fontSize="9" textAnchor="end" fill="var(--fw-fg-muted)">{shape.totalSec}s</text>
+                <text x="20" y="86" fontSize="9" fill="var(--fw-fg-muted)">{formatDuration(0)}</text>
+                <text x={Math.round((rampSec / (shape.totalSec || 1)) * 280) + 20} y="13" fontSize="9" textAnchor="middle" fill="var(--fw-fg)">{result.threads} users</text>
+                <text x="300" y="86" fontSize="9" textAnchor="end" fill="var(--fw-fg-muted)">{formatDuration(shape.totalSec)}</text>
               </svg>
             </div>
 
             {displayCommand && (
-              <div className="fw-code-block" style={{ margin: 0 }}>
+              <div className="fw-code-block fw-workload-command">
                 <div className="fw-code-header">
-                  <span>JMeter CLI command{isWindows ? ' (PowerShell)' : ''}</span>
+                  <span>JMeter command{isWindows ? ' (PowerShell)' : ''}</span>
                   <button
                     type="button"
                     className="fw-btn fw-btn-ghost fw-btn-sm"
@@ -177,10 +168,23 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
             )}
 
             {result.warnings.length > 0 && (
-              <div className="fw-banner fw-banner-warn" style={{ borderRadius: 'var(--fw-radius-sm)', flexDirection: 'column', alignItems: 'flex-start', gap: '3px' }}>
-                {result.warnings.map((w) => (
-                  <div key={w} className="fw-small">{w}</div>
-                ))}
+              <div className="fw-banner fw-banner-warn fw-banner-stack fw-workload-warnings">
+                <ul className="fw-workload-list">
+                  {result.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {result.assumptions.length > 0 && (
+              <div className="fw-workload-assumptions">
+                <div className="fw-workload-assumptions-heading">Assumptions</div>
+                <ul className="fw-workload-list">
+                  {result.assumptions.map((assumption) => (
+                    <li key={assumption}>{assumption}</li>
+                  ))}
+                </ul>
               </div>
             )}
           </>

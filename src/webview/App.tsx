@@ -50,6 +50,7 @@ import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
 import { splitNextSuggestions } from './lib/transcript';
 import { buildElementNames } from './lib/toolLabels';
+import { preflightSeverityLabel, preflightSummaryLabel } from './lib/preflight';
 import type {
   ChatMode,
   PendingAttachment,
@@ -140,6 +141,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [busy, setBusy] = useState(false);
   const [smokeRunning, setSmokeRunning] = useState(false);
   const [preflightFindings, setPreflightFindings] = useState<PreflightFinding[] | null>(null);
+  const [preflightRunning, setPreflightRunning] = useState(false);
 
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
@@ -729,6 +731,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         }
         case 'preflightResult':
+          setPreflightRunning(false);
           setPreflightFindings((msg.findings as PreflightFinding[]) ?? []);
           break;
         case 'spendUpdated':
@@ -817,6 +820,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           restoreQueuedMessage();
           setWorkloadCalculating(false);
           setCorrelationScanning(false);
+          setPreflightRunning(false);
           setConnectorTesting(false);
           setProviderTesting(false);
           setQuickRepliesLoading(false);
@@ -1081,6 +1085,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           recordingSamples={recordStatus?.sampleCount ?? 0}
           runtimeReady={runtimeReady}
           canExportChat={entries.length > 0}
+          preflightRunning={preflightRunning}
           onToggleSidebar={() => {
             const panes = togglePane({ sidebarOpen, peekOpen }, 'sidebar', isNarrow);
             setSidebarOpen(panes.sidebarOpen);
@@ -1111,7 +1116,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           onExportCurrentChat={(format) => {
             post({ type: 'exportSession', id: sessions?.activeSessionId ?? '', format });
           }}
-          onRunPreflight={() => post({ type: 'runPreflight' })}
+          onRunPreflight={() => {
+            setPreflightRunning(true);
+            post({ type: 'runPreflight' });
+          }}
           onCopyMcpConfig={() => post({ type: 'copyMcpConfig' })}
         />
 
@@ -1157,10 +1165,13 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               </div>
             )}
 
-            {preflightFindings && (
-              <div className="fw-banner fw-banner-warn fw-banner-stack">
-                <div className="fw-banner-row">
-                  <strong>Preflight findings ({preflightFindings.length})</strong>
+            {preflightRunning ? (
+              <div className="fw-banner">Checking the test plan…</div>
+            ) : (
+              preflightFindings &&
+              (preflightFindings.length === 0 ? (
+                <div className="fw-banner fw-banner-row">
+                  <span>Preflight check found no problems.</span>
                   <button
                     type="button"
                     className="fw-icon-btn"
@@ -1170,16 +1181,51 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                     <CloseIcon size={12} />
                   </button>
                 </div>
-                {preflightFindings.length === 0 ? (
-                  <div className="fw-small">No issues detected.</div>
-                ) : (
-                  preflightFindings.slice(0, 6).map((f, i) => (
-                    <div key={`${f.title}-${i}`} className="fw-small">
-                      <strong>{f.severity}:</strong> {f.title}: {f.detail}
+              ) : (
+                <div
+                className="fw-banner fw-banner-warn fw-banner-stack fw-preflight-banner"
+                role="region"
+                aria-label="Preflight findings"
+                tabIndex={0}
+              >
+                  <div className="fw-banner-row">
+                    <strong>{preflightSummaryLabel(preflightFindings.length)}</strong>
+                    <button
+                      type="button"
+                      className="fw-icon-btn"
+                      aria-label="Dismiss preflight"
+                      onClick={() => setPreflightFindings(null)}
+                    >
+                      <CloseIcon size={12} />
+                    </button>
+                  </div>
+                  {preflightFindings.slice(0, 6).map((finding, index) => {
+                    const severityLabel = preflightSeverityLabel(finding.severity);
+                    return (
+                      <div key={`${finding.title}-${index}`} className="fw-preflight-item">
+                        <div className="fw-preflight-item-line">
+                          <strong>{finding.title}</strong> {finding.detail}
+                          {severityLabel && (
+                            <span className="fw-small fw-muted fw-preflight-severity">
+                              {severityLabel}
+                            </span>
+                          )}
+                        </div>
+                        {finding.elementPath && (
+                          <div className="fw-small fw-muted fw-preflight-path">
+                            {finding.elementPath}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {preflightFindings.length > 6 && (
+                    <div className="fw-small fw-muted">
+                      and {preflightFindings.length - 6} more
                     </div>
-                  ))
-                )}
-              </div>
+                  )}
+                </div>
+              ))
             )}
 
             <div className="fw-transcript">
