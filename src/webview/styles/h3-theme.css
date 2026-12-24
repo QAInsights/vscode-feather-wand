@@ -2233,7 +2233,18 @@ textarea.fw-input {
 
 .fw-record-footer-row {
   justify-content: space-between;
+  flex-wrap: wrap;
   margin-top: 4px;
+}
+
+.fw-record-footer-row .fw-btn {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.fw-record-footer-row .fw-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fw-record-step-row {
