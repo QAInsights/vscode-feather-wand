@@ -98,6 +98,9 @@ export const Composer: React.FC<ComposerProps> = ({
   const [caret, setCaret] = useState(0);
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 520px)').matches,
+  );
   const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
   const [atPopoverMaxHeight, setAtPopoverMaxHeight] = useState(240);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
@@ -114,6 +117,15 @@ export const Composer: React.FC<ComposerProps> = ({
   const autoFocusedRef = useRef(false);
   const mentionQuery = useMemo(() => findMentionQuery(text, caret), [text, caret]);
   const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
+  const atPopoverHeight = Math.max(48, Math.floor(atPopoverMaxHeight / 16) * 16);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 520px)');
+    const update = () => setIsNarrow(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     if (runtimeReady && !autoFocusedRef.current) {
@@ -412,10 +424,9 @@ export const Composer: React.FC<ComposerProps> = ({
         {mentionMenuOpen && (
           <div
             id="fw-at-popover"
-            className="fw-at-popover"
+            className={`fw-at-popover fw-at-popover-size-${atPopoverHeight}`}
             role="listbox"
             aria-label="Slash and @ commands"
-            style={{ maxHeight: atPopoverMaxHeight }}
           >
             {visibleAtMatches.map((item, index) => (
               <button
@@ -442,8 +453,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 <span>{att.fileName}</span>
                 <button
                   type="button"
-                  className="fw-icon-btn"
-                  style={{ width: '16px', height: '16px' }}
+                  className="fw-icon-btn fw-attachment-remove-btn"
                   aria-label={`Remove ${att.fileName}`}
                   onClick={() => onRemoveAttachment(att.id)}
                 >
@@ -495,7 +505,7 @@ export const Composer: React.FC<ComposerProps> = ({
             }
             placeholder={
               !runtimeReady
-                ? 'Set up Apache JMeter runtime to start...'
+                ? 'Set up JMeter to start'
                 : suggestion
                   ? ''
                   : 'Ask Feather Wand. Type @ for commands.'
@@ -534,8 +544,8 @@ export const Composer: React.FC<ComposerProps> = ({
                 value={reviewMode}
                 onChange={(e) => onReviewModeChange(e.target.value as ReviewMode)}
               >
-                <option value="review">Review edits</option>
-                <option value="auto-edits">Auto-accept edits</option>
+                <option value="review">{isNarrow ? 'Review' : 'Review edits'}</option>
+                <option value="auto-edits">{isNarrow ? 'Auto edits' : 'Auto-accept edits'}</option>
                 <option value="full-auto">Full auto</option>
               </select>
             )}
@@ -548,20 +558,22 @@ export const Composer: React.FC<ComposerProps> = ({
               title="Select AI model or connect a provider"
             >
               <ProviderLogo provider={selectedModel?.provider ?? 'free'} />
-              <span>{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
+              <span className="fw-model-btn-label">{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
               <ChevronDownIcon size={11} />
             </button>
 
             {selectedModel?.thinking && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <div className="fw-thinking-controls">
                 <button
                   type="button"
                   className={`fw-btn fw-btn-sm ${thinkingEnabled ? 'fw-badge-info' : ''}`}
                   title="Toggle reasoning / extended thinking"
+                  aria-label="Thinking"
+                  aria-pressed={thinkingEnabled}
                   onClick={() => onUpdateReasoning(!thinkingEnabled, thinkingEffort)}
                 >
                   <BrainIcon size={11} />
-                  <span>Think</span>
+                  <span className="fw-thinking-label">{isNarrow ? '' : 'Think'}</span>
                 </button>
                 {thinkingEnabled && selectedModel.effortLevels.length > 0 && (
                   <select
