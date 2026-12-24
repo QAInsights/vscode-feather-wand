@@ -250,6 +250,17 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     [modelsResponse, selectedModelId],
   );
 
+  const planNames = useMemo(() => {
+    const names = new Map<string, string>();
+    const visit = (node: PlanSnapshot['root']) => {
+      if (node.id) names.set(node.id, node.name || node.type);
+      node.children.forEach(visit);
+    };
+    if (plan?.root) visit(plan.root);
+    return names;
+  }, [plan]);
+  const resolveElementName = useCallback((id: string) => planNames.get(id), [planNames]);
+
   const lastSuggestion = useMemo(() => {
     for (let i = entries.length - 1; i >= 0; i--) {
       if (entries[i].role === 'assistant' && !entries[i].streaming) {
@@ -1176,6 +1187,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 <TranscriptView
                   entries={entries}
                   quickReplies={quickReplies}
+                  resolveName={resolveElementName}
                   onCopy={(text) => post({ type: 'copyText', text })}
                   onRetry={handleRetry}
                   onQuickReply={(message) => {
