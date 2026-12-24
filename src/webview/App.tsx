@@ -39,7 +39,7 @@ import { ProvidersSettings } from './components/settings/ProvidersSettings';
 import { QuickRepliesSettings } from './components/settings/QuickRepliesSettings';
 import { SettingsView } from './components/settings/SettingsView';
 import { SpendingSettings } from './components/settings/SpendingSettings';
-import type { SettingsSection } from './components/settings/sections';
+import { SETTINGS_SECTIONS, type SettingsSection } from './components/settings/sections';
 import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
@@ -104,6 +104,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [statusMessage, setStatusMessage] = useState('');
   const [bannerError, setBannerError] = useState('');
   const [runtime, setRuntime] = useState<RuntimeStatus | null>(null);
+  const runtimeReadyRef = useRef(false);
+  const wasRuntimeReadyRef = useRef(false);
   const [plan, setPlan] = useState<PlanSnapshot | null>(null);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [elementDetails, setElementDetails] = useState<ElementDetails | null>(null);
@@ -179,13 +181,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     [activeBridge],
   );
 
-  const openSettings = useCallback(
-    (section: SettingsSection, opts?: { promptDraft?: { name: string; body: string } }) => {
-      setSettingsSection(section);
+  const loadSettingsSection = useCallback(
+    (section: SettingsSection) => {
       switch (section) {
-        case 'providers':
-          setProviderTestResult(null);
-          break;
         case 'connectors':
           setConnectorTestResult(null);
           setConnectorSaveError(null);
@@ -198,18 +196,41 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setQuickRepliesLoading(true);
           post({ type: 'getQuickReplies' });
           break;
-        case 'prompts':
-          setPromptInitialDraft(opts?.promptDraft ?? null);
-          setPromptSaveError(null);
-          break;
         case 'spending':
           post({ type: 'getSpend' });
-          break;
-        case 'jmeter':
           break;
       }
     },
     [post],
+  );
+
+  const openSettings = useCallback(
+    (section: SettingsSection, opts?: { promptDraft?: { name: string; body: string } }) => {
+      setSettingsSection(section);
+      switch (section) {
+        case 'providers':
+          setProviderTestResult(null);
+          break;
+        case 'quickReplies':
+          setQuickRepliesLoading(false);
+          break;
+        case 'prompts':
+          setPromptInitialDraft(opts?.promptDraft ?? null);
+          setPromptSaveError(null);
+          break;
+        case 'connectors':
+        case 'general':
+        case 'spending':
+        case 'jmeter':
+          break;
+      }
+
+      const sectionNeedsRuntime = SETTINGS_SECTIONS.find((entry) => entry.id === section)!.needsRuntime;
+      if (!sectionNeedsRuntime || runtimeReadyRef.current) {
+        loadSettingsSection(section);
+      }
+    },
+    [loadSettingsSection],
   );
 
   const closeSettings = useCallback(() => {
@@ -905,6 +926,15 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   };
 
   const runtimeReady = runtime?.ready ?? false;
+  runtimeReadyRef.current = runtimeReady;
+
+  useEffect(() => {
+    const becameReady = runtimeReady && !wasRuntimeReadyRef.current;
+    wasRuntimeReadyRef.current = runtimeReady;
+    if (!becameReady || settingsSection === null) return;
+    const sectionNeedsRuntime = SETTINGS_SECTIONS.find((entry) => entry.id === settingsSection)!.needsRuntime;
+    if (sectionNeedsRuntime) loadSettingsSection(settingsSection);
+  }, [runtimeReady, settingsSection, loadSettingsSection]);
 
   const settingsContent = (() => {
     switch (settingsSection) {
