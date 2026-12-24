@@ -75,6 +75,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const runMenuAction = (action: () => void) => {
+    menuTriggerRef.current?.focus();
+    setMenuOpen(false);
+    action();
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -175,6 +182,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <div className="fw-menu-wrap" ref={menuRef}>
           <button
+            ref={menuTriggerRef}
             type="button"
             className="fw-icon-btn"
             title="More actions"
@@ -193,10 +201,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady || smokeRunning}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onRunSmoke();
-                }}
+                onClick={() => runMenuAction(onRunSmoke)}
               >
                 <PlayIcon size={12} />
                 <span>{smokeRunning ? 'Running smoke test...' : 'Run smoke test'}</span>
@@ -206,10 +211,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenRecord();
-                }}
+                onClick={() => runMenuAction(onOpenRecord)}
               >
                 <RecordIcon size={13} />
                 <span>{recordingActive ? `Recording (${recordingSamples})...` : 'Record test plan...'}</span>
@@ -219,10 +221,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenWorkload();
-                }}
+                onClick={() => runMenuAction(onOpenWorkload)}
               >
                 <SlidersIcon size={13} />
                 <span>Workload designer...</span>
@@ -232,10 +231,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenCorrelation();
-                }}
+                onClick={() => runMenuAction(onOpenCorrelation)}
               >
                 <LinkIcon size={13} />
                 <span>Correlation finder...</span>
@@ -245,10 +241,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onRunPreflight();
-                }}
+                onClick={() => runMenuAction(onRunPreflight)}
               >
                 <ShieldCheckIcon size={13} />
                 <span>Preflight check</span>
@@ -260,10 +253,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenProviders();
-                }}
+                onClick={() => runMenuAction(onOpenProviders)}
               >
                 <PlugIcon size={13} />
                 <span>AI providers...</span>
@@ -273,10 +263,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenConnectors();
-                }}
+                onClick={() => runMenuAction(onOpenConnectors)}
               >
                 <LinkIcon size={13} />
                 <span>Connectors...</span>
@@ -286,10 +273,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenSettings();
-                }}
+                onClick={() => runMenuAction(onOpenSettings)}
               >
                 <WrenchIcon size={13} />
                 <span>Settings...</span>
@@ -299,10 +283,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenQuickReplies();
-                }}
+                onClick={() => runMenuAction(onOpenQuickReplies)}
               >
                 <SlidersIcon size={13} />
                 <span>Quick replies...</span>
@@ -312,10 +293,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenPrompts();
-                }}
+                onClick={() => runMenuAction(onOpenPrompts)}
               >
                 <PlusIcon size={13} />
                 <span>Prompt library...</span>
@@ -325,10 +303,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenSpend();
-                }}
+                onClick={() => runMenuAction(onOpenSpend)}
               >
                 <DollarIcon size={13} />
                 <span>Spend limits...</span>
@@ -337,10 +312,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenRuntime();
-                }}
+                onClick={() => runMenuAction(onOpenRuntime)}
               >
                 <WrenchIcon size={13} />
                 <span>JMeter runtime...</span>
@@ -353,10 +325,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onExportCurrentChat('md');
-                }}
+                onClick={() => runMenuAction(() => onExportCurrentChat('md'))}
               >
                 <DownloadIcon size={13} />
                 <span>Export chat (Markdown)</span>
@@ -366,10 +335,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onExportCurrentChat('html');
-                }}
+                onClick={() => runMenuAction(() => onExportCurrentChat('html'))}
               >
                 <DownloadIcon size={13} />
                 <span>Export chat (HTML)</span>
@@ -379,10 +345,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 className="fw-menu-item"
                 role="menuitem"
                 disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onCopyMcpConfig();
-                }}
+                onClick={() => runMenuAction(onCopyMcpConfig)}
               >
                 <CopyIcon size={13} />
                 <span>Copy MCP config</span>

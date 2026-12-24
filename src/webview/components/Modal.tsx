@@ -35,16 +35,14 @@ export const Modal: React.FC<ModalProps> = ({
   const pointerDownOnBackdropRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const returnFocusRef = useRef<HTMLElement | null>(
-    typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null,
-  );
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    const activeElement = document.activeElement;
+    returnFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null;
     openModalStack.push(dialog);
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
       if (openModalStack[openModalStack.length - 1] !== dialog) return;
@@ -84,7 +82,11 @@ export const Modal: React.FC<ModalProps> = ({
       if (stackIndex !== -1) openModalStack.splice(stackIndex, 1);
 
       const returnFocus = returnFocusRef.current;
-      if (returnFocus?.isConnected) returnFocus.focus();
+      const focusTarget =
+        returnFocus && returnFocus !== document.body && returnFocus.isConnected
+          ? returnFocus
+          : document.querySelector<HTMLElement>('.fw-textarea');
+      focusTarget?.focus();
     };
   }, []);
 
