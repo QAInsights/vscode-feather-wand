@@ -7,8 +7,8 @@ describe('composer height', () => {
   });
 
   it('clamps heights above the viewport maximum', () => {
-    expect(composerMaxHeight(800)).toBe(480);
-    expect(clampComposerHeight(600, 800)).toBe(480);
+    expect(composerMaxHeight(800)).toBe(400);
+    expect(clampComposerHeight(600, 800)).toBe(400);
   });
 
   it('rounds heights within the allowed range', () => {

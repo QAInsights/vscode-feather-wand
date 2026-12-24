@@ -90,9 +90,11 @@ export const Composer: React.FC<ComposerProps> = ({
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
   const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
+  const [atPopoverMaxHeight, setAtPopoverMaxHeight] = useState(240);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
   const suppressedQueryResetRef = useRef<string | null | undefined>(undefined);
   const resizeDragRef = useRef<{
     pointerId: number;
@@ -271,6 +273,24 @@ export const Composer: React.FC<ComposerProps> = ({
     document.getElementById(mentionOptionId(activeMention.cmd))?.scrollIntoView?.({ block: 'nearest' });
   }, [activeMention, mentionMenuOpen]);
 
+  useLayoutEffect(() => {
+    if (!mentionMenuOpen) return;
+
+    const updatePopoverMaxHeight = () => {
+      const composer = composerRef.current;
+      if (!composer) return;
+      const center = composer.closest<HTMLElement>('.fw-center');
+      const composerTop = composer.getBoundingClientRect().top;
+      const centerTop = center?.getBoundingClientRect().top ?? 0;
+      const available = composerTop - centerTop - 12;
+      setAtPopoverMaxHeight(Math.max(96, Math.min(240, available)));
+    };
+
+    updatePopoverMaxHeight();
+    window.addEventListener('resize', updatePopoverMaxHeight);
+    return () => window.removeEventListener('resize', updatePopoverMaxHeight);
+  }, [mentionMenuOpen, height, measuredHeight]);
+
   const submit = () => {
     const trimmed = text.trim();
     if (!trimmed || busy || !runtimeReady) return;
@@ -344,7 +364,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   return (
     <div className="fw-composer-wrap">
-      <div className="fw-composer">
+      <div className="fw-composer" ref={composerRef}>
         <div
           className={`fw-composer-resize ${isResizing ? 'is-dragging' : ''}`}
           role="separator"
@@ -368,6 +388,7 @@ export const Composer: React.FC<ComposerProps> = ({
             className="fw-at-popover"
             role="listbox"
             aria-label="Slash and @ commands"
+            style={{ maxHeight: atPopoverMaxHeight }}
           >
             {visibleAtMatches.map((item, index) => (
               <button
