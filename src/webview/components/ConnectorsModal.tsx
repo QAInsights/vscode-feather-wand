@@ -185,7 +185,6 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
           <div className="fw-modal-title">
             <PlugIcon size={15} />
             <span>Connectors</span>
-            <span className="fw-small fw-muted">External MCP systems for Agent mode</span>
           </div>
           <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
             <CloseIcon size={14} />
@@ -218,7 +217,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                     </div>
                   </div>
                   {saved && (
-                    <span className={`fw-badge ${saved.enabled ? 'fw-badge-success' : ''}`}>
+                    <span className="fw-small fw-muted">
                       {saved.enabled ? 'On' : 'Off'}
                     </span>
                   )}
@@ -241,7 +240,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                 onClick={() => setSelectedKey(c.id)}
               >
                 <span style={{ fontWeight: 500 }}>{c.name}</span>
-                <span className={`fw-badge ${c.enabled ? 'fw-badge-success' : ''}`}>
+                <span className="fw-small fw-muted">
                   {c.enabled ? 'On' : 'Off'}
                 </span>
               </button>
@@ -334,7 +333,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                           [v.name]: e.target.value || (existingSaved?.secretKeys.includes(v.name) ? '__KEEP_SECRET__' : ''),
                         }))
                       }
-                      placeholder={isKeptSecret ? 'Saved in user.properties' : v.placeholder}
+                      placeholder={isKeptSecret ? 'Saved' : v.placeholder}
                     />
                   </label>
                 );

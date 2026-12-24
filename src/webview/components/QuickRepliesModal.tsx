@@ -116,7 +116,6 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
         <div className="fw-modal-header">
           <div className="fw-modal-title">
             <span>Quick Replies</span>
-            <span className="fw-small fw-muted">Up to 7 shortcuts below assistant replies</span>
           </div>
           <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
             <CloseIcon size={14} />

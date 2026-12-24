@@ -105,7 +105,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <FeatherWandIcon size={14} />
           </span>
           <span>Feather Wand</span>
-          {version && <span className="fw-version-pill">v{version}</span>}
         </div>
 
         <button
@@ -120,13 +119,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
 
       <div className="fw-header-group">
-        <div className="fw-header-tools" role="toolbar" aria-label="Feather Wand tools">
+        <div className="fw-header-tools" role="toolbar" aria-label="Primary actions">
           <button
             type="button"
-            className={`fw-btn fw-btn-sm ${recordingActive ? 'fw-badge-error' : 'fw-btn-ghost'}`}
+            className={`fw-btn fw-btn-sm ${recordingActive ? 'fw-badge-danger' : 'fw-btn-ghost'}`}
             disabled={!runtimeReady}
             onClick={onOpenRecord}
-            title={recordingActive ? `Recording active (${recordingSamples} captured)` : 'Record HTTP traffic (Manual Proxy or AI Browser)'}
+            title={recordingActive ? `Recording active (${recordingSamples} captured)` : 'Record HTTP traffic'}
           >
             <RecordIcon size={13} />
             <span className="fw-toolbar-label">
@@ -137,72 +136,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <button
             type="button"
             className="fw-btn fw-btn-ghost fw-btn-sm"
-            disabled={!runtimeReady}
-            onClick={onOpenWorkload}
-            title="Workload Designer"
+            disabled={!runtimeReady || smokeRunning}
+            onClick={onRunSmoke}
+            title="Run 1-user smoke test"
           >
-            <SlidersIcon size={13} />
-            <span className="fw-toolbar-label">Workload</span>
-          </button>
-
-          <button
-            type="button"
-            className="fw-btn fw-btn-ghost fw-btn-sm"
-            disabled={!runtimeReady}
-            onClick={onOpenCorrelation}
-            title="Correlation Finder"
-          >
-            <LinkIcon size={13} />
-            <span className="fw-toolbar-label">Correlate</span>
-          </button>
-
-          <button
-            type="button"
-            className="fw-btn fw-btn-ghost fw-btn-sm"
-            disabled={!runtimeReady}
-            onClick={onRunPreflight}
-            title="Run preflight check"
-          >
-            <ShieldCheckIcon size={13} />
-            <span className="fw-toolbar-label">Preflight</span>
-          </button>
-
-          <button
-            type="button"
-            className="fw-btn fw-btn-ghost fw-btn-sm"
-            disabled={!runtimeReady}
-            onClick={onOpenSpend}
-            title="Spend limits & usage"
-          >
-            <DollarIcon size={13} />
-            <span className="fw-toolbar-label">Spend</span>
-          </button>
-
-          <button
-            type="button"
-            className="fw-btn fw-btn-ghost fw-btn-sm"
-            onClick={onOpenProviders}
-            title="Connect AI providers & API keys"
-          >
-            <PlugIcon size={13} />
-            <span className="fw-toolbar-label">Providers</span>
-          </button>
-
-          <button
-            type="button"
-            className="fw-btn fw-btn-ghost fw-btn-sm"
-            disabled={!runtimeReady}
-            onClick={onOpenConnectors}
-            title="External MCP Connectors (Grafana, GitHub, Slack, Jira, Custom)"
-          >
-            <LinkIcon size={13} />
-            <span className="fw-toolbar-label">Connectors</span>
+            <PlayIcon size={11} />
+            <span className="fw-toolbar-label">{smokeRunning ? 'Running...' : 'Smoke'}</span>
           </button>
         </div>
 
         <span className="fw-header-divider" aria-hidden="true" />
 
-        <div className="fw-segmented" role="group" aria-label="Editor mode">
+        <div className="fw-segmented" role="group" aria-label="Editor view">
           <button type="button" className="fw-segmented-btn active" aria-pressed="true">
             Agent
           </button>
@@ -220,20 +165,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
         <button
           type="button"
-          className="fw-btn"
-          disabled={!runtimeReady || smokeRunning}
-          onClick={onRunSmoke}
-          title="Run 1-user headless smoke test"
-        >
-          <PlayIcon size={11} />
-          <span>{smokeRunning ? 'Running...' : 'Run smoke'}</span>
-        </button>
-
-        <button
-          type="button"
           className={`fw-icon-btn ${peekOpen ? 'active' : ''}`}
-          title="Toggle Test plan Peek panel"
-          aria-label="Toggle Test plan Peek panel"
+          title="Toggle Test Plan panel"
+          aria-label="Toggle Test Plan panel"
           onClick={onTogglePeek}
         >
           <PeekIcon size={15} />
@@ -253,6 +187,62 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
           {menuOpen && (
             <div className="fw-menu" role="menu">
+              <div className="fw-menu-section">Tools</div>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenRecord();
+                }}
+              >
+                <RecordIcon size={13} />
+                <span>{recordingActive ? `Recording (${recordingSamples})...` : 'Record test plan...'}</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenWorkload();
+                }}
+              >
+                <SlidersIcon size={13} />
+                <span>Workload designer...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenCorrelation();
+                }}
+              >
+                <LinkIcon size={13} />
+                <span>Correlation finder...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRunPreflight();
+                }}
+              >
+                <ShieldCheckIcon size={13} />
+                <span>Preflight check</span>
+              </button>
+
+              <div className="fw-menu-sep" />
+              <div className="fw-menu-section">Configuration</div>
               <button
                 type="button"
                 className="fw-menu-item"
@@ -263,7 +253,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 }}
               >
                 <PlugIcon size={13} />
-                <span>Connect a provider...</span>
+                <span>AI providers...</span>
               </button>
               <button
                 type="button"
@@ -276,7 +266,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 }}
               >
                 <LinkIcon size={13} />
-                <span>Connectors (MCP)...</span>
+                <span>Connectors...</span>
               </button>
               <button
                 type="button"
@@ -321,18 +311,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenRuntime();
-                }}
-              >
-                <WrenchIcon size={13} />
-                <span>JMeter Runtime...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
                 disabled={!runtimeReady}
                 onClick={() => {
                   setMenuOpen(false);
@@ -342,60 +320,21 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <DollarIcon size={13} />
                 <span>Spend limits...</span>
               </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenRuntime();
+                }}
+              >
+                <WrenchIcon size={13} />
+                <span>JMeter runtime...</span>
+              </button>
+
               <div className="fw-menu-sep" />
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenRecord();
-                }}
-              >
-                <RecordIcon size={13} />
-                <span>{recordingActive ? `Recording (${recordingSamples})...` : 'Record Test Plan...'}</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenWorkload();
-                }}
-              >
-                <SlidersIcon size={13} />
-                <span>Workload Designer...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenCorrelation();
-                }}
-              >
-                <LinkIcon size={13} />
-                <span>Correlation Finder...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => {
-                  setMenuOpen(false);
-                  onRunPreflight();
-                }}
-              >
-                <ShieldCheckIcon size={13} />
-                <span>Run preflight check</span>
-              </button>
-              <div className="fw-menu-sep" />
+              <div className="fw-menu-section">Export</div>
               <button
                 type="button"
                 className="fw-menu-item"
@@ -435,6 +374,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 <CopyIcon size={13} />
                 <span>Copy MCP config</span>
               </button>
+
+              {version && (
+                <>
+                  <div className="fw-menu-sep" />
+                  <div className="fw-menu-footer">Feather Wand v{version}</div>
+                </>
+              )}
             </div>
           )}
         </div>

@@ -168,7 +168,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
           <div className="fw-modal-title">
             <WrenchIcon size={15} />
             <span>Settings</span>
-            <span className="fw-small fw-muted">Saved to user.properties</span>
           </div>
           <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
             <CloseIcon size={14} />
@@ -195,20 +194,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto' }}>
+          <div className="fw-list" style={{ overflowY: 'auto' }}>
             {!settings ? (
-              <div className="fw-small fw-muted">Loading settings...</div>
+              <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>Loading settings...</div>
             ) : filtered.length === 0 ? (
-              <div className="fw-small fw-muted">No matching setting.</div>
+              <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>No matching setting.</div>
             ) : (
               filtered.map((row) => (
                 <div
                   key={row.id}
-                  className="fw-card"
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}
+                  className="fw-list-row"
+                  style={{ alignItems: 'center' }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: '13px' }}>{row.title}</div>
+                    <div style={{ fontWeight: 500, fontSize: '12.5px' }}>{row.title}</div>
                     <div className="fw-small fw-muted">{row.description}</div>
                   </div>
                   <div style={{ flexShrink: 0 }}>{row.render()}</div>
