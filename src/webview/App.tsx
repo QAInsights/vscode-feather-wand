@@ -49,6 +49,7 @@ import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
 import { splitNextSuggestions } from './lib/transcript';
+import { buildElementNames } from './lib/toolLabels';
 import type {
   ChatMode,
   PendingAttachment,
@@ -251,13 +252,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   );
 
   const planNames = useMemo(() => {
-    const names = new Map<string, string>();
-    const visit = (node: PlanSnapshot['root']) => {
-      if (node.id) names.set(node.id, node.name || node.type);
-      node.children.forEach(visit);
-    };
-    if (plan?.root) visit(plan.root);
-    return names;
+    return buildElementNames(plan?.root);
   }, [plan]);
   const resolveElementName = useCallback((id: string) => planNames.get(id), [planNames]);
 

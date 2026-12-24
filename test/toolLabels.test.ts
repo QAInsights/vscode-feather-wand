@@ -1,11 +1,67 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildElementNames,
   describeTool,
   endsWithQuestion,
   isDangerousTool,
   propertyLabel,
   toolVerb,
 } from '../src/webview/lib/toolLabels';
+
+describe('buildElementNames', () => {
+  it('disambiguates duplicate names using the parent label and keeps unique names plain', () => {
+    const names = buildElementNames({
+      id: 'root',
+      name: 'Test Plan',
+      type: 'TestPlan',
+      children: [
+        {
+          id: 'first-group',
+          name: 'Checkout',
+          type: 'ThreadGroup',
+          children: [
+            { id: 'first-request', name: 'Login', type: 'HTTPSamplerProxy', children: [] },
+            { id: 'unique', name: 'Logout', type: 'HTTPSamplerProxy', children: [] },
+          ],
+        },
+        {
+          id: 'second-group',
+          name: 'Accounts',
+          type: 'ThreadGroup',
+          children: [
+            { id: 'second-request', name: 'Login', type: 'HTTPSamplerProxy', children: [] },
+          ],
+        },
+      ],
+    });
+
+    expect(names.get('root')).toBe('Test Plan');
+    expect(names.get('first-request')).toBe('Login (in Checkout)');
+    expect(names.get('second-request')).toBe('Login (in Accounts)');
+    expect(names.get('unique')).toBe('Logout');
+  });
+
+  it('uses the parent type when its name is empty and leaves a parentless duplicate plain', () => {
+    const names = buildElementNames({
+      id: 'root',
+      name: 'Shared',
+      type: 'TestPlan',
+      children: [
+        {
+          id: 'parent',
+          name: '',
+          type: 'ThreadGroup',
+          children: [
+            { id: 'nested', name: 'Shared', type: 'HTTPSamplerProxy', children: [] },
+          ],
+        },
+      ],
+    });
+
+    expect(names.get('root')).toBe('Shared');
+    expect(names.get('nested')).toBe('Shared (in ThreadGroup)');
+  });
+});
 
 describe('describeTool', () => {
   const planNames: Record<string, string> = { plan: 'Test Plan', sampler: 'Login request' };

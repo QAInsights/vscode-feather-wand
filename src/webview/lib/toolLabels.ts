@@ -75,6 +75,38 @@ const PROPERTY_LABELS: Record<string, string> = {
   'TestPlan.comments': 'Comments',
 };
 
+interface PlanNameNode {
+  id: string;
+  name: string;
+  type: string;
+  children: PlanNameNode[];
+}
+
+export function buildElementNames(root: PlanNameNode | null | undefined): Map<string, string> {
+  const elements: Array<{ id: string; name: string; parentName?: string }> = [];
+  const visit = (node: PlanNameNode, parentName?: string) => {
+    const name = node.name || node.type;
+    if (node.id) elements.push({ id: node.id, name, parentName });
+    node.children.forEach((child) => visit(child, name));
+  };
+  if (root) visit(root);
+
+  const nameCounts = new Map<string, number>();
+  for (const element of elements) {
+    nameCounts.set(element.name, (nameCounts.get(element.name) ?? 0) + 1);
+  }
+
+  const names = new Map<string, string>();
+  for (const element of elements) {
+    const name =
+      (nameCounts.get(element.name) ?? 0) > 1 && element.parentName
+        ? `${element.name} (in ${element.parentName})`
+        : element.name;
+    names.set(element.id, name);
+  }
+  return names;
+}
+
 const sentenceCase = (value: string): string => {
   const words = value
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
