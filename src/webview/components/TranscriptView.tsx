@@ -16,6 +16,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CopyIcon,
+  QuickReplySymbol,
   RefreshIcon,
   UndoIcon,
 } from './Icons';
@@ -627,7 +628,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
               </div>
             )}
 
-            {!entry.streaming && isLastAssistant && (suggestionReplies.length > 0 || quickReplies.length > 0) && (
+            {!entry.streaming && isLastAssistant && suggestionReplies.length > 0 && (
               <div className="fw-quick-replies">
                 {suggestionReplies.map((chip) => (
                   <button
@@ -639,14 +640,20 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                     {chip.label}
                   </button>
                 ))}
+              </div>
+            )}
+            {!entry.streaming && isLastAssistant && quickReplies.length > 0 && (
+              <div className="fw-quick-replies fw-quick-reply-strip">
                 {quickReplies.map((chip) => (
                   <button
                     key={`quick-reply:${chip.label}`}
                     type="button"
                     className="fw-chip"
+                    title={chip.message}
                     onClick={() => onQuickReply(chip.message)}
                   >
-                    {chip.label}
+                    <QuickReplySymbol symbol={chip.symbol ?? chip.icon} size={12} />
+                    <span>{chip.label}</span>
                   </button>
                 ))}
               </div>

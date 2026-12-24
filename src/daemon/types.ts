@@ -251,6 +251,7 @@ export interface QuickReplyItem {
   icon: string;
   label: string;
   message: string;
+  symbol?: string;
 }
 
 export interface PromptItem {

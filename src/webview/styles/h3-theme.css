@@ -971,6 +971,41 @@ textarea.fw-input {
   margin-top: 2px;
 }
 
+/* Quick replies stay out of the way until the message is hovered or a chip
+   is focused, matching the JMeter plugin's reveal-on-hover strip. Space is
+   reserved so the transcript does not shift. */
+.fw-quick-reply-strip {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.fw-msg-assistant:hover .fw-quick-reply-strip,
+.fw-quick-reply-strip:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.fw-qr-symbol {
+  flex: none;
+}
+
+.fw-qr-tone-success {
+  color: var(--fw-success-fg);
+}
+
+.fw-qr-tone-danger {
+  color: var(--fw-danger-fg);
+}
+
+.fw-qr-tone-warn {
+  color: var(--fw-warn-fg);
+}
+
+.fw-qr-tone-accent {
+  color: var(--vscode-textLink-foreground, var(--fw-accent));
+}
+
 .fw-chip {
   display: inline-flex;
   align-items: center;

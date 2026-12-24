@@ -110,6 +110,54 @@ export const CheckIcon: React.FC<IconProps> = ({ size = 13, className }) => (
   </svg>
 );
 
+export const ChevronsRightIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="m6 17 5-5-5-5" />
+    <path d="m13 17 5-5-5-5" />
+  </svg>
+);
+
+export const TestTubeIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="M21 7 6.82 21.18a2.83 2.83 0 0 1-3.99-.01 2.83 2.83 0 0 1 0-4L17 3" />
+    <path d="m16 2 6 6" />
+    <path d="M12 16H4" />
+  </svg>
+);
+
+export const ChartColumnIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+    <path d="M18 17V9" />
+    <path d="M13 17V5" />
+    <path d="M8 17v-3" />
+  </svg>
+);
+
+export const TimerIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <line x1="10" x2="14" y1="2" y2="2" />
+    <line x1="12" x2="15" y1="14" y2="11" />
+    <circle cx="12" cy="14" r="8" />
+  </svg>
+);
+
+export const UsersIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </svg>
+);
+
+export const XIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="M18 6 6 18" />
+    <path d="m6 6 12 12" />
+  </svg>
+);
+
 export const CopyIcon: React.FC<IconProps> = ({ size = 13, className }) => (
   <svg {...base(size, className)}>
     <rect x="9" y="9" width="13" height="13" rx="2" />
@@ -428,3 +476,24 @@ export const RecordIcon: React.FC<IconProps> = ({ size = 14, className }) => (
     <circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none" />
   </svg>
 );
+
+const QUICK_REPLY_SYMBOLS: Record<string, { icon: React.FC<IconProps>; tone: string }> = {
+  CHECK: { icon: CheckIcon, tone: 'success' },
+  CROSS: { icon: XIcon, tone: 'danger' },
+  CONTINUE: { icon: ChevronsRightIcon, tone: 'accent' },
+  SEARCH: { icon: SearchIcon, tone: 'plain' },
+  TEST: { icon: TestTubeIcon, tone: 'success' },
+  CHART: { icon: ChartColumnIcon, tone: 'accent' },
+  TIMER: { icon: TimerIcon, tone: 'warn' },
+  ASSERT: { icon: ShieldCheckIcon, tone: 'success' },
+  USERS: { icon: UsersIcon, tone: 'accent' },
+  CODE: { icon: CodeIcon, tone: 'plain' },
+};
+
+/** Themed symbol for a quick reply chip, matching the JMeter plugin's quick reply icons. */
+export const QuickReplySymbol: React.FC<{ symbol?: string; size?: number }> = ({ symbol, size = 12 }) => {
+  const entry = QUICK_REPLY_SYMBOLS[(symbol ?? '').toUpperCase()];
+  if (!entry) return null;
+  const Glyph = entry.icon;
+  return <Glyph size={size} className={`fw-qr-symbol fw-qr-tone-${entry.tone}`} />;
+};
