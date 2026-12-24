@@ -4,12 +4,12 @@ import type {
   ConnectorPreset,
   ConnectorsResponse,
   ConnectorTestResult,
-} from '../../daemon/types';
-import { decodeBasicCredentials, encodeBasicCredentials } from '../lib/basicCredentials';
-import { CheckIcon, PlugIcon, PlusIcon, TrashIcon } from './Icons';
-import { Modal } from './Modal';
+} from '../../../daemon/types';
+import { decodeBasicCredentials, encodeBasicCredentials } from '../../lib/basicCredentials';
+import { CheckIcon, PlusIcon, TrashIcon } from '../Icons';
+import { SettingsPage } from './SettingsPage';
 
-interface ConnectorsModalProps {
+interface ConnectorsSettingsProps {
   data: ConnectorsResponse | null;
   testResult: ConnectorTestResult | null;
   testing: boolean;
@@ -30,10 +30,9 @@ interface ConnectorsModalProps {
     create?: boolean;
   }) => void;
   onRemove: (id: string) => void;
-  onClose: () => void;
 }
 
-export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
+export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
   data,
   testResult,
   testing,
@@ -41,7 +40,6 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   onTest,
   onSave,
   onRemove,
-  onClose,
 }) => {
   const presets = data?.presets ?? [];
   const savedConnectors = data?.connectors ?? [];
@@ -195,20 +193,9 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   };
 
   return (
-    <Modal
-      title="Connectors"
-      icon={<PlugIcon size={15} />}
-      onClose={onClose}
-      size="xl"
-      maxHeight="85vh"
-      bodyClassName="fw-connectors-modal-body"
-    >
-      <div
-        role="region"
-        aria-label="Connector list"
-        tabIndex={0}
-        style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', paddingRight: '6px', borderRight: '1px solid var(--fw-border)' }}
-      >
+    <SettingsPage title="Connectors" bodyClassName="fw-settings-connectors-body">
+      <div className="fw-settings-connectors-layout">
+      <div className="fw-settings-connectors-list">
         {entries.namedPresets.map((p) => {
           const saved = savedConnectors.find((c) => c.id === p.id);
           return (
@@ -275,10 +262,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       </div>
 
       <form
-        role="region"
-        aria-label="Connector configuration"
-        tabIndex={0}
-        style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}
+        className="fw-settings-connectors-form"
         onSubmit={handleSave}
       >
         {selectedPreset?.hint && (
@@ -457,6 +441,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
           </div>
         </div>
       </form>
-    </Modal>
+      </div>
+    </SettingsPage>
   );
 };

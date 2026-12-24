@@ -25,19 +25,21 @@ import type {
 } from '../daemon/types';
 import { createAutoBridge, type HostBridge, type HostMessage } from './bridge/hostBridge';
 import { Composer } from './components/Composer';
-import { ConnectorsModal } from './components/ConnectorsModal';
 import { CorrelationModal } from './components/CorrelationModal';
 import { HeaderBar } from './components/HeaderBar';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { PlanPeekPanel } from './components/PlanPeekPanel';
-import { PromptLibraryModal } from './components/PromptLibraryModal';
-import { ProviderSetupModal } from './components/ProviderSetupModal';
-import { QuickRepliesModal } from './components/QuickRepliesModal';
 import { RecordModal } from './components/RecordModal';
-import { RuntimeSetupModal } from './components/RuntimeSetupModal';
 import { SessionSidebar } from './components/SessionSidebar';
-import { SettingsModal } from './components/SettingsModal';
-import { SpendLimitModal } from './components/SpendLimitModal';
+import { ConnectorsSettings } from './components/settings/ConnectorsSettings';
+import { GeneralSettings } from './components/settings/GeneralSettings';
+import { JMeterSettings } from './components/settings/JMeterSettings';
+import { PromptsSettings } from './components/settings/PromptsSettings';
+import { ProvidersSettings } from './components/settings/ProvidersSettings';
+import { QuickRepliesSettings } from './components/settings/QuickRepliesSettings';
+import { SettingsView } from './components/settings/SettingsView';
+import { SpendingSettings } from './components/settings/SpendingSettings';
+import type { SettingsSection } from './components/settings/sections';
 import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
@@ -135,23 +137,18 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [preflightFindings, setPreflightFindings] = useState<PreflightFinding[] | null>(null);
 
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
-  const [providerModalOpen, setProviderModalOpen] = useState(false);
-  const [runtimeModalOpen, setRuntimeModalOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
 
-  const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
   const [connectorsData, setConnectorsData] = useState<ConnectorsResponse | null>(null);
   const [connectorTestResult, setConnectorTestResult] = useState<ConnectorTestResult | null>(null);
   const [connectorTesting, setConnectorTesting] = useState(false);
   const [connectorSaveError, setConnectorSaveError] = useState<string | null>(null);
 
-  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [settingsData, setSettingsData] = useState<FeatherWandSettings | null>(null);
   const settingsDataRef = useRef<FeatherWandSettings | null>(null);
   settingsDataRef.current = settingsData;
 
-  const [quickRepliesModalOpen, setQuickRepliesModalOpen] = useState(false);
   const [quickRepliesLoading, setQuickRepliesLoading] = useState(false);
-  const [promptLibraryModalOpen, setPromptLibraryModalOpen] = useState(false);
   const [promptInitialDraft, setPromptInitialDraft] = useState<{ name: string; body: string } | null>(null);
   const [promptSaveError, setPromptSaveError] = useState<string | null>(null);
   const [promptSaveVersion, setPromptSaveVersion] = useState(0);
@@ -169,7 +166,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [correlationScanning, setCorrelationScanning] = useState(false);
   const [correlationApplied, setCorrelationApplied] = useState<number | null>(null);
 
-  const [spendModalOpen, setSpendModalOpen] = useState(false);
   const [spendStatus, setSpendStatus] = useState<SpendStatus | null>(null);
 
   const [bootstrapping, setBootstrapping] = useState(false);
@@ -182,6 +178,50 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     },
     [activeBridge],
   );
+
+  const openSettings = useCallback(
+    (section: SettingsSection, opts?: { promptDraft?: { name: string; body: string } }) => {
+      setSettingsSection(section);
+      switch (section) {
+        case 'providers':
+          setProviderTestResult(null);
+          break;
+        case 'connectors':
+          setConnectorTestResult(null);
+          setConnectorSaveError(null);
+          post({ type: 'listConnectors' });
+          break;
+        case 'general':
+          post({ type: 'getSettings' });
+          break;
+        case 'quickReplies':
+          setQuickRepliesLoading(true);
+          post({ type: 'getQuickReplies' });
+          break;
+        case 'prompts':
+          setPromptInitialDraft(opts?.promptDraft ?? null);
+          setPromptSaveError(null);
+          break;
+        case 'spending':
+          post({ type: 'getSpend' });
+          break;
+        case 'jmeter':
+          break;
+      }
+    },
+    [post],
+  );
+
+  const closeSettings = useCallback(() => {
+    setSettingsSection(null);
+    setPromptInitialDraft(null);
+    setPromptSaveError(null);
+    setQuickRepliesLoading(false);
+    setConnectorSaveError(null);
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('.fw-textarea')?.focus();
+    });
+  }, []);
 
   const selectedModel = useMemo(
     () => modelsResponse?.models.find((m) => m.id === selectedModelId) ?? null,
@@ -543,11 +583,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         }
         case 'openRuntimeSetup':
           setRuntime(msg.runtime as RuntimeStatus);
-          setRuntimeModalOpen(true);
+          openSettings('jmeter');
           break;
         case 'openProviderSetup':
-          setProviderTestResult(null);
-          setProviderModalOpen(true);
+          openSettings('providers');
           break;
         case 'status':
           setStatusMessage(String(msg.message ?? ''));
@@ -733,7 +772,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
     post({ type: 'ready' });
     return unsubscribe;
-  }, [activeBridge, flushQueuedMessage, handleSse, post, restoreQueuedMessage]);
+  }, [activeBridge, flushQueuedMessage, handleSse, openSettings, post, restoreQueuedMessage]);
 
   const expandMessage = useCallback((text: string) => {
     let expanded = text;
@@ -867,8 +906,116 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
   const runtimeReady = runtime?.ready ?? false;
 
+  const settingsContent = (() => {
+    switch (settingsSection) {
+      case 'general':
+        return (
+          <GeneralSettings
+            settings={settingsData}
+            onUpdate={(patch) => post({ type: 'saveSettings', patch })}
+          />
+        );
+      case 'providers':
+        return (
+          <ProvidersSettings
+            providersResponse={providersResponse}
+            testResult={providerTestResult}
+            onTest={(payload) => {
+              providerTestProviderIdRef.current = payload.id;
+              post({ type: 'testProvider', ...payload });
+            }}
+            onSave={(payload) => {
+              providerTestProviderIdRef.current = payload.id;
+              post({ type: 'saveProvider', ...payload });
+            }}
+          />
+        );
+      case 'connectors':
+        return (
+          <ConnectorsSettings
+            data={connectorsData}
+            testResult={connectorTestResult}
+            testing={connectorTesting}
+            saveError={connectorSaveError}
+            onTest={(payload) => {
+              setConnectorTesting(true);
+              setConnectorTestResult(null);
+              post({ type: 'testConnector', ...payload });
+            }}
+            onSave={(payload) => {
+              setConnectorSaveError(null);
+              post({ type: 'saveConnector', ...payload });
+            }}
+            onRemove={(id) => post({ type: 'removeConnector', id })}
+          />
+        );
+      case 'prompts':
+        return (
+          <PromptsSettings
+            prompts={prompts}
+            initialDraft={promptInitialDraft}
+            saveError={promptSaveError}
+            saveVersion={promptSaveVersion}
+            onSave={(payload) => {
+              setPromptSaveError(null);
+              post({ type: 'savePrompt', ...payload });
+            }}
+            onDelete={(name) => post({ type: 'deletePrompt', name })}
+            onUsePrompt={(body) => {
+              setExternalDraft({ id: Date.now(), text: body });
+              closeSettings();
+            }}
+          />
+        );
+      case 'quickReplies':
+        return (
+          <QuickRepliesSettings
+            data={quickRepliesData}
+            loading={quickRepliesLoading}
+            onSave={(payload) => post({ type: 'saveQuickReplies', ...payload })}
+          />
+        );
+      case 'spending':
+        return (
+          <SpendingSettings
+            spend={spendStatus}
+            onSave={(limits) => post({ type: 'saveSpendLimits', ...limits })}
+          />
+        );
+      case 'jmeter':
+        return (
+          <JMeterSettings
+            runtime={runtime}
+            bootstrapping={bootstrapping}
+            progressMessage={bootstrapMsg}
+            progressPercent={bootstrapPct}
+            onBootstrap={() => {
+              setBootstrapping(true);
+              post({ type: 'runtimeBootstrap' });
+            }}
+            onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
+            onSelectJar={() => post({ type: 'runtimeSelectJar' })}
+          />
+        );
+      default:
+        return null;
+    }
+  })();
+
   return (
     <div className={`fw-shell ${settingsData?.reduceMotion ? 'fw-reduce-motion' : ''}`}>
+      {settingsSection !== null ? (
+        <SettingsView
+          section={settingsSection}
+          isNarrow={isNarrow}
+          runtimeReady={runtimeReady}
+          onSectionChange={openSettings}
+          onBack={closeSettings}
+        >
+          {settingsContent}
+        </SettingsView>
+      ) : (
+        <>
       <HeaderBar
         version={version}
         sidebarOpen={sidebarOpen}
@@ -894,31 +1041,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setRecordModalOpen(true);
           post({ type: 'getRecordStatus' });
         }}
-        onOpenProviders={() => {
-          setProviderTestResult(null);
-          setProviderModalOpen(true);
-        }}
-        onOpenConnectors={() => {
-          setConnectorTestResult(null);
-          setConnectorSaveError(null);
-          setConnectorsModalOpen(true);
-          post({ type: 'listConnectors' });
-        }}
-        onOpenSettings={() => {
-          setSettingsModalOpen(true);
-          post({ type: 'getSettings' });
-        }}
-        onOpenQuickReplies={() => {
-          setQuickRepliesLoading(true);
-          setQuickRepliesModalOpen(true);
-          post({ type: 'getQuickReplies' });
-        }}
-        onOpenPrompts={() => {
-          setPromptInitialDraft(null);
-          setPromptSaveError(null);
-          setPromptLibraryModalOpen(true);
-        }}
-        onOpenRuntime={() => setRuntimeModalOpen(true)}
+        onOpenSettings={() => openSettings('general')}
         onOpenWorkload={() => {
           setWorkloadModalOpen(true);
         }}
@@ -927,10 +1050,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setCorrelationModalOpen(true);
           setCorrelationScanning(true);
           post({ type: 'scanCorrelation' });
-        }}
-        onOpenSpend={() => {
-          setSpendModalOpen(true);
-          post({ type: 'getSpend' });
         }}
         onExportCurrentChat={(format) => {
           post({ type: 'exportSession', id: sessions?.activeSessionId ?? '', format });
@@ -1017,7 +1136,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   if (runtimeReady) {
                     sendMessage(prompt);
                   } else {
-                    setRuntimeModalOpen(true);
+                    openSettings('jmeter');
                   }
                 }}
                 onBootstrap={() => {
@@ -1025,7 +1144,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   post({ type: 'runtimeBootstrap' });
                 }}
                 onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
-                onOpenRuntime={() => setRuntimeModalOpen(true)}
+                onOpenRuntime={() => openSettings('jmeter')}
               />
             ) : (
               <TranscriptView
@@ -1046,8 +1165,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 onDecideConfirm={handleDecideConfirm}
                 onSaveAsPrompt={(text) => {
                   const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
-                  setPromptInitialDraft({ name: firstLine, body: text });
-                  setPromptLibraryModalOpen(true);
+                  openSettings('prompts', { promptDraft: { name: firstLine, body: text } });
                 }}
               />
             )}
@@ -1121,6 +1239,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           />
         )}
       </div>
+        </>
+      )}
 
       {modelPickerOpen && (
         <ModelPickerModal
@@ -1129,43 +1249,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           onSelect={(id) => setSelectedModelId(id)}
           onTogglePin={(id) => post({ type: 'togglePin', id })}
           onRefresh={() => post({ type: 'refreshModels' })}
-          onOpenProviders={() => {
-            setProviderTestResult(null);
-            setProviderModalOpen(true);
-          }}
+          onOpenProviders={() => openSettings('providers')}
           onClose={() => setModelPickerOpen(false)}
-        />
-      )}
-
-      {providerModalOpen && (
-        <ProviderSetupModal
-          providersResponse={providersResponse}
-          testResult={providerTestResult}
-          onTest={(payload) => {
-            providerTestProviderIdRef.current = payload.id;
-            post({ type: 'testProvider', ...payload });
-          }}
-          onSave={(payload) => {
-            providerTestProviderIdRef.current = payload.id;
-            post({ type: 'saveProvider', ...payload });
-          }}
-          onClose={() => setProviderModalOpen(false)}
-        />
-      )}
-
-      {runtimeModalOpen && (
-        <RuntimeSetupModal
-          runtime={runtime}
-          bootstrapping={bootstrapping}
-          progressMessage={bootstrapMsg}
-          progressPercent={bootstrapPct}
-          onBootstrap={() => {
-            setBootstrapping(true);
-            post({ type: 'runtimeBootstrap' });
-          }}
-          onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
-          onSelectJar={() => post({ type: 'runtimeSelectJar' })}
-          onClose={() => setRuntimeModalOpen(false)}
         />
       )}
 
@@ -1199,16 +1284,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         />
       )}
 
-      {spendModalOpen && (
-        <SpendLimitModal
-          spend={spendStatus}
-          onSave={(limits) => {
-            post({ type: 'saveSpendLimits', ...limits });
-          }}
-          onClose={() => setSpendModalOpen(false)}
-        />
-      )}
-
       {recordModalOpen && (
         <RecordModal
           status={recordStatus}
@@ -1228,68 +1303,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         />
       )}
 
-      {connectorsModalOpen && (
-        <ConnectorsModal
-          data={connectorsData}
-          testResult={connectorTestResult}
-          testing={connectorTesting}
-          saveError={connectorSaveError}
-          onTest={(payload) => {
-            setConnectorTesting(true);
-            setConnectorTestResult(null);
-            post({ type: 'testConnector', ...payload });
-          }}
-          onSave={(payload) => {
-            setConnectorSaveError(null);
-            post({ type: 'saveConnector', ...payload });
-          }}
-          onRemove={(id) => post({ type: 'removeConnector', id })}
-          onClose={() => {
-            setConnectorSaveError(null);
-            setConnectorsModalOpen(false);
-          }}
-        />
-      )}
-
-      {settingsModalOpen && (
-        <SettingsModal
-          settings={settingsData}
-          onUpdate={(patch) => post({ type: 'saveSettings', patch })}
-          onClose={() => setSettingsModalOpen(false)}
-        />
-      )}
-
-      {quickRepliesModalOpen && (
-        <QuickRepliesModal
-          data={quickRepliesData}
-          loading={quickRepliesLoading}
-          onSave={(payload) => post({ type: 'saveQuickReplies', ...payload })}
-          onClose={() => {
-            setQuickRepliesLoading(false);
-            setQuickRepliesModalOpen(false);
-          }}
-        />
-      )}
-
-      {promptLibraryModalOpen && (
-        <PromptLibraryModal
-          prompts={prompts}
-          initialDraft={promptInitialDraft}
-          saveError={promptSaveError}
-          saveVersion={promptSaveVersion}
-          onSave={(payload) => {
-            setPromptSaveError(null);
-            post({ type: 'savePrompt', ...payload });
-          }}
-          onDelete={(name) => post({ type: 'deletePrompt', name })}
-          onUsePrompt={(body) => setExternalDraft({ id: Date.now(), text: body })}
-          onClose={() => {
-            setPromptInitialDraft(null);
-            setPromptSaveError(null);
-            setPromptLibraryModalOpen(false);
-          }}
-        />
-      )}
     </div>
   );
 };

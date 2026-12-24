@@ -1,16 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import type { QuickRepliesResponse } from '../../daemon/types';
-import { PlusIcon, TrashIcon } from './Icons';
-import { Modal } from './Modal';
+import type { QuickRepliesResponse } from '../../../daemon/types';
+import { PlusIcon, TrashIcon } from '../Icons';
+import { SettingsPage } from './SettingsPage';
 
-interface QuickRepliesModalProps {
+interface QuickRepliesSettingsProps {
   data: QuickRepliesResponse | null;
   loading?: boolean;
   onSave: (payload: {
     replies: Array<{ symbol: string; label: string; message: string }>;
     sendImmediately: boolean;
   }) => void;
-  onClose: () => void;
 }
 
 const SYMBOLS = [
@@ -26,11 +25,10 @@ const SYMBOLS = [
   'CODE',
 ];
 
-export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
+export const QuickRepliesSettings: React.FC<QuickRepliesSettingsProps> = ({
   data,
   loading = false,
   onSave,
-  onClose,
 }) => {
   const [items, setItems] = useState<Array<{ symbol: string; label: string; message: string }>>([]);
   const [sendImmediately, setSendImmediately] = useState(true);
@@ -98,22 +96,27 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
       }
     }
     onSave({ replies: items, sendImmediately });
-    onClose();
   };
 
   return (
-    <Modal title="Quick Replies" onClose={onClose} size="lg">
+    <SettingsPage
+      title="Quick replies"
+      footer={
+        !isLoading && (
+          <button
+            type="submit"
+            form="settings-quick-replies-form"
+            className="fw-btn fw-btn-primary fw-btn-sm"
+          >
+            Save quick replies
+          </button>
+        )
+      }
+    >
       {isLoading ? (
-        <>
-          <div className="fw-small fw-muted">Loading quick replies...</div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
-              Cancel
-            </button>
-          </div>
-        </>
+        <div className="fw-small fw-muted">Loading quick replies...</div>
       ) : (
-      <form className="fw-modal-form" onSubmit={handleSave}>
+      <form id="settings-quick-replies-form" className="fw-settings-form" onSubmit={handleSave}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
           {items.map((it, idx) => (
             <button
@@ -222,16 +225,8 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="fw-btn fw-btn-primary fw-btn-sm">
-            Save quick replies
-          </button>
-        </div>
       </form>
       )}
-    </Modal>
+    </SettingsPage>
   );
 };

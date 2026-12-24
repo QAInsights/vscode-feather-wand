@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { PromptItem } from '../../daemon/types';
-import { EditIcon, PlusIcon, SearchIcon, TrashIcon } from './Icons';
-import { Modal } from './Modal';
+import type { PromptItem } from '../../../daemon/types';
+import { EditIcon, PlusIcon, SearchIcon, TrashIcon } from '../Icons';
+import { SettingsPage } from './SettingsPage';
 
-interface PromptLibraryModalProps {
+interface PromptsSettingsProps {
   prompts: PromptItem[];
   initialDraft?: { name: string; body: string } | null;
   saveError?: string | null;
@@ -11,10 +11,9 @@ interface PromptLibraryModalProps {
   onSave: (payload: { name: string; body: string; originalName?: string }) => void;
   onDelete: (name: string) => void;
   onUsePrompt: (body: string) => void;
-  onClose: () => void;
 }
 
-export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
+export const PromptsSettings: React.FC<PromptsSettingsProps> = ({
   prompts,
   initialDraft,
   saveError,
@@ -22,7 +21,6 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
   onSave,
   onDelete,
   onUsePrompt,
-  onClose,
 }) => {
   const [query, setQuery] = useState('');
   const [editingOriginal, setEditingOriginal] = useState<string | null>(null);
@@ -110,12 +108,8 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
   const displayedError = localError || saveError;
 
   return (
-    <Modal
-      title="Prompt Library"
-      onClose={onClose}
-      size="lg"
-      maxHeight="84vh"
-      bodyClassName="fw-prompt-modal-body"
+    <SettingsPage
+      title="Prompts"
       headerActions={
         !editorOpen && (
           <button type="button" className="fw-btn fw-btn-sm" onClick={startNew}>
@@ -189,7 +183,7 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
             />
           </div>
 
-          <div className="fw-list" role="region" aria-label="Prompts" tabIndex={0} style={{ overflowY: 'auto' }}>
+          <div className="fw-list">
             {filtered.map((p) => (
               <div
                 key={p.name}
@@ -210,7 +204,6 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
                     className="fw-btn fw-btn-sm"
                     onClick={() => {
                       onUsePrompt(p.body);
-                      onClose();
                     }}
                   >
                     Use
@@ -241,6 +234,6 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
           </div>
         </>
       )}
-    </Modal>
+    </SettingsPage>
   );
 };

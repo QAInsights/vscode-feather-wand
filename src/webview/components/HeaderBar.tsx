@@ -2,20 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CodeIcon,
   CopyIcon,
-  DollarIcon,
   DownloadIcon,
   FeatherWandIcon,
+  GearIcon,
   LinkIcon,
   MoreIcon,
   PeekIcon,
   PlayIcon,
-  PlugIcon,
   PlusIcon,
   RecordIcon,
   ShieldCheckIcon,
   SidebarIcon,
   SlidersIcon,
-  WrenchIcon,
 } from './Icons';
 
 interface HeaderBarProps {
@@ -32,15 +30,9 @@ interface HeaderBarProps {
   onOpenXml: () => void;
   onRunSmoke: () => void;
   onOpenRecord: () => void;
-  onOpenProviders: () => void;
-  onOpenConnectors: () => void;
   onOpenSettings: () => void;
-  onOpenQuickReplies: () => void;
-  onOpenPrompts: () => void;
-  onOpenRuntime: () => void;
   onOpenWorkload: () => void;
   onOpenCorrelation: () => void;
-  onOpenSpend: () => void;
   onExportCurrentChat: (format: 'md' | 'html') => void;
   onRunPreflight: () => void;
   onCopyMcpConfig: () => void;
@@ -60,15 +52,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenXml,
   onRunSmoke,
   onOpenRecord,
-  onOpenProviders,
-  onOpenConnectors,
   onOpenSettings,
-  onOpenQuickReplies,
-  onOpenPrompts,
-  onOpenRuntime,
   onOpenWorkload,
   onOpenCorrelation,
-  onOpenSpend,
   onExportCurrentChat,
   onRunPreflight,
   onCopyMcpConfig,
@@ -180,6 +166,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <PeekIcon size={15} />
         </button>
 
+        <button
+          type="button"
+          className="fw-icon-btn"
+          title="Settings"
+          aria-label="Settings"
+          onClick={onOpenSettings}
+        >
+          <GearIcon size={16} />
+        </button>
+
         <div className="fw-menu-wrap" ref={menuRef}>
           <button
             ref={menuTriggerRef}
@@ -245,77 +241,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               >
                 <ShieldCheckIcon size={13} />
                 <span>Preflight check</span>
-              </button>
-
-              <div className="fw-menu-sep" />
-              <div className="fw-menu-section">Configuration</div>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                onClick={() => runMenuAction(onOpenProviders)}
-              >
-                <PlugIcon size={13} />
-                <span>AI providers...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => runMenuAction(onOpenConnectors)}
-              >
-                <LinkIcon size={13} />
-                <span>Connectors...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => runMenuAction(onOpenSettings)}
-              >
-                <WrenchIcon size={13} />
-                <span>Settings...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => runMenuAction(onOpenQuickReplies)}
-              >
-                <SlidersIcon size={13} />
-                <span>Quick replies...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => runMenuAction(onOpenPrompts)}
-              >
-                <PlusIcon size={13} />
-                <span>Prompt library...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                disabled={!runtimeReady}
-                onClick={() => runMenuAction(onOpenSpend)}
-              >
-                <DollarIcon size={13} />
-                <span>Spend limits...</span>
-              </button>
-              <button
-                type="button"
-                className="fw-menu-item"
-                role="menuitem"
-                onClick={() => runMenuAction(onOpenRuntime)}
-              >
-                <WrenchIcon size={13} />
-                <span>JMeter runtime...</span>
               </button>
 
               <div className="fw-menu-sep" />
