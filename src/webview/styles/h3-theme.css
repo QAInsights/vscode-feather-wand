@@ -518,6 +518,14 @@ select:focus-visible,
   font-size: var(--fw-text-sm);
 }
 
+textarea.fw-input {
+  height: auto;
+  min-height: 56px;
+  padding: 6px 9px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
 .fw-input-search {
   padding-left: 28px;
 }
@@ -1237,25 +1245,25 @@ select:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-.fw-smoke-kpis {
+.fw-kpi-row {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
 }
 
-.fw-smoke-kpi {
+.fw-kpi-item {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.fw-smoke-kpi-label {
+.fw-kpi-item-label {
   color: var(--fw-fg-muted);
   font-size: var(--fw-text-sm);
 }
 
-.fw-smoke-kpi-value {
-  font-size: 15px;
+.fw-kpi-item-value {
+  font-size: var(--fw-text-lg);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

@@ -46,18 +46,18 @@ export const SpendingSettings: React.FC<SpendingSettingsProps> = ({ spend, onSav
       }
     >
       <form id="settings-spending-form" className="fw-settings-form" onSubmit={handleSubmit}>
-        <div className="fw-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">Conversation</div>
-            <div className="fw-kpi-val">{fmtUsd(spend?.conversationUsd ?? 0)}</div>
+        <div className="fw-kpi-row">
+          <div className="fw-kpi-item">
+            <div className="fw-kpi-item-label">Conversation</div>
+            <div className="fw-kpi-item-value">{fmtUsd(spend?.conversationUsd ?? 0)}</div>
           </div>
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">Today</div>
-            <div className="fw-kpi-val">{fmtUsd(spend?.todayUsd ?? 0)}</div>
+          <div className="fw-kpi-item">
+            <div className="fw-kpi-item-label">Today</div>
+            <div className="fw-kpi-item-value">{fmtUsd(spend?.todayUsd ?? 0)}</div>
           </div>
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">This month</div>
-            <div className="fw-kpi-val">{fmtUsd(spend?.monthUsd ?? 0)}</div>
+          <div className="fw-kpi-item">
+            <div className="fw-kpi-item-label">This month</div>
+            <div className="fw-kpi-item-value">{fmtUsd(spend?.monthUsd ?? 0)}</div>
           </div>
         </div>
 

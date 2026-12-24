@@ -73,15 +73,15 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: st
         </span>
       </div>
       <div className="fw-card-body">
-        <div className="fw-smoke-kpis">
-          <div className="fw-smoke-kpi">
-            <div className="fw-smoke-kpi-label">Requests</div>
-            <div className="fw-smoke-kpi-value">{run.samples}</div>
+        <div className="fw-kpi-row">
+          <div className="fw-kpi-item">
+            <div className="fw-kpi-item-label">Requests</div>
+            <div className="fw-kpi-item-value">{run.samples}</div>
           </div>
           {summary.map((item) => (
-            <div className="fw-smoke-kpi" key={item.label}>
-              <div className="fw-smoke-kpi-label">{item.label}</div>
-              <div className="fw-smoke-kpi-value">{fmtMs(item.ms)}</div>
+            <div className="fw-kpi-item" key={item.label}>
+              <div className="fw-kpi-item-label">{item.label}</div>
+              <div className="fw-kpi-item-value">{fmtMs(item.ms)}</div>
             </div>
           ))}
         </div>
