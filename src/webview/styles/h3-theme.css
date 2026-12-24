@@ -1385,11 +1385,6 @@ select:focus-visible,
   border-color: var(--fw-focus);
 }
 
-body.vscode-high-contrast .fw-composer:focus-within {
-  outline: 1px solid var(--vscode-contrastActiveBorder);
-  outline-offset: 1px;
-}
-
 .fw-composer-resize {
   position: absolute;
   top: -4px;
