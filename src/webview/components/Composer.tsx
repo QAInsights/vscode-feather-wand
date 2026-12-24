@@ -290,7 +290,7 @@ export const Composer: React.FC<ComposerProps> = ({
       const composerTop = composer.getBoundingClientRect().top;
       const centerTop = center?.getBoundingClientRect().top ?? 0;
       const available = composerTop - centerTop - 12;
-      setAtPopoverMaxHeight(Math.max(96, Math.min(240, available)));
+      setAtPopoverMaxHeight(Math.max(48, Math.min(240, available)));
     };
 
     updatePopoverMaxHeight();
