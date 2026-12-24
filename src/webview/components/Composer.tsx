@@ -316,7 +316,7 @@ export const Composer: React.FC<ComposerProps> = ({
         setDismissedMentionKey(mentionQueryKey);
         return;
       }
-      if (e.key === 'Enter' || e.key === 'Tab') {
+      if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
         e.preventDefault();
         const item = visibleAtMatches[activeMentionIndex] ?? visibleAtMatches[0];
         if (item) insertMention(item);
