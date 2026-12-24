@@ -33,6 +33,10 @@ interface HeaderBarProps {
   onRunSmoke: () => void;
   onOpenRecord: () => void;
   onOpenProviders: () => void;
+  onOpenConnectors: () => void;
+  onOpenSettings: () => void;
+  onOpenQuickReplies: () => void;
+  onOpenPrompts: () => void;
   onOpenRuntime: () => void;
   onOpenWorkload: () => void;
   onOpenCorrelation: () => void;
@@ -57,6 +61,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onRunSmoke,
   onOpenRecord,
   onOpenProviders,
+  onOpenConnectors,
+  onOpenSettings,
+  onOpenQuickReplies,
+  onOpenPrompts,
   onOpenRuntime,
   onOpenWorkload,
   onOpenCorrelation,
@@ -179,6 +187,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <PlugIcon size={13} />
             <span className="fw-toolbar-label">Providers</span>
           </button>
+
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm"
+            disabled={!runtimeReady}
+            onClick={onOpenConnectors}
+            title="External MCP Connectors (Grafana, GitHub, Slack, Jira, Custom)"
+          >
+            <LinkIcon size={13} />
+            <span className="fw-toolbar-label">Connectors</span>
+          </button>
         </div>
 
         <span className="fw-header-divider" aria-hidden="true" />
@@ -245,6 +264,58 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               >
                 <PlugIcon size={13} />
                 <span>Connect a provider...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenConnectors();
+                }}
+              >
+                <LinkIcon size={13} />
+                <span>Connectors (MCP)...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenSettings();
+                }}
+              >
+                <WrenchIcon size={13} />
+                <span>Settings...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenQuickReplies();
+                }}
+              >
+                <SlidersIcon size={13} />
+                <span>Quick replies...</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                disabled={!runtimeReady}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenPrompts();
+                }}
+              >
+                <PlusIcon size={13} />
+                <span>Prompt library...</span>
               </button>
               <button
                 type="button"

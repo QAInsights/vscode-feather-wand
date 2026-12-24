@@ -345,3 +345,68 @@ export interface RecordStatus {
   stepNames: string[];
   progress: string[];
 }
+
+export interface QuickRepliesResponse {
+  replies: Array<QuickReplyItem & { symbol?: string }>;
+  sendImmediately: boolean;
+}
+
+export interface ConnectorPresetVariable {
+  name: string;
+  placeholder: string;
+  secret: boolean;
+  label: string;
+  prefix: string;
+  userLabel?: string;
+}
+
+export interface ConnectorPreset {
+  id: string;
+  name: string;
+  summary: string;
+  command: string;
+  hint: string;
+  helpLabel: string;
+  helpUrl: string;
+  available: boolean;
+  environment: ConnectorPresetVariable[];
+}
+
+export interface ConnectorConfigItem {
+  id: string;
+  name: string;
+  command: string;
+  enabled: boolean;
+  remote: boolean;
+  environment: Record<string, string>;
+  secretKeys: string[];
+  allowedTools: string[] | null;
+}
+
+export interface ConnectorsResponse {
+  presets: ConnectorPreset[];
+  connectors: ConnectorConfigItem[];
+  propertiesPath: string;
+  savedId?: string;
+  removedId?: string;
+}
+
+export interface ConnectorTestResult {
+  ok: boolean;
+  tools?: Array<{ name: string; description: string; readOnly: boolean }>;
+  error?: string;
+}
+
+export interface FeatherWandSettings {
+  streamingEnabled: boolean;
+  defaultReviewMode: 'review' | 'auto-edits' | 'full-auto';
+  sessionRestore: boolean;
+  responseChime: boolean;
+  nextStepEnabled: boolean;
+  reduceMotion: boolean;
+  messageDelivery: 'queue' | 'steer';
+  telemetryEnabled: boolean;
+  propertiesPath: string;
+  saved?: boolean;
+  warning?: string;
+}
