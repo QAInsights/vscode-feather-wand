@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { RecordStatus } from '../../daemon/types';
+import { recordStateLabel } from '../lib/recordStateLabel';
 import { CopyIcon, LinkIcon, PlusIcon, RecordIcon, StopIcon } from './Icons';
 import { Modal } from './Modal';
 
@@ -48,6 +49,7 @@ export const RecordModal: React.FC<RecordModalProps> = ({
   const isActive = Boolean(status?.active);
   const effectiveMode = isActive ? (status?.mode === 'ai' ? 'ai' : 'manual') : mode;
   const hasCustomIncludes = includeRegex.trim().length > 0;
+  const sampleCount = status?.sampleCount ?? 0;
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,10 +88,10 @@ export const RecordModal: React.FC<RecordModalProps> = ({
     <Modal
       title={
         <>
-          Record Test Plan
+          Record test plan
           {isActive && (
-            <span className="fw-badge fw-badge-error">
-              Recording ({status?.sampleCount ?? 0})
+            <span className="fw-badge fw-badge-danger">
+              Recording · {sampleCount} {sampleCount === 1 ? 'request' : 'requests'}
             </span>
           )}
         </>
@@ -105,36 +107,34 @@ export const RecordModal: React.FC<RecordModalProps> = ({
             type="button"
             role="tab"
             aria-selected={mode === 'manual'}
-            className={`fw-segmented-btn ${mode === 'manual' ? 'active' : ''}`}
-            style={{ flex: 1, justifyContent: 'center' }}
+            className={`fw-segmented-btn fw-record-mode-btn ${mode === 'manual' ? 'active' : ''}`}
             onClick={() => setMode('manual')}
           >
-            Manual Proxy Recorder
+            Proxy
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'ai'}
-            className={`fw-segmented-btn ${mode === 'ai' ? 'active' : ''}`}
-            style={{ flex: 1, justifyContent: 'center' }}
+            className={`fw-segmented-btn fw-record-mode-btn ${mode === 'ai' ? 'active' : ''}`}
             onClick={() => setMode('ai')}
           >
-            AI Browser Recording
+            AI browser
           </button>
         </div>
       )}
 
       {status?.error && (
-        <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+        <div className="fw-banner fw-banner-error fw-record-error">
           <span>{status.error}</span>
         </div>
       )}
 
       {!isActive ? (
-        <form onSubmit={handleStart} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <form onSubmit={handleStart} className="fw-record-form">
           <label className="fw-field">
-            <span className="fw-small fw-muted">
-              Target base URL {mode === 'ai' ? '(required)' : '(optional)'}
+            <span className="fw-small">
+              Website address <span className="fw-muted">({mode === 'ai' ? 'required' : 'optional'})</span>
             </span>
             <input
               type="text"
@@ -148,9 +148,9 @@ export const RecordModal: React.FC<RecordModalProps> = ({
 
           {mode === 'manual' ? (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div className="fw-record-manual-options">
                 <label className="fw-field">
-                  <span className="fw-small fw-muted">Proxy port (0 = auto)</span>
+                  <span className="fw-small">Proxy port</span>
                   <input
                     type="number"
                     min={0}
@@ -159,22 +159,11 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                     value={port}
                     onChange={(e) => setPort(e.target.value)}
                   />
+                  <span className="fw-small fw-muted">Use 0 to pick a free port.</span>
                 </label>
                 <label
-                  className="fw-field"
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: '8px',
-                    alignSelf: 'end',
-                    paddingBottom: '6px',
-                    opacity: hasCustomIncludes ? 0.55 : 1,
-                  }}
-                  title={
-                    hasCustomIncludes
-                      ? 'Custom include regexes override target-host restriction'
-                      : 'Restrict recording to the target base URL host'
-                  }
+                  className={`fw-field fw-record-host-filter${hasCustomIncludes ? ' is-disabled' : ''}`}
+                  title={hasCustomIncludes ? 'Address patterns below take priority' : undefined}
                 >
                   <input
                     type="checkbox"
@@ -182,30 +171,31 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                     disabled={hasCustomIncludes}
                     onChange={(e) => setRestrictToHost(e.target.checked)}
                   />
-                  <span className="fw-small">Only capture target host</span>
+                  <span className="fw-small">Only record this website</span>
                 </label>
               </div>
 
               <label className="fw-field">
-                <span className="fw-small fw-muted">
-                  Include regexes: host:port/path, no scheme (optional, overrides target-host filter)
-                </span>
+                <span className="fw-small">Only record matching addresses</span>
                 <textarea
                   className="fw-input"
-                  rows={2}
+                  rows={3}
                   value={includeRegex}
                   onChange={(e) => setIncludeRegex(e.target.value)}
                   placeholder="api\.example\.com(?::\d+)?/.*"
                 />
+                <span className="fw-small fw-muted">
+                  One pattern per line, as host/path without https://. Takes priority over the option above.
+                </span>
               </label>
             </>
           ) : (
             <>
               <label className="fw-field">
-                <span className="fw-small fw-muted">User journey prompt</span>
+                <span className="fw-small">What should the browser do?</span>
                 <textarea
                   className="fw-input"
-                  rows={3}
+                  rows={4}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Sign in, search for headphones, open the first product, and add it to the cart."
@@ -213,13 +203,11 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                 />
               </label>
 
-              <div className="fw-small fw-muted">
-                Uses your selected tool-capable model ({selectedModelId}) to drive Chromium via Playwright MCP through JMeter&apos;s native proxy recorder.
-              </div>
+              <div className="fw-small fw-muted">Uses the model selected in chat.</div>
             </>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
+          <div className="fw-record-footer-row">
             {canCorrelateRecorded && status && !status.active && status.sampleCount > 0 ? (
               <button
                 type="button"
@@ -230,7 +218,9 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                 }}
               >
                 <LinkIcon size={12} />
-                <span>Correlate {status.sampleCount} recorded sampler(s)</span>
+                <span>
+                  Find correlations in {status.sampleCount} recorded {status.sampleCount === 1 ? 'request' : 'requests'}
+                </span>
               </button>
             ) : (
               <span />
@@ -238,38 +228,32 @@ export const RecordModal: React.FC<RecordModalProps> = ({
 
             <button type="submit" className="fw-btn fw-btn-primary">
               <RecordIcon size={13} />
-              <span>{mode === 'ai' ? 'Start AI Recording' : 'Start Proxy Recorder'}</span>
+              <span>Start recording</span>
             </button>
           </div>
         </form>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div className="fw-record-active">
           {effectiveMode === 'manual' && (
-            <>
-              <div className="fw-card" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div className="fw-small fw-muted">HTTP(S) Proxy Address</div>
-                    <div className="fw-mono">127.0.0.1:{status?.port}</div>
-                  </div>
+            <ol className="fw-record-steps">
+              <li>
+                <div className="fw-record-step-row">
+                  <span>Set your browser or system proxy to</span>
+                  <span className="fw-mono">127.0.0.1:{status?.port}</span>
                   <button
                     type="button"
                     className="fw-btn fw-btn-sm"
                     onClick={() => onCopy(`http://127.0.0.1:${status?.port}`)}
                   >
                     <CopyIcon size={12} />
-                    <span>Copy proxy</span>
+                    <span>Copy</span>
                   </button>
                 </div>
-
-                {status?.certPath && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="fw-small fw-muted">JMeter Root CA (for HTTPS)</div>
-                      <div className="fw-mono fw-small" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {status.certPath}
-                      </div>
-                    </div>
+              </li>
+              {status?.certPath && (
+                <li>
+                  <div className="fw-record-step-row">
+                    <span>For HTTPS sites, trust JMeter&apos;s certificate</span>
                     <button
                       type="button"
                       className="fw-btn fw-btn-sm"
@@ -279,47 +263,52 @@ export const RecordModal: React.FC<RecordModalProps> = ({
                       <span>Copy path</span>
                     </button>
                   </div>
-                )}
-              </div>
-
-              <form onSubmit={handleAddStep} style={{ display: 'flex', gap: '6px' }}>
-                <input
-                  type="text"
-                  className="fw-input"
-                  style={{ flex: 1 }}
-                  value={stepName}
-                  onChange={(e) => setStepName(e.target.value)}
-                  placeholder="New business step name (e.g. 02 Checkout)..."
-                />
-                <button type="submit" className="fw-btn fw-btn-sm" disabled={!stepName.trim()}>
-                  <PlusIcon size={12} />
-                  <span>Start step</span>
-                </button>
-              </form>
-            </>
+                  <div className="fw-record-cert-path" title={status.certPath}>
+                    {status.certPath}
+                  </div>
+                </li>
+              )}
+              <li>
+                <span>Browse the site. Start a named step before each part of the journey.</span>
+                <form onSubmit={handleAddStep} className="fw-record-step-form">
+                  <input
+                    type="text"
+                    className="fw-input"
+                    value={stepName}
+                    onChange={(e) => setStepName(e.target.value)}
+                    placeholder="Step name, e.g. Checkout"
+                  />
+                  <button type="submit" className="fw-btn fw-btn-sm" disabled={!stepName.trim()}>
+                    <PlusIcon size={12} />
+                    <span>Start step</span>
+                  </button>
+                </form>
+                {status?.stepNames?.length ? (
+                  <div className="fw-record-current-step">
+                    Current step: {status.stepNames[status.stepNames.length - 1]}
+                  </div>
+                ) : null}
+              </li>
+            </ol>
           )}
 
-          <div
-            className="fw-card"
-            role="region"
-            aria-label="Recording log"
-            tabIndex={0}
-            style={{ maxHeight: '180px', overflowY: 'auto' }}
-          >
-            <div className="fw-small fw-muted" style={{ marginBottom: '4px' }}>
-              Live status: <strong>{status?.state}</strong>, {status?.sampleCount ?? 0} sampler(s) captured
+          <div className="fw-record-log" role="region" aria-label="Recording activity" tabIndex={0}>
+            <div className="fw-record-log-heading">Activity</div>
+            <div className="fw-record-log-summary">
+              {recordStateLabel(status?.state ?? '')} · {sampleCount}{' '}
+              {sampleCount === 1 ? 'request' : 'requests'} captured
             </div>
             {(status?.progress ?? []).map((line, i) => (
-              <div key={i} className="fw-small fw-mono" style={{ padding: '1px 0' }}>
+              <div key={i} className="fw-record-log-line">
                 {line}
               </div>
             ))}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div className="fw-record-stop-row">
             <button type="button" className="fw-btn fw-btn-primary" onClick={onStop}>
               <StopIcon size={12} />
-              <span>Stop Recording</span>
+              <span>Stop recording</span>
             </button>
           </div>
         </div>
