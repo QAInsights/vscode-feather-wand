@@ -1,14 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import type { ModelInfo, ModelsResponse } from '../../daemon/types';
+import { formatContext, formatModelPrice } from '../lib/providerDisplay';
 import { ProviderLogo } from './ProviderLogo';
-import {
-  BrainIcon,
-  EyeIcon,
-  PlugIcon,
-  RefreshIcon,
-  SearchIcon,
-  StarIcon,
-} from './Icons';
+import { RefreshIcon, SearchIcon, StarIcon } from './Icons';
 import { Modal } from './Modal';
 
 interface ModelPickerModalProps {
@@ -21,12 +15,6 @@ interface ModelPickerModalProps {
   onClose: () => void;
 }
 
-const fmtContext = (tokens: number) => {
-  if (!tokens) return '';
-  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
-  return `${Math.round(tokens / 1000)}k`;
-};
-
 export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
   modelsResponse,
   selectedModelId,
@@ -38,93 +26,93 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const queryInputRef = useRef<HTMLInputElement>(null);
+  const modelListRef = useRef<HTMLDivElement>(null);
+  const allModels = modelsResponse?.models ?? [];
 
   const sections = useMemo(() => {
-    const all = modelsResponse?.models ?? [];
     const q = query.trim().toLowerCase();
     const filtered = q
-      ? all.filter(
-          (m) =>
-            m.displayName.toLowerCase().includes(q) ||
-            m.id.toLowerCase().includes(q) ||
-            m.provider.toLowerCase().includes(q),
+      ? allModels.filter(
+          (model) =>
+            model.displayName.toLowerCase().includes(q) ||
+            model.id.toLowerCase().includes(q) ||
+            model.provider.toLowerCase().includes(q),
         )
-      : all;
+      : allModels;
 
-    const pinned = filtered.filter((m) => m.pinned);
-    const recent = filtered.filter((m) => !m.pinned && m.recent);
-    const rest = filtered.filter((m) => !m.pinned && !m.recent);
+    const pinned = filtered.filter((model) => model.pinned);
+    const recent = filtered.filter((model) => !model.pinned && model.recent);
+    const rest = filtered.filter((model) => !model.pinned && !model.recent);
     return [
       { label: 'Pinned', items: pinned },
       { label: 'Recent', items: recent },
       { label: 'All models', items: rest },
-    ].filter((s) => s.items.length > 0);
-  }, [modelsResponse, query]);
+    ].filter((section) => section.items.length > 0);
+  }, [allModels, query]);
 
-  const renderRow = (m: ModelInfo) => {
-    const isSelected = m.id === selectedModelId;
+  const getModelRows = () =>
+    Array.from(modelListRef.current?.querySelectorAll<HTMLElement>('.fw-model-row') ?? []);
+
+  const focusFirstModel = () => getModelRows()[0]?.focus();
+
+  const renderRow = (model: ModelInfo) => {
+    const isSelected = model.id === selectedModelId;
     return (
       <div
-        key={m.id}
-        className={`fw-model-row ${isSelected ? 'selected' : ''}`}
+        key={model.id}
+        className={`fw-model-row${isSelected ? ' selected' : ''}${model.pinned ? ' pinned' : ''}`}
         role="option"
         aria-selected={isSelected}
         tabIndex={0}
         onClick={() => {
-          onSelect(m.id);
+          onSelect(model.id);
           onClose();
         }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelect(m.id);
+        onKeyDown={(event) => {
+          const rows = getModelRows();
+          const currentIndex = rows.indexOf(event.currentTarget);
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            rows[Math.min(currentIndex + 1, rows.length - 1)]?.focus();
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            rows[Math.max(currentIndex - 1, 0)]?.focus();
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            rows[0]?.focus();
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            rows[rows.length - 1]?.focus();
+          } else if (
+            (event.key === 'Enter' || event.key === ' ') &&
+            event.target === event.currentTarget
+          ) {
+            event.preventDefault();
+            onSelect(model.id);
             onClose();
           }
         }}
       >
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <ProviderLogo provider={m.provider} />
-            <strong style={{ fontSize: 'var(--fw-text-sm)' }}>{m.displayName}</strong>
-            <span className="fw-badge" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 6px' }}>
-              {m.provider}
-            </span>
-            {m.supportsAgent && (
-              <span className="fw-badge fw-badge-success" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 6px' }}>
-                Agent
-              </span>
-            )}
-            {m.vision && (
-              <span className="fw-badge" title="Supports image input" style={{ padding: '1px 5px' }}>
-                <EyeIcon size={10} />
-              </span>
-            )}
-            {m.thinking && (
-              <span className="fw-badge fw-badge-info" title="Supports reasoning" style={{ padding: '1px 5px' }}>
-                <BrainIcon size={10} />
-              </span>
-            )}
-          </div>
-          <div className="fw-small fw-muted fw-tabular" style={{ marginTop: '2px' }}>
-            {m.contextWindow > 0 ? `${fmtContext(m.contextWindow)} ctx` : ''}
-            {m.costIn > 0 || m.costOut > 0
-              ? ` · $${m.costIn}/$${m.costOut} per 1M`
-              : m.id.startsWith('free:')
-                ? 'Free tier (Chat mode)'
-                : ''}
-          </div>
-        </div>
+        <span className="fw-model-logo">
+          <ProviderLogo provider={model.provider} size={18} />
+        </span>
+        <span className="fw-model-name">
+          <span className="fw-model-name-text" title={model.displayName}>{model.displayName}</span>
+          {!model.supportsAgent && <span className="fw-model-chat-only">Chat only</span>}
+        </span>
+        <span className="fw-model-context fw-tabular">{formatContext(model.contextWindow)}</span>
+        <span className="fw-model-price fw-tabular">{formatModelPrice(model)}</span>
         <button
           type="button"
-          className="fw-icon-btn"
-          title={m.pinned ? 'Unpin model' : 'Pin model'}
-          aria-label={m.pinned ? 'Unpin model' : 'Pin model'}
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePin(m.id);
+          className="fw-icon-btn fw-model-pin"
+          title={model.pinned ? 'Unpin model' : 'Pin model'}
+          aria-label={model.pinned ? 'Unpin model' : 'Pin model'}
+          onClick={(event) => {
+            event.stopPropagation();
+            onTogglePin(model.id);
           }}
         >
-          <StarIcon size={13} filled={m.pinned} />
+          <StarIcon size={13} filled={model.pinned} />
         </button>
       </div>
     );
@@ -152,8 +140,7 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
               onOpenProviders();
             }}
           >
-            <PlugIcon size={13} />
-            <span>Connect a provider...</span>
+            Connect a provider
           </button>
           <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
             Close
@@ -169,24 +156,45 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
           ref={queryInputRef}
           type="text"
           className="fw-input fw-input-search"
-          placeholder="Search models or providers..."
+          placeholder="Search models"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              focusFirstModel();
+            }
+          }}
         />
       </div>
 
-      {sections.length === 0 ? (
-        <div className="fw-empty">No models match your search.</div>
-      ) : (
-        sections.map((section) => (
-          <div key={section.label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <div className="fw-session-group-label" style={{ paddingLeft: '4px' }}>
-              {section.label}
-            </div>
-            {section.items.map(renderRow)}
+      <div className="fw-model-results">
+        {allModels.length > 0 && (
+          <div className="fw-model-column-header">
+            <span />
+            <span>Model</span>
+            <span className="fw-model-context fw-tabular">Context</span>
+            <span className="fw-model-price fw-tabular">
+              <span className="fw-model-price-long">Price / 1M tokens</span>
+              <span className="fw-model-price-short">$ / 1M</span>
+            </span>
+            <span />
           </div>
-          ))
-      )}
+        )}
+        <div className="fw-model-list" role="listbox" aria-label="Models" ref={modelListRef}>
+          {sections.map((section) => (
+            <div className="fw-model-group" key={section.label} role="group" aria-label={section.label}>
+              <div className="fw-model-group-label">{section.label}</div>
+              {section.items.map(renderRow)}
+            </div>
+          ))}
+        </div>
+        {allModels.length === 0 ? (
+          <div className="fw-empty">No models yet. Connect a provider to get started.</div>
+        ) : sections.length === 0 ? (
+          <div className="fw-empty">No models match your search.</div>
+        ) : null}
+      </div>
     </Modal>
   );
 };

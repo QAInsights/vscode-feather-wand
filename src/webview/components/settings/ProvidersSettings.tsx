@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import type { ProvidersResponse } from '../../../daemon/types';
 import { describeProviderTest, type ProviderTestResult } from '../../lib/providerTestMessage';
+import { providerState } from '../../lib/providerDisplay';
 import { ProviderLogo } from '../ProviderLogo';
-import { CheckIcon } from '../Icons';
 import { SettingsPage } from './SettingsPage';
 
 interface ProvidersSettingsProps {
   providersResponse: ProvidersResponse | null;
   testResult: { providerId: string; result: ProviderTestResult } | null;
+  testing: boolean;
   onTest: (payload: { id: string; apiKey?: string; baseUrl?: string; port?: number }) => void;
   onSave: (payload: {
     id: string;
@@ -22,6 +23,7 @@ interface ProvidersSettingsProps {
 export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
   providersResponse,
   testResult,
+  testing,
   onTest,
   onSave,
 }) => {
@@ -33,7 +35,9 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
   const [models, setModels] = useState('');
   const [port, setPort] = useState('11434');
 
-  const selected = providers.find((p) => p.id === selectedId) ?? providers[0];
+  const selected = providers.find((provider) => provider.id === selectedId) ?? providers[0];
+  const showGatewayFields = selected?.id === 'OPENAI' || selected?.id === 'ANTHROPIC';
+  const showOllamaFields = selected?.id === 'OLLAMA';
 
   useEffect(() => {
     if (!selected) return;
@@ -44,163 +48,220 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
     setExtraHeaders('');
   }, [selectedId, selected?.id]);
 
-  const showGatewayFields = selected?.id === 'OPENAI' || selected?.id === 'ANTHROPIC';
-  const showOllamaFields = selected?.id === 'OLLAMA';
+  const saveSelected = () => {
+    if (!selected) return;
+    onSave({
+      id: selected.id,
+      apiKey: apiKey || undefined,
+      baseUrl: baseUrl || undefined,
+      extraHeaders: extraHeaders || undefined,
+      models: models || undefined,
+      port: showOllamaFields ? Number(port) : undefined,
+    });
+  };
+
+  const testSelected = () => {
+    if (!selected) return;
+    onTest({
+      id: selected.id,
+      apiKey: apiKey || undefined,
+      baseUrl: baseUrl || undefined,
+      port: showOllamaFields ? Number(port) : undefined,
+    });
+  };
+
+  const title = selected ? (
+    <span className="fw-connector-heading">
+      <ProviderLogo provider={selected.id} size={28} />
+      <span className="fw-connector-heading-copy">
+        <span className="fw-connector-heading-name">{selected.displayName}</span>
+        <span className="fw-connector-heading-summary">{selected.description}</span>
+      </span>
+    </span>
+  ) : (
+    'AI providers'
+  );
+
+  const footer = selected?.id === 'FREE'
+    ? selected.configured
+      ? undefined
+      : (
+          <div className="fw-connector-footer">
+            <span />
+            <div className="fw-connector-footer-actions">
+              <button type="button" className="fw-btn fw-btn-primary" onClick={() => onSave({ id: 'FREE' })}>
+                Turn on
+              </button>
+            </div>
+          </div>
+        )
+    : selected
+      ? (
+          <div className="fw-connector-footer">
+            <span />
+            <div className="fw-connector-footer-actions">
+              <button type="button" className="fw-btn" disabled={testing} onClick={testSelected}>
+                {testing ? 'Checking…' : 'Check connection'}
+              </button>
+              <button type="button" className="fw-btn fw-btn-primary" onClick={saveSelected}>
+                Save
+              </button>
+            </div>
+          </div>
+        )
+      : undefined;
 
   return (
-    <SettingsPage title="AI providers">
-      <div className="fw-provider-layout">
-        <div className="fw-provider-list">
-          {providers.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`fw-provider-item ${selected?.id === p.id ? 'active' : ''}`}
-              onClick={() => setSelectedId(p.id)}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                <ProviderLogo provider={p.id} />
-                <span>{p.displayName}</span>
-              </span>
-              {p.configured && (
-                <span className="fw-badge fw-badge-success" style={{ padding: '1px 5px', fontSize: 'var(--fw-text-sm)' }}>
-                  <CheckIcon size={10} />
+    <SettingsPage
+      title={title}
+      headerActions={
+        selected?.requiresKey && selected.consoleUrl ? (
+          <a className="fw-connector-help-link" href={selected.consoleUrl}>
+            Get a key
+          </a>
+        ) : undefined
+      }
+      bodyClassName="fw-settings-providers-body"
+      footer={footer}
+    >
+      <div className="fw-settings-providers-layout">
+        <nav className="fw-settings-providers-list" aria-label="AI providers">
+          {providers.map((provider) => {
+            const state = providerState(provider, testResult);
+            return (
+              <button
+                key={provider.id}
+                type="button"
+                className={`fw-connector-row${selected?.id === provider.id ? ' active' : ''}`}
+                aria-pressed={selected?.id === provider.id}
+                onClick={() => setSelectedId(provider.id)}
+              >
+                <ProviderLogo provider={provider.id} size={20} />
+                <span className="fw-connector-row-copy">
+                  <span className="fw-connector-row-name">
+                    <span className="fw-connector-row-title">{provider.displayName}</span>
+                    {state && <span className="fw-connector-row-state">{state}</span>}
+                  </span>
+                  <span className="fw-connector-row-summary">{provider.hint}</span>
                 </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="fw-settings-providers-form">
+          {selected ? (
+            <>
+              {selected.id === 'FREE' ? (
+                <p className="fw-provider-free-copy">
+                  Free messages each month, no key needed. Works in Chat mode. Connect a provider for Agent mode and unlimited use.
+                </p>
+              ) : (
+                <>
+                  {selected.requiresKey && (
+                    <label className="fw-field">
+                      <span className="fw-connector-field-label">API key</span>
+                      <input
+                        type="password"
+                        className="fw-input"
+                        placeholder="Paste your key"
+                        value={apiKey}
+                        onChange={(event) => setApiKey(event.target.value)}
+                      />
+                      {selected.configured && (
+                        <span className="fw-connector-field-help">Saved. Leave blank to keep it.</span>
+                      )}
+                    </label>
+                  )}
+
+                  {showOllamaFields && (
+                    <>
+                      <label className="fw-field">
+                        <span className="fw-connector-field-label">Host</span>
+                        <input
+                          type="text"
+                          className="fw-input"
+                          placeholder="http://localhost"
+                          value={baseUrl}
+                          onChange={(event) => setBaseUrl(event.target.value)}
+                        />
+                      </label>
+                      <label className="fw-field">
+                        <span className="fw-connector-field-label">Port</span>
+                        <input
+                          type="number"
+                          className="fw-input"
+                          value={port}
+                          onChange={(event) => setPort(event.target.value)}
+                        />
+                      </label>
+                    </>
+                  )}
+
+                  {showGatewayFields && (
+                    <details
+                      key={selected.id}
+                      className="fw-connector-advanced"
+                      open={Boolean(selected.baseUrl || selected.models)}
+                    >
+                      <summary>Gateway and model options</summary>
+                      <label className="fw-field">
+                        <span className="fw-connector-field-label">Gateway address</span>
+                        <input
+                          type="text"
+                          className="fw-input"
+                          placeholder="https://…"
+                          value={baseUrl}
+                          onChange={(event) => setBaseUrl(event.target.value)}
+                        />
+                        <span className="fw-connector-field-help">
+                          Leave blank to use {selected.displayName} directly.
+                        </span>
+                      </label>
+                      <label className="fw-field">
+                        <span className="fw-connector-field-label">Model IDs</span>
+                        <input
+                          type="text"
+                          className="fw-input"
+                          value={models}
+                          onChange={(event) => setModels(event.target.value)}
+                        />
+                        <span className="fw-connector-field-help">
+                          Comma-separated. Leave blank to use the provider&apos;s list.
+                        </span>
+                      </label>
+                      <label className="fw-field">
+                        <span className="fw-connector-field-label">Extra headers</span>
+                        <input
+                          type="text"
+                          className="fw-input"
+                          placeholder="Header: value"
+                          value={extraHeaders}
+                          onChange={(event) => setExtraHeaders(event.target.value)}
+                        />
+                      </label>
+                    </details>
+                  )}
+                </>
               )}
-            </button>
-          ))}
-        </div>
 
-        {selected ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 'var(--fw-text-md)' }}>{selected.displayName}</div>
-              <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
-                {selected.description}
-              </div>
-            </div>
-
-            {selected.requiresKey && (
-              <div className="fw-field">
-                <label htmlFor="fw-api-key">API key ({selected.keyProperty})</label>
-                <input
-                  id="fw-api-key"
-                  type="password"
-                  className="fw-input"
-                  placeholder={selected.configured ? 'Leave blank to keep existing key' : 'Enter API key'}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                />
-              </div>
-            )}
-
-            {(showGatewayFields || showOllamaFields) && (
-              <div className="fw-field">
-                <label htmlFor="fw-base-url">{showOllamaFields ? 'Ollama host URL' : 'Custom gateway base URL (optional)'}</label>
-                <input
-                  id="fw-base-url"
-                  type="text"
-                  className="fw-input"
-                  placeholder={showOllamaFields ? 'http://localhost' : 'https://...'}
-                  value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                />
-              </div>
-            )}
-
-            {showOllamaFields && (
-              <div className="fw-field">
-                <label htmlFor="fw-ollama-port">Port</label>
-                <input
-                  id="fw-ollama-port"
-                  type="number"
-                  className="fw-input"
-                  value={port}
-                  onChange={(e) => setPort(e.target.value)}
-                />
-              </div>
-            )}
-
-            {showGatewayFields && (
-              <>
-                <div className="fw-field">
-                  <label htmlFor="fw-models">Model IDs override (optional, comma-separated)</label>
-                  <input
-                    id="fw-models"
-                    type="text"
-                    className="fw-input"
-                    placeholder="e.g. gpt-4o, claude-sonnet-4"
-                    value={models}
-                    onChange={(e) => setModels(e.target.value)}
-                  />
+              {testResult?.providerId === selected.id && (
+                <div
+                  className={`fw-banner ${testResult.result.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
+                  role={testResult.result.ok ? 'status' : 'alert'}
+                >
+                  <span>{describeProviderTest(testResult.result, selected.id, selected.displayName)}</span>
                 </div>
-                <div className="fw-field">
-                  <label htmlFor="fw-headers">Extra headers (optional)</label>
-                  <input
-                    id="fw-headers"
-                    type="text"
-                    className="fw-input"
-                    placeholder="Header: value"
-                    value={extraHeaders}
-                    onChange={(e) => setExtraHeaders(e.target.value)}
-                  />
-                </div>
-              </>
-            )}
-
-            {testResult?.providerId === selected.id && (
-              <div
-                className={`fw-banner ${testResult.result.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
-                style={{ borderRadius: 'var(--fw-radius-sm)' }}
-              >
-                <span>{describeProviderTest(testResult.result, selected.id, selected.displayName)}</span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
-              <button
-                type="button"
-                className="fw-btn"
-                onClick={() =>
-                  onTest({
-                    id: selected.id,
-                    apiKey: apiKey || undefined,
-                    baseUrl: baseUrl || undefined,
-                    port: showOllamaFields ? Number(port) : undefined,
-                  })
-                }
-              >
-                Test connection
-              </button>
-              <button
-                type="button"
-                className="fw-btn fw-btn-primary"
-                onClick={() =>
-                  onSave({
-                    id: selected.id,
-                    apiKey: apiKey || undefined,
-                    baseUrl: baseUrl || undefined,
-                    extraHeaders: extraHeaders || undefined,
-                    models: models || undefined,
-                    port: showOllamaFields ? Number(port) : undefined,
-                  })
-                }
-              >
-                Save and connect
-              </button>
-            </div>
-
-            {providersResponse?.propertiesPath && (
-              <div className="fw-small fw-muted fw-tabular" style={{ marginTop: 'auto' }}>
-                Persists to: {providersResponse.propertiesPath}
-              </div>
-            )}
+              )}
+            </>
+          ) : (
+            <div className="fw-empty">Start the Feather Wand daemon to configure providers.</div>
+          )}
+          <div className="fw-provider-storage-note fw-small fw-muted">
+            Keys are saved in JMeter&apos;s user.properties on this computer.
           </div>
-        ) : (
-          <div className="fw-empty">Start the Feather Wand daemon to configure providers.</div>
-        )}
+        </div>
       </div>
-      <div className="fw-small fw-muted">Keys stay on your machine inside JMeter user.properties.</div>
     </SettingsPage>
   );
 };

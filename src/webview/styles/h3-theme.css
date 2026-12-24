@@ -662,6 +662,18 @@ select:focus-visible,
   border-bottom: 1px solid var(--fw-border);
 }
 
+.fw-banner-stack {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fw-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .fw-banner-info {
   background: var(--fw-info-soft);
   color: var(--fw-fg);
@@ -1664,6 +1676,7 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
 
 .fw-settings-page-heading {
   display: flex;
+  flex-wrap: wrap;
   max-width: 760px;
   align-items: center;
   justify-content: space-between;
@@ -1672,6 +1685,7 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
 }
 
 .fw-settings-page-heading h1 {
+  min-width: 0;
   margin: 0;
   font-size: var(--fw-text-xl);
   font-weight: 600;
@@ -1835,18 +1849,22 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   width: 100%;
 }
 
-.fw-settings-connectors-body {
+.fw-settings-connectors-body,
+.fw-settings-providers-body {
   display: block;
 }
 
-.fw-settings-connectors-layout {
+.fw-settings-connectors-layout,
+.fw-settings-providers-layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  min-width: 0;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
 }
 
-.fw-settings-connectors-list {
+.fw-settings-connectors-list,
+.fw-settings-providers-list {
   display: flex;
   width: 240px;
   align-self: start;
@@ -1948,21 +1966,18 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   min-width: 0;
   flex-direction: column;
   gap: 2px;
+  overflow-wrap: anywhere;
 }
 
 .fw-connector-heading-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .fw-connector-heading-summary {
-  overflow: hidden;
   color: var(--fw-fg-muted);
   font-size: var(--fw-text-sm);
   font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .fw-connector-help-link {
@@ -1972,11 +1987,17 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   white-space: nowrap;
 }
 
-.fw-settings-connectors-form {
+.fw-settings-connectors-form,
+.fw-settings-providers-form {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 12px;
+}
+
+.fw-provider-free-copy {
+  margin: 0;
+  font-size: var(--fw-text-md);
 }
 
 .fw-connector-steps {
@@ -2136,11 +2157,13 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   gap: 8px;
 }
 
-.fw-settings-view.is-narrow .fw-settings-connectors-layout {
+.fw-settings-view.is-narrow .fw-settings-connectors-layout,
+.fw-settings-view.is-narrow .fw-settings-providers-layout {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.fw-settings-view.is-narrow .fw-settings-connectors-list {
+.fw-settings-view.is-narrow .fw-settings-connectors-list,
+.fw-settings-view.is-narrow .fw-settings-providers-list {
   position: static;
   width: auto;
   padding-right: 0;
@@ -2178,15 +2201,108 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   white-space: nowrap;
 }
 
+.fw-model-results {
+  --fw-model-grid-columns: 20px minmax(0, 1fr) 72px 112px 28px;
+}
+
+.fw-model-column-header,
 .fw-model-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--fw-model-grid-columns);
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+}
+
+.fw-model-column-header {
+  padding: 0 10px 4px;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  white-space: nowrap;
+}
+
+.fw-model-row {
   padding: 7px 10px;
   border-radius: var(--fw-radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
+}
+
+.fw-model-context,
+.fw-model-price {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.fw-model-price-short {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .fw-model-results {
+    --fw-model-grid-columns: 20px minmax(0, 1fr) auto 28px;
+  }
+
+  .fw-model-context {
+    display: none;
+  }
+
+  .fw-model-price-long {
+    display: none;
+  }
+
+  .fw-model-price-short {
+    display: inline;
+  }
+}
+
+.fw-model-logo {
+  display: flex;
+  justify-content: center;
+}
+
+.fw-model-name {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.fw-model-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-model-chat-only {
+  flex: 0 0 auto;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  white-space: nowrap;
+}
+
+.fw-model-list,
+.fw-model-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fw-model-group-label {
+  padding: 6px 10px 2px;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  font-weight: 500;
+}
+
+.fw-model-pin {
+  opacity: 0;
+}
+
+.fw-model-row:hover .fw-model-pin,
+.fw-model-row:focus-within .fw-model-pin,
+.fw-model-row.pinned .fw-model-pin {
+  opacity: 1;
 }
 
 .fw-model-row:hover {
@@ -2194,50 +2310,6 @@ body.vscode-high-contrast .fw-switch:focus-visible {
 }
 
 .fw-model-row.selected {
-  background: var(--fw-bg-active);
-  border-color: var(--fw-border);
-}
-
-.fw-provider-layout {
-  display: grid;
-  grid-template-columns: 200px 1fr;
-  gap: 12px;
-}
-
-@media (max-width: 600px) {
-  .fw-provider-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-.fw-provider-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  border-right: 1px solid var(--fw-border);
-  padding-right: 10px;
-}
-
-.fw-provider-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--fw-radius-sm);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  font-size: var(--fw-text-sm);
-}
-
-.fw-provider-item:hover {
-  background: var(--fw-bg-hover);
-}
-
-.fw-provider-item.active {
   background: var(--fw-bg-active);
   border-color: var(--fw-border);
 }
@@ -2255,7 +2327,6 @@ body.vscode-high-contrast .fw-icon-btn.active,
 body.vscode-high-contrast .fw-segmented-btn.active,
 body.vscode-high-contrast .fw-model-row.selected,
 body.vscode-high-contrast .fw-menu-item.active,
-body.vscode-high-contrast .fw-provider-item.active,
 body.vscode-high-contrast .fw-connector-row.active {
   outline: 1px solid var(--vscode-contrastActiveBorder);
   outline-offset: -1px;
@@ -2266,9 +2337,12 @@ body.vscode-high-contrast .fw-icon-btn:not(:disabled):hover,
 body.vscode-high-contrast .fw-segmented-btn:hover,
 body.vscode-high-contrast .fw-model-row:hover,
 body.vscode-high-contrast .fw-menu-item:not(:disabled):hover,
-body.vscode-high-contrast .fw-provider-item:hover,
 body.vscode-high-contrast .fw-connector-row:hover {
   outline: 1px dashed var(--vscode-contrastActiveBorder);
+}
+
+body.vscode-high-contrast .fw-model-pin {
+  opacity: 1;
 }
 
 .fw-field {
