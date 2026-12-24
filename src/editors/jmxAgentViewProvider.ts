@@ -84,6 +84,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   ): Promise<void> {
     const panelId = ++this.panelSeq;
     this.activePanels.add(webviewPanel);
+    webviewPanel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'feather-wand-32.png');
     webviewPanel.webview.options = {
       enableScripts: true,
       localResourceRoots: [

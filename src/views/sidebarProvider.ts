@@ -13,6 +13,8 @@ export class FeatherWandSidebarProvider implements vscode.TreeDataProvider<Sideb
   private runtime: RuntimeStatus | null = null;
   private mcpUrl: string | null = null;
 
+  constructor(private readonly extensionUri?: vscode.Uri) {}
+
   update(runtime: RuntimeStatus | null, mcpUrl: string | null) {
     this.runtime = runtime;
     this.mcpUrl = mcpUrl;
@@ -36,7 +38,9 @@ export class FeatherWandSidebarProvider implements vscode.TreeDataProvider<Sideb
     const item = new vscode.TreeItem(element.label, vscode.TreeItemCollapsibleState.None);
     item.description = element.description;
     item.resourceUri = element.uri;
-    item.iconPath = new vscode.ThemeIcon('file-code');
+    item.iconPath = this.extensionUri
+      ? vscode.Uri.joinPath(this.extensionUri, 'media', 'feather-wand-32.png')
+      : new vscode.ThemeIcon('file-code');
     item.command = {
       command: 'featherWand.openAgentView',
       title: 'Open in Feather Wand Agent View',
