@@ -1,12 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { SessionSummary, SessionsResponse } from '../../daemon/types';
+import { useMenuKeyboard } from '../lib/useMenuKeyboard';
 import {
   ArchiveIcon,
   DownloadIcon,
   EditIcon,
   MoreIcon,
   PinIcon,
-  PlusIcon,
   RestoreIcon,
   SearchIcon,
   TrashIcon,
@@ -14,7 +14,6 @@ import {
 
 interface SessionSidebarProps {
   sessions: SessionsResponse | null;
-  onNewSession: () => void;
   onLoadSession: (id: string) => void;
   onSessionAction: (id: string, action: string, value?: string) => void;
   onExportSession: (id: string, format: 'md' | 'html') => void;
@@ -33,7 +32,6 @@ function formatRelative(ts: number): string {
 
 export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   sessions,
-  onNewSession,
   onLoadSession,
   onSessionAction,
   onExportSession,
@@ -43,8 +41,8 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [openMenu, setOpenMenu] = useState<{ item: SessionSummary; top: number; left: number } | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuKeyboard = useMenuKeyboard(Boolean(openMenu), () => setOpenMenu(null), openMenu?.item.id ?? null);
+  const { menuRef, triggerRef } = menuKeyboard;
 
   const runMenuAction = (action: () => void) => {
     triggerRef.current?.focus();
@@ -58,9 +56,6 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
 
   useEffect(() => {
     if (!openMenu) return;
-    const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
-    firstItem?.focus();
-
     const onDocMouseDown = (e: MouseEvent) => {
       const target = e.target as Element | null;
       if (
@@ -72,42 +67,23 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
       }
       setOpenMenu(null);
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpenMenu(null);
-        triggerRef.current?.focus();
-      }
-    };
     window.addEventListener('mousedown', onDocMouseDown);
-    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('mousedown', onDocMouseDown);
-      window.removeEventListener('keydown', onKeyDown);
     };
   }, [openMenu]);
 
-  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
-    );
-    if (items.length === 0) return;
-    const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      items[(currentIdx + 1) % items.length].focus();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      items[(currentIdx - 1 + items.length) % items.length].focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      items[0].focus();
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      items[items.length - 1].focus();
-    } else if (e.key === 'Tab') {
-      setOpenMenu(null);
-    }
+  const openItemMenu = (item: SessionSummary, trigger: HTMLButtonElement) => {
+    const rect = trigger.getBoundingClientRect();
+    const menuWidth = 180;
+    const estimatedHeight = tab === 'trash' ? 76 : 210;
+    const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+    const top =
+      rect.bottom + estimatedHeight + 8 > window.innerHeight
+        ? Math.max(8, rect.top - estimatedHeight - 4)
+        : rect.bottom + 4;
+    triggerRef.current = trigger;
+    setOpenMenu({ item, top, left });
   };
 
   const commitRename = (id: string) => {
@@ -156,15 +132,6 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
     <aside className="fw-sidebar" aria-label="Chats sidebar">
       <div className="fw-pane-header">
         <span className="fw-pane-title">Chats</span>
-        <button
-          type="button"
-          className="fw-icon-btn"
-          title="New chat"
-          aria-label="New chat"
-          onClick={onNewSession}
-        >
-          <PlusIcon size={14} />
-        </button>
       </div>
 
       <div className="fw-sidebar-controls">
@@ -294,22 +261,14 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                           aria-label="Chat actions"
                           aria-haspopup="menu"
                           aria-expanded={isMenuOpen}
+                          onKeyDown={(e) => menuKeyboard.onTriggerKeyDown(e, () => openItemMenu(item, e.currentTarget))}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (isMenuOpen) {
                               setOpenMenu(null);
                               return;
                             }
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            const menuWidth = 180;
-                            const estimatedHeight = tab === 'trash' ? 76 : 210;
-                            const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
-                            const top =
-                              rect.bottom + estimatedHeight + 8 > window.innerHeight
-                                ? Math.max(8, rect.top - estimatedHeight - 4)
-                                : rect.bottom + 4;
-                            triggerRef.current = e.currentTarget;
-                            setOpenMenu({ item, top, left });
+                            openItemMenu(item, e.currentTarget);
                           }}
                         >
                           <MoreIcon size={14} />
@@ -338,7 +297,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
             zIndex: 80,
           }}
           onClick={(e) => e.stopPropagation()}
-          onKeyDown={handleMenuKeyDown}
+          onKeyDown={menuKeyboard.onMenuKeyDown}
         >
           {tab === 'trash' ? (
             <>
@@ -406,7 +365,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <ArchiveIcon size={12} />
-                <span>{openMenu.item.archived ? 'Move to Active' : 'Mark Done'}</span>
+                <span>{openMenu.item.archived ? 'Move to active' : 'Mark as done'}</span>
               </button>
               <div className="fw-menu-sep" />
               <button
@@ -419,7 +378,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <DownloadIcon size={12} />
-                <span>Export Markdown</span>
+                <span>Export as Markdown</span>
               </button>
               <button
                 type="button"
@@ -431,7 +390,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <DownloadIcon size={12} />
-                <span>Export HTML</span>
+                <span>Export as HTML</span>
               </button>
               <div className="fw-menu-sep" />
               <button
@@ -444,7 +403,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                 }}
               >
                 <TrashIcon size={12} />
-                <span>Move to Trash</span>
+                <span>Move to trash</span>
               </button>
             </>
           )}

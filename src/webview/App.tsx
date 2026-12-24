@@ -1080,6 +1080,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           recordingActive={Boolean(recordStatus?.active)}
           recordingSamples={recordStatus?.sampleCount ?? 0}
           runtimeReady={runtimeReady}
+          canExportChat={entries.length > 0}
           onToggleSidebar={() => {
             const panes = togglePane({ sidebarOpen, peekOpen }, 'sidebar', isNarrow);
             setSidebarOpen(panes.sidebarOpen);
@@ -1118,7 +1119,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           {sidebarOpen && (
             <SessionSidebar
               sessions={sessions}
-              onNewSession={() => post({ type: 'newSession' })}
               onLoadSession={(id) => {
                 if (isNarrow) setSidebarOpen(false);
                 post({ type: 'loadSession', id });
@@ -1288,11 +1288,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               plan={plan}
               selectedId={selectedElementId}
               elementDetails={elementDetails}
-              smokeRunning={smokeRunning}
               onSelectElement={handleSelectElement}
-              onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
               onSavePlan={() => post({ type: 'savePlan' })}
-              onOpenXml={() => post({ type: 'openRawXml' })}
               onEditScript={(id, language) => post({ type: 'editGroovyScript', id, language })}
               onClose={() => setPeekOpen(false)}
             />
