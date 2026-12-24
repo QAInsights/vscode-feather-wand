@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { QuickRepliesResponse } from '../../daemon/types';
-import { CloseIcon, PlusIcon, TrashIcon } from './Icons';
+import { PlusIcon, TrashIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface QuickRepliesModalProps {
   data: QuickRepliesResponse | null;
@@ -101,38 +102,18 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
   };
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Quick Replies"
-      onClick={onClose}
-    >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(600px, 100%)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <span>Quick Replies</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
+    <Modal title="Quick Replies" onClose={onClose} size="md">
         {isLoading ? (
-          <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <>
             <div className="fw-small fw-muted">Loading quick replies...</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onClose}>
                 Cancel
               </button>
             </div>
-          </div>
+          </>
         ) : (
-        <form className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }} onSubmit={handleSave}>
+        <form className="fw-modal-form" onSubmit={handleSave}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
             {items.map((it, idx) => (
               <button
@@ -251,7 +232,6 @@ export const QuickRepliesModal: React.FC<QuickRepliesModalProps> = ({
           </div>
         </form>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 };

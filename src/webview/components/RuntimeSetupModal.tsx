@@ -1,6 +1,7 @@
 import React from 'react';
 import type { RuntimeStatus } from '../../daemon/types';
-import { CloseIcon, DownloadIcon, FolderIcon, WrenchIcon } from './Icons';
+import { DownloadIcon, FolderIcon, WrenchIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface RuntimeSetupModalProps {
   runtime: RuntimeStatus | null;
@@ -23,19 +24,20 @@ export const RuntimeSetupModal: React.FC<RuntimeSetupModalProps> = ({
   onSelectJar,
   onClose,
 }) => (
-  <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="JMeter runtime setup" onClick={onClose}>
-    <div className="fw-modal" style={{ width: 'min(560px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-      <div className="fw-modal-header">
-        <div className="fw-modal-title">
-          <WrenchIcon size={15} />
-          <span>JMeter Runtime</span>
-        </div>
-        <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-          <CloseIcon size={14} />
+  <Modal
+    title="JMeter Runtime"
+    icon={<WrenchIcon size={15} />}
+    onClose={onClose}
+    size="md"
+    footer={
+      <>
+        <span className="fw-small fw-muted">Downloads are SHA-512 verified into ~/.jmeter-ai/runtime.</span>
+        <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
+          Close
         </button>
-      </div>
-
-      <div className="fw-modal-body">
+      </>
+    }
+  >
         <div className="fw-review-node">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong>Java 17+</strong>
@@ -103,14 +105,5 @@ export const RuntimeSetupModal: React.FC<RuntimeSetupModalProps> = ({
             <span>Browse JAR</span>
           </button>
         </div>
-      </div>
-
-      <div className="fw-modal-footer">
-        <span className="fw-small fw-muted">Downloads are SHA-512 verified into ~/.jmeter-ai/runtime.</span>
-        <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
+  </Modal>
 );

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { PromptItem } from '../../daemon/types';
-import { CloseIcon, EditIcon, PlusIcon, SearchIcon, TrashIcon } from './Icons';
+import { EditIcon, PlusIcon, SearchIcon, TrashIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface PromptLibraryModalProps {
   prompts: PromptItem[];
@@ -109,36 +110,21 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
   const displayedError = localError || saveError;
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Prompt Library"
-      onClick={onClose}
+    <Modal
+      title="Prompt Library"
+      onClose={onClose}
+      size="lg"
+      maxHeight="84vh"
+      bodyClassName="fw-prompt-modal-body"
     >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(680px, 100%)', maxHeight: '84vh', display: 'flex', flexDirection: 'column' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <span>Prompt Library</span>
-          </div>
-          <div className="fw-header-group">
-            {!editorOpen && (
+          {!editorOpen && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" className="fw-btn fw-btn-sm" onClick={startNew}>
                 <PlusIcon size={12} />
                 <span>New prompt</span>
               </button>
-            )}
-            <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-              <CloseIcon size={14} />
-            </button>
-          </div>
-        </div>
-
-        <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflow: 'hidden' }}>
+            </div>
+          )}
           {editorOpen ? (
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <label className="fw-field">
@@ -255,8 +241,6 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
               </div>
             </>
           )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

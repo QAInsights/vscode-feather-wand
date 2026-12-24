@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import type { ProvidersResponse } from '../../daemon/types';
 import { describeProviderTest, type ProviderTestResult } from '../lib/providerTestMessage';
 import { ProviderLogo } from './ProviderLogo';
-import { CheckIcon, CloseIcon, PlugIcon } from './Icons';
+import { CheckIcon, PlugIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface ProviderSetupModalProps {
   providersResponse: ProvidersResponse | null;
@@ -49,19 +50,20 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
   const showOllamaFields = selected?.id === 'OLLAMA';
 
   return (
-    <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Connect a provider" onClick={onClose}>
-      <div className="fw-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <PlugIcon size={15} />
-            <span>Connect a provider</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
+    <Modal
+      title="Connect a provider"
+      icon={<PlugIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <span className="fw-small fw-muted">Keys stay on your machine inside JMeter user.properties.</span>
+          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
+            Close
           </button>
-        </div>
-
-        <div className="fw-modal-body">
+        </>
+      }
+    >
           <div className="fw-provider-layout">
             <div className="fw-provider-list">
               {providers.map((p) => (
@@ -213,15 +215,6 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
               <div className="fw-empty">Start the Feather Wand daemon to configure providers.</div>
             )}
           </div>
-        </div>
-
-        <div className="fw-modal-footer">
-          <span className="fw-small fw-muted">Keys stay on your machine inside JMeter user.properties.</span>
-          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

@@ -6,7 +6,8 @@ import type {
   ConnectorTestResult,
 } from '../../daemon/types';
 import { decodeBasicCredentials, encodeBasicCredentials } from '../lib/basicCredentials';
-import { CheckIcon, CloseIcon, PlugIcon, PlusIcon, TrashIcon } from './Icons';
+import { CheckIcon, PlugIcon, PlusIcon, TrashIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface ConnectorsModalProps {
   data: ConnectorsResponse | null;
@@ -194,32 +195,14 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
   };
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Connectors"
-      onClick={onClose}
+    <Modal
+      title="Connectors"
+      icon={<PlugIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      maxHeight="85vh"
+      bodyClassName="fw-connectors-modal-body"
     >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(820px, 100%)', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <PlugIcon size={15} />
-            <span>Connectors</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        <div
-          className="fw-modal-body"
-          style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: '16px', overflow: 'hidden', flex: 1 }}
-        >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', paddingRight: '6px', borderRight: '1px solid var(--fw-border)' }}>
             {entries.namedPresets.map((p) => {
               const saved = savedConnectors.find((c) => c.id === p.id);
@@ -466,8 +449,6 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
               </div>
             </div>
           </form>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

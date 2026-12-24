@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { FeatherWandSettings } from '../../daemon/types';
-import { CloseIcon, SearchIcon, WrenchIcon } from './Icons';
+import { SearchIcon, WrenchIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface SettingsModalProps {
   settings: FeatherWandSettings | null;
@@ -121,29 +122,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
   }, [rows, query]);
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Feather Wand Settings"
-      onClick={onClose}
+    <Modal
+      title="Settings"
+      icon={<WrenchIcon size={15} />}
+      onClose={onClose}
+      size="md"
+      maxHeight="82vh"
+      bodyClassName="fw-settings-modal-body"
     >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(580px, 100%)', maxHeight: '82vh', display: 'flex', flexDirection: 'column' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <WrenchIcon size={15} />
-            <span>Settings</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflow: 'hidden' }}>
           <div className="fw-search-wrap">
             <span className="fw-search-icon">
               <SearchIcon size={12} />
@@ -184,8 +170,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
               ))
             )}
           </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

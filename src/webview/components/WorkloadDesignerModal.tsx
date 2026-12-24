@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import type { WorkloadResult } from '../../daemon/types';
 import { workloadShape } from '../lib/workloadShape';
-import { CheckIcon, CloseIcon, CopyIcon, SlidersIcon } from './Icons';
+import { CheckIcon, CopyIcon, SlidersIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface WorkloadDesignerModalProps {
   result: WorkloadResult | null;
@@ -65,19 +66,21 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
   const displayCommand = result?.command ? formatCliCommandForPlatform(result.command, isWindows) : '';
 
   return (
-    <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Workload Designer" onClick={onClose}>
-      <div className="fw-modal" style={{ width: 'min(620px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <SlidersIcon size={15} />
-            <span>Workload Designer</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
+    <Modal
+      title="Workload Designer"
+      icon={<SlidersIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <span className="fw-small fw-muted">Uses the same WorkloadCalculator engine as JMeter.</span>
+          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
+            Close
           </button>
-        </div>
-
-        <form className="fw-modal-body" onSubmit={handleCalculate}>
+        </>
+      }
+    >
+        <form className="fw-modal-form" onSubmit={handleCalculate}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
             <div className="fw-field">
               <label htmlFor="fw-wl-users">Virtual users</label>
@@ -183,14 +186,6 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
             </>
           )}
         </form>
-
-        <div className="fw-modal-footer">
-          <span className="fw-small fw-muted">Uses the same WorkloadCalculator engine as JMeter.</span>
-          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

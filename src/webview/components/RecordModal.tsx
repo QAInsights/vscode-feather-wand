@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { RecordStatus } from '../../daemon/types';
-import { CloseIcon, CopyIcon, LinkIcon, PlusIcon, RecordIcon, StopIcon } from './Icons';
+import { CopyIcon, LinkIcon, PlusIcon, RecordIcon, StopIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface RecordModalProps {
   status: RecordStatus | null;
@@ -82,34 +83,22 @@ export const RecordModal: React.FC<RecordModalProps> = ({
   };
 
   return (
-    <div
-      className="fw-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Record HTTP Traffic"
-      onClick={onClose}
+    <Modal
+      title={
+        <>
+          Record Test Plan
+          {isActive && (
+            <span className="fw-badge fw-badge-error">
+              Recording ({status?.sampleCount ?? 0})
+            </span>
+          )}
+        </>
+      }
+      icon={<RecordIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      bodyClassName="fw-record-modal-body"
     >
-      <div
-        className="fw-modal"
-        style={{ width: 'min(620px, 100%)' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <RecordIcon size={15} />
-            <span>Record Test Plan</span>
-            {isActive && (
-              <span className="fw-badge fw-badge-error">
-                Recording ({status?.sampleCount ?? 0})
-              </span>
-            )}
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
-          </button>
-        </div>
-
-        <div className="fw-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {!isActive && (
             <div className="fw-segmented" role="tablist" aria-label="Recording mode">
               <button
@@ -329,8 +318,6 @@ export const RecordModal: React.FC<RecordModalProps> = ({
               </div>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

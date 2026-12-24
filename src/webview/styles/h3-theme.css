@@ -1484,6 +1484,18 @@ select:focus-visible,
   overflow: hidden;
 }
 
+.fw-modal-sm {
+  width: min(440px, 100%);
+}
+
+.fw-modal-md {
+  width: min(560px, 100%);
+}
+
+.fw-modal-lg {
+  width: min(680px, 100%);
+}
+
 .fw-modal-header {
   display: flex;
   align-items: center;
@@ -1507,6 +1519,33 @@ select:focus-visible,
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.fw-modal-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  width: 100%;
+}
+
+.fw-modal-body.fw-connectors-modal-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.fw-modal-body.fw-prompt-modal-body,
+.fw-modal-body.fw-settings-modal-body {
+  gap: 10px;
+  overflow: hidden;
+}
+
+.fw-modal-body.fw-record-modal-body {
   gap: 12px;
 }
 

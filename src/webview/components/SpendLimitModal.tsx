@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { SpendStatus } from '../../daemon/types';
-import { CloseIcon, DollarIcon } from './Icons';
+import { DollarIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface SpendLimitModalProps {
   spend: SpendStatus | null;
@@ -33,19 +34,21 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
   };
 
   return (
-    <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Spend Limits" onClick={onClose}>
-      <div className="fw-modal" style={{ width: 'min(520px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <DollarIcon size={15} />
-            <span>Spend Limits</span>
-          </div>
-          <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-            <CloseIcon size={14} />
+    <Modal
+      title="Spend Limits"
+      icon={<DollarIcon size={15} />}
+      onClose={onClose}
+      size="md"
+      footer={
+        <>
+          <span className="fw-small fw-muted">Shared with JMeter via ~/.jmeter-ai/spend.json &amp; user.properties.</span>
+          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
+            Close
           </button>
-        </div>
-
-        <form className="fw-modal-body" onSubmit={handleSubmit}>
+        </>
+      }
+    >
+        <form className="fw-modal-form" onSubmit={handleSubmit}>
           <div className="fw-kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
             <div className="fw-kpi">
               <div className="fw-kpi-label">Conversation</div>
@@ -95,14 +98,6 @@ export const SpendLimitModal: React.FC<SpendLimitModalProps> = ({ spend, onSave,
             </button>
           </div>
         </form>
-
-        <div className="fw-modal-footer">
-          <span className="fw-small fw-muted">Shared with JMeter via ~/.jmeter-ai/spend.json &amp; user.properties.</span>
-          <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

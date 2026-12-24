@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { CorrelationCandidateItem } from '../../daemon/types';
-import { CloseIcon, LinkIcon, RefreshIcon } from './Icons';
+import { LinkIcon, RefreshIcon } from './Icons';
+import { Modal } from './Modal';
 
 interface CorrelationModalProps {
   candidates: CorrelationCandidateItem[];
@@ -35,25 +36,36 @@ export const CorrelationModal: React.FC<CorrelationModalProps> = ({
   };
 
   return (
-    <div className="fw-modal-backdrop" role="dialog" aria-modal="true" aria-label="Correlation Finder" onClick={onClose}>
-      <div className="fw-modal" style={{ width: 'min(660px, 100%)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="fw-modal-header">
-          <div className="fw-modal-title">
-            <LinkIcon size={15} />
-            <span>Correlation Finder</span>
-          </div>
+    <Modal
+      title="Correlation Finder"
+      icon={<LinkIcon size={15} />}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <>
+          <span className="fw-small fw-muted">Inserts JMeter extractors and replaces hardcoded values automatically.</span>
           <div className="fw-header-group">
+            <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
+              Close
+            </button>
+            <button
+              type="button"
+              className="fw-btn fw-btn-primary"
+              disabled={selected.size === 0 || scanning}
+              onClick={() => onApply(Array.from(selected))}
+            >
+              Apply selected ({selected.size})
+            </button>
+          </div>
+        </>
+      }
+    >
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button type="button" className="fw-btn fw-btn-sm" disabled={scanning} onClick={onScan}>
               <RefreshIcon size={12} />
               <span>{scanning ? 'Scanning...' : 'Scan plan'}</span>
             </button>
-            <button type="button" className="fw-icon-btn" aria-label="Close" onClick={onClose}>
-              <CloseIcon size={14} />
-            </button>
           </div>
-        </div>
-
-        <div className="fw-modal-body">
           {appliedCount !== null && (
             <div className="fw-banner fw-banner-info" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
               <span>Applied {appliedCount} correlation extractor(s) to the active test plan.</span>
@@ -97,25 +109,6 @@ export const CorrelationModal: React.FC<CorrelationModalProps> = ({
               </div>
             ))
           )}
-        </div>
-
-        <div className="fw-modal-footer">
-          <span className="fw-small fw-muted">Inserts JMeter extractors and replaces hardcoded values automatically.</span>
-          <div className="fw-header-group">
-            <button type="button" className="fw-btn fw-btn-ghost" onClick={onClose}>
-              Close
-            </button>
-            <button
-              type="button"
-              className="fw-btn fw-btn-primary"
-              disabled={selected.size === 0 || scanning}
-              onClick={() => onApply(Array.from(selected))}
-            >
-              Apply selected ({selected.size})
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
