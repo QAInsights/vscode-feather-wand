@@ -305,13 +305,22 @@ export function activate(context: vscode.ExtensionContext) {
       await vscode.commands.executeCommand('vscode.openWith', target, 'default');
     }),
     vscode.commands.registerCommand('featherWand.newTestPlan', async (contextUri?: vscode.Uri) => {
+      const isDiskBackedScheme = (scheme: string) => scheme === 'file' || scheme === 'vscode-remote';
+
       let targetDir: vscode.Uri | undefined;
-      if (contextUri && contextUri.scheme === 'file') {
+      if (contextUri) {
+        if (!isDiskBackedScheme(contextUri.scheme)) {
+          vscode.window.showErrorMessage(
+            'Feather Wand requires a local or remote disk-backed workspace to create and run .jmx test plans.',
+          );
+          return;
+        }
         try {
-          const stat = await fs.promises.stat(contextUri.fsPath);
-          targetDir = stat.isDirectory()
-            ? contextUri
-            : vscode.Uri.file(path.dirname(contextUri.fsPath));
+          const stat = await vscode.workspace.fs.stat(contextUri);
+          targetDir =
+            (stat.type & vscode.FileType.Directory) !== 0
+              ? contextUri
+              : vscode.Uri.joinPath(contextUri, '..');
         } catch {
           targetDir = undefined;
         }
@@ -337,17 +346,25 @@ export function activate(context: vscode.ExtensionContext) {
         }
       }
 
+      if (targetDir && !isDiskBackedScheme(targetDir.scheme)) {
+        vscode.window.showErrorMessage(
+          'Feather Wand requires a local or remote disk-backed workspace to create and run .jmx test plans.',
+        );
+        return;
+      }
+
       let target: vscode.Uri | undefined;
       if (targetDir) {
         let existingEntries: string[] = [];
         try {
-          existingEntries = await fs.promises.readdir(targetDir.fsPath);
+          const entries = await vscode.workspace.fs.readDirectory(targetDir);
+          existingEntries = entries.map(([name]) => name);
         } catch {
           existingEntries = [];
         }
         const existingLower = new Set(existingEntries.map((name) => name.toLowerCase()));
         const defaultName = suggestDefaultJmxName(existingEntries);
-        const relDir = vscode.workspace.asRelativePath(targetDir, false) || targetDir.fsPath;
+        const relDir = vscode.workspace.asRelativePath(targetDir, false) || targetDir.path;
 
         const entered = await vscode.window.showInputBox({
           title: 'Feather Wand: New JMeter Test Plan',
@@ -374,8 +391,23 @@ export function activate(context: vscode.ExtensionContext) {
           return;
         }
         target = vscode.Uri.joinPath(targetDir, normalized.filename);
+        let alreadyExists = false;
         try {
-          await fs.promises.writeFile(target.fsPath, EMPTY_JMX_TEMPLATE, { encoding: 'utf8', flag: 'wx' });
+          await vscode.workspace.fs.stat(target);
+          alreadyExists = true;
+        } catch {
+          alreadyExists = false;
+        }
+        if (alreadyExists) {
+          vscode.window.showErrorMessage(`"${normalized.filename}" already exists.`);
+          return;
+        }
+        try {
+          if (target.scheme === 'file') {
+            await fs.promises.writeFile(target.fsPath, EMPTY_JMX_TEMPLATE, { encoding: 'utf8', flag: 'wx' });
+          } else {
+            await vscode.workspace.fs.writeFile(target, Buffer.from(EMPTY_JMX_TEMPLATE, 'utf8'));
+          }
         } catch (err) {
           const code = (err as NodeJS.ErrnoException)?.code;
           if (code === 'EEXIST') {
@@ -395,7 +427,13 @@ export function activate(context: vscode.ExtensionContext) {
         if (!target) {
           return;
         }
-        await fs.promises.writeFile(target.fsPath, EMPTY_JMX_TEMPLATE, 'utf8');
+        if (!isDiskBackedScheme(target.scheme)) {
+          vscode.window.showErrorMessage(
+            'Feather Wand requires a local or remote disk-backed workspace to create and run .jmx test plans.',
+          );
+          return;
+        }
+        await vscode.workspace.fs.writeFile(target, Buffer.from(EMPTY_JMX_TEMPLATE, 'utf8'));
       }
 
       sidebar.refresh();

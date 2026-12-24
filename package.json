@@ -55,6 +55,12 @@
     "onCommand:featherWand.connectProvider",
     "onCommand:featherWand.copyMcpConfig"
   ],
+  "capabilities": {
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Feather Wand runs an Apache JMeter daemon that requires a disk-backed local or remote workspace."
+    }
+  },
   "contributes": {
     "languages": [
       {
