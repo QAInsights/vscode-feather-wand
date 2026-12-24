@@ -39,6 +39,8 @@ const TURN_SCOPED_EVENTS = new Set([
   'chat_completed',
 ]);
 
+const COMPOSER_HEIGHT_STATE_KEY = 'featherWand.composerHeight';
+
 /**
  * Custom editor for `*.jmx` files rendering the full 3-pane Feather Wand
  * Agent View (Chats sidebar + Chat/Agent transcript + Live Test plan Peek)
@@ -439,7 +441,20 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       try {
         switch (msg.type) {
           case 'ready':
+            post({
+              type: 'uiState',
+              composerHeight:
+                this.context.globalState.get<number | null>(COMPOSER_HEIGHT_STATE_KEY) ?? null,
+            });
             await connectAndLoad();
+            break;
+          case 'setComposerHeight':
+            if (
+              msg.height === null ||
+              (typeof msg.height === 'number' && Number.isFinite(msg.height))
+            ) {
+              await this.context.globalState.update(COMPOSER_HEIGHT_STATE_KEY, msg.height);
+            }
             break;
           case 'openRawXml':
             await vscode.commands.executeCommand('vscode.openWith', document.uri, 'default');

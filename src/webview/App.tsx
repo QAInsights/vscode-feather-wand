@@ -60,9 +60,17 @@ export interface AppProps {
 export const App: React.FC<AppProps> = ({ bridge }) => {
   const activeBridge = useMemo(() => bridge ?? createAutoBridge(), [bridge]);
 
+  const [initialBridgeState] = useState(() => activeBridge.getState?.());
+  const initialComposerHeight = initialBridgeState?.composerHeight;
+  const hasSavedComposerHeightRef = useRef(
+    typeof initialComposerHeight === 'number' ||
+      (initialComposerHeight === null &&
+        Object.prototype.hasOwnProperty.call(initialBridgeState ?? {}, 'composerHeight')),
+  );
   const [composerHeight, setComposerHeight] = useState<number | null>(() => {
-    const savedHeight = activeBridge.getState?.()?.composerHeight;
-    return typeof savedHeight === 'number' ? clampComposerHeight(savedHeight, window.innerHeight) : null;
+    return typeof initialComposerHeight === 'number'
+      ? clampComposerHeight(initialComposerHeight, window.innerHeight)
+      : null;
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [peekOpen, setPeekOpen] = useState(true);
@@ -414,6 +422,21 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
+        case 'uiState': {
+          const savedHeight = msg.composerHeight;
+          if (
+            !hasSavedComposerHeightRef.current &&
+            (typeof savedHeight === 'number' || savedHeight === null)
+          ) {
+            setComposerHeight(
+              typeof savedHeight === 'number'
+                ? clampComposerHeight(savedHeight, window.innerHeight)
+                : null,
+            );
+            hasSavedComposerHeightRef.current = true;
+          }
+          break;
+        }
         case 'init': {
           const initModels = msg.models as ModelsResponse;
           setStatusMessage('');
@@ -920,8 +943,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             onHeightChange={(height) => {
               const next =
                 height === null ? null : clampComposerHeight(height, window.innerHeight);
+              hasSavedComposerHeightRef.current = true;
               setComposerHeight(next);
               activeBridge.setState?.({ composerHeight: next });
+              post({ type: 'setComposerHeight', height: next });
             }}
             onModeChange={setMode}
             onReviewModeChange={setReviewMode}
