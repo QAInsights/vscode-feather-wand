@@ -15,8 +15,9 @@ export function applyMention(
   caret: number,
   insert: string,
 ): { text: string; caret: number } {
+  const end = caret + (text.slice(caret).match(/^\S*/)?.[0].length ?? 0);
   const replacement = /\s$/.test(insert) ? insert : `${insert} `;
-  const nextText = `${text.slice(0, start)}${replacement}${text.slice(caret)}`;
+  const nextText = `${text.slice(0, start)}${replacement}${text.slice(end)}`;
   return { text: nextText, caret: text.slice(0, start).length + replacement.length };
 }
 

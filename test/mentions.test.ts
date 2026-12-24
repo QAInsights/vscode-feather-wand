@@ -26,10 +26,17 @@ describe('findMentionQuery', () => {
 });
 
 describe('applyMention', () => {
-  it('adds a trailing space when the item does not have one', () => {
+  it('adds a trailing space when the caret is at the end of the text', () => {
     expect(applyMention('hello @th', 6, 9, '@this')).toEqual({
       text: 'hello @this ',
       caret: 12,
+    });
+  });
+
+  it('replaces the rest of the token after the caret', () => {
+    expect(applyMention('@testplan', 0, 3, '@testplan')).toEqual({
+      text: '@testplan ',
+      caret: 10,
     });
   });
 
