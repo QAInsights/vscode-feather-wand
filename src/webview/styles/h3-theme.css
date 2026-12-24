@@ -1850,6 +1850,7 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   display: flex;
   width: 240px;
   align-self: start;
+  min-width: 0;
   position: sticky;
   top: 0;
   flex-direction: column;
@@ -1858,11 +1859,293 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   border-right: 1px solid var(--fw-border);
 }
 
+.fw-connector-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--fw-radius-sm);
+  background: transparent;
+  color: var(--fw-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fw-connector-row:hover {
+  background: var(--fw-bg-hover);
+}
+
+.fw-connector-row.active {
+  background: var(--fw-bg-active);
+  color: var(--fw-fg-active);
+}
+
+.fw-connector-row svg {
+  flex: 0 0 auto;
+}
+
+.fw-connector-row-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fw-connector-row-name {
+  overflow: hidden;
+  font-size: var(--fw-text-md);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-connector-row-summary {
+  overflow: hidden;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-connector-row-state {
+  flex: 0 0 auto;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+}
+
+.fw-connector-list-separator {
+  border-top: 1px solid var(--fw-border);
+  margin: 4px 0;
+}
+
+.fw-connector-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.fw-connector-heading > svg {
+  flex: 0 0 auto;
+}
+
+.fw-connector-heading-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fw-connector-heading-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-connector-heading-summary {
+  overflow: hidden;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-connector-help-link {
+  flex: 0 0 auto;
+  color: var(--fw-link);
+  font-size: var(--fw-text-sm);
+  white-space: nowrap;
+}
+
 .fw-settings-connectors-form {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  gap: 12px;
+}
+
+.fw-connector-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+}
+
+.fw-connector-identity {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fw-connector-field-label {
+  color: var(--fw-fg);
+  font-size: var(--fw-text-md);
+  font-weight: 500;
+}
+
+.fw-connector-field-help {
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+}
+
+.fw-connector-env-input {
+  height: auto;
+  min-height: 80px;
+  padding: 8px;
+  resize: vertical;
+}
+
+.fw-connector-advanced {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+}
+
+.fw-connector-advanced summary {
+  width: fit-content;
+  color: var(--fw-link);
+  font-size: var(--fw-text-md);
+  cursor: pointer;
+}
+
+.fw-connector-test-results {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fw-connector-connected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fw-success-fg);
+  font-size: var(--fw-text-md);
+}
+
+.fw-connector-tool-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fw-connector-text-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fw-link);
+  font-family: var(--fw-font);
+  font-size: var(--fw-text-sm);
+  cursor: pointer;
+}
+
+.fw-connector-text-button:hover {
+  text-decoration: underline;
+}
+
+.fw-connector-tool-list {
+  max-height: 240px;
+  overflow-y: auto;
+  border-top: 1px solid var(--fw-border);
+  border-bottom: 1px solid var(--fw-border);
+}
+
+.fw-connector-tool-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--fw-border);
+  cursor: pointer;
+}
+
+.fw-connector-tool-row:last-child {
+  border-bottom: 0;
+}
+
+.fw-connector-tool-row input {
+  accent-color: var(--fw-accent);
+}
+
+.fw-connector-tool-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fw-connector-tool-name,
+.fw-connector-tool-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-connector-tool-name {
+  font-size: var(--fw-text-sm);
+}
+
+.fw-connector-tool-description {
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+}
+
+.fw-connector-tool-access {
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  white-space: nowrap;
+}
+
+.fw-connector-tool-access.read {
+  color: var(--fw-info-fg);
+}
+
+.fw-connector-tool-access.write {
+  color: var(--fw-warn-fg);
+}
+
+.fw-connector-footer {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fw-connector-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fw-settings-view.is-narrow .fw-settings-connectors-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fw-settings-view.is-narrow .fw-settings-connectors-list {
+  position: static;
+  width: auto;
+  padding-right: 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--fw-border);
+}
+
+.fw-settings-view.is-narrow .fw-connector-row {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .fw-connector-identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .fw-settings-view.is-narrow .fw-settings-layout {
@@ -1962,7 +2245,8 @@ body.vscode-high-contrast .fw-icon-btn.active,
 body.vscode-high-contrast .fw-segmented-btn.active,
 body.vscode-high-contrast .fw-model-row.selected,
 body.vscode-high-contrast .fw-menu-item.active,
-body.vscode-high-contrast .fw-provider-item.active {
+body.vscode-high-contrast .fw-provider-item.active,
+body.vscode-high-contrast .fw-connector-row.active {
   outline: 1px solid var(--vscode-contrastActiveBorder);
   outline-offset: -1px;
 }
@@ -1972,7 +2256,8 @@ body.vscode-high-contrast .fw-icon-btn:not(:disabled):hover,
 body.vscode-high-contrast .fw-segmented-btn:hover,
 body.vscode-high-contrast .fw-model-row:hover,
 body.vscode-high-contrast .fw-menu-item:not(:disabled):hover,
-body.vscode-high-contrast .fw-provider-item:hover {
+body.vscode-high-contrast .fw-provider-item:hover,
+body.vscode-high-contrast .fw-connector-row:hover {
   outline: 1px dashed var(--vscode-contrastActiveBorder);
 }
 
