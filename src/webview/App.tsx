@@ -1080,6 +1080,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           recordingActive={Boolean(recordStatus?.active)}
           recordingSamples={recordStatus?.sampleCount ?? 0}
           runtimeReady={runtimeReady}
+          canExportChat={entries.length > 0}
           onToggleSidebar={() => {
             const panes = togglePane({ sidebarOpen, peekOpen }, 'sidebar', isNarrow);
             setSidebarOpen(panes.sidebarOpen);

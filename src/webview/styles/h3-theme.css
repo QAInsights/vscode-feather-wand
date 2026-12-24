@@ -1954,18 +1954,16 @@ select:focus-visible,
 
 .fw-prop-row {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: minmax(120px, 40%) 1fr;
   gap: 6px;
   padding: 2px 0;
   border-bottom: 1px solid var(--fw-border);
 }
 
 .fw-prop-key {
-  font-family: var(--fw-mono);
   color: var(--fw-fg-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .fw-prop-val {

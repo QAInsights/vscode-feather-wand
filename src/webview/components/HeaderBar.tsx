@@ -19,6 +19,7 @@ interface HeaderBarProps {
   recordingActive: boolean;
   recordingSamples: number;
   runtimeReady: boolean;
+  canExportChat: boolean;
   onToggleSidebar: () => void;
   onTogglePeek: () => void;
   onNewChat: () => void;
@@ -41,6 +42,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   recordingActive,
   recordingSamples,
   runtimeReady,
+  canExportChat,
   onToggleSidebar,
   onTogglePeek,
   onNewChat,
@@ -223,7 +225,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
-                disabled={!runtimeReady}
+                disabled={!runtimeReady || !canExportChat}
+                title={canExportChat ? undefined : 'Send a message first'}
                 onClick={() => runMenuAction(() => onExportCurrentChat('md'))}
               >
                 <span>Export chat as Markdown</span>
@@ -232,7 +235,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
-                disabled={!runtimeReady}
+                disabled={!runtimeReady || !canExportChat}
+                title={canExportChat ? undefined : 'Send a message first'}
                 onClick={() => runMenuAction(() => onExportCurrentChat('html'))}
               >
                 <span>Export chat as HTML</span>
