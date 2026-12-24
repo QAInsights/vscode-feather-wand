@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { SessionSummary, SessionsResponse } from '../../daemon/types';
 import {
   ArchiveIcon,
   DownloadIcon,
   EditIcon,
+  MoreIcon,
   PinIcon,
   PlusIcon,
   RestoreIcon,
@@ -41,6 +42,67 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
+  const [openMenu, setOpenMenu] = useState<{ item: SessionSummary; top: number; left: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setOpenMenu(null);
+  }, [tab]);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    firstItem?.focus();
+
+    const onDocMouseDown = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (
+        (menuRef.current && target && menuRef.current.contains(target)) ||
+        target?.closest('[data-fw-session-menu-trigger]')?.getAttribute('data-fw-session-menu-trigger') ===
+          openMenu.item.id
+      ) {
+        return;
+      }
+      setOpenMenu(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpenMenu(null);
+        triggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('mousedown', onDocMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onDocMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenu]);
+
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+    );
+    if (items.length === 0) return;
+    const currentIdx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(currentIdx + 1) % items.length].focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(currentIdx - 1 + items.length) % items.length].focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus();
+    } else if (e.key === 'Tab') {
+      setOpenMenu(null);
+    }
+  };
 
   const commitRename = (id: string) => {
     const trimmed = draftTitle.trim();
@@ -148,7 +210,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
         </div>
       </div>
 
-      <div className="fw-session-list">
+      <div className="fw-session-list" onScroll={() => openMenu && setOpenMenu(null)}>
         {grouped.length === 0 ? (
           <div className="fw-empty">
             {query ? 'No matching chats.' : tab === 'trash' ? 'Trash is empty.' : tab === 'done' ? 'No archived chats.' : 'No chats yet.'}
@@ -160,10 +222,11 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
               {items.map((item) => {
                 const isActive = sessions?.activeSessionId === item.id;
                 const isEditing = editingId === item.id;
+                const isMenuOpen = openMenu?.item.id === item.id;
                 return (
                   <div
                     key={item.id}
-                    className={`fw-session-item ${isActive ? 'active' : ''}`}
+                    className={`fw-session-item ${isActive ? 'active' : ''} ${isMenuOpen ? 'menu-open' : ''}`}
                     role="button"
                     tabIndex={0}
                     onClick={() => {
@@ -212,86 +275,41 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                       </div>
                     </div>
 
-                    <div
-                      className="fw-session-actions"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {tab === 'trash' ? (
-                        <>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title="Restore chat"
-                            aria-label="Restore chat"
-                            onClick={() => onSessionAction(item.id, 'restore')}
-                          >
-                            <RestoreIcon size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title="Delete permanently"
-                            aria-label="Delete permanently"
-                            onClick={() => onSessionAction(item.id, 'deletePermanent')}
-                          >
-                            <TrashIcon size={12} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title="Rename chat"
-                            aria-label="Rename chat"
-                            onClick={() => {
-                              setEditingId(item.id);
-                              setDraftTitle(item.title || '');
-                            }}
-                          >
-                            <EditIcon size={11} />
-                          </button>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title="Export Markdown"
-                            aria-label="Export Markdown"
-                            onClick={() => onExportSession(item.id, 'md')}
-                          >
-                            <DownloadIcon size={11} />
-                          </button>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title={item.pinned ? 'Unpin chat' : 'Pin chat'}
-                            aria-label={item.pinned ? 'Unpin chat' : 'Pin chat'}
-                            onClick={() => onSessionAction(item.id, item.pinned ? 'unpin' : 'pin')}
-                          >
-                            <PinIcon size={12} filled={item.pinned} />
-                          </button>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title={item.archived ? 'Move to Active' : 'Mark Done'}
-                            aria-label={item.archived ? 'Move to Active' : 'Mark Done'}
-                            onClick={() =>
-                              onSessionAction(item.id, item.archived ? 'unarchive' : 'archive')
+                    {!isEditing && (
+                      <div
+                        className="fw-session-actions"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className={`fw-icon-btn ${isMenuOpen ? 'active' : ''}`}
+                          data-fw-session-menu-trigger={item.id}
+                          title="Chat actions"
+                          aria-label="Chat actions"
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isMenuOpen) {
+                              setOpenMenu(null);
+                              return;
                             }
-                          >
-                            <ArchiveIcon size={12} />
-                          </button>
-                          <button
-                            type="button"
-                            className="fw-icon-btn"
-                            title="Move to Trash"
-                            aria-label="Move to Trash"
-                            onClick={() => onSessionAction(item.id, 'delete')}
-                          >
-                            <TrashIcon size={12} />
-                          </button>
-                        </>
-                      )}
-                    </div>
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const menuWidth = 180;
+                            const estimatedHeight = tab === 'trash' ? 76 : 210;
+                            const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
+                            const top =
+                              rect.bottom + estimatedHeight + 8 > window.innerHeight
+                                ? Math.max(8, rect.top - estimatedHeight - 4)
+                                : rect.bottom + 4;
+                            triggerRef.current = e.currentTarget;
+                            setOpenMenu({ item, top, left });
+                          }}
+                        >
+                          <MoreIcon size={14} />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -299,6 +317,139 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
           ))
         )}
       </div>
+
+      {openMenu && (
+        <div
+          ref={menuRef}
+          className="fw-menu"
+          role="menu"
+          style={{
+            position: 'fixed',
+            top: `${openMenu.top}px`,
+            left: `${openMenu.left}px`,
+            right: 'auto',
+            minWidth: '180px',
+            zIndex: 80,
+          }}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={handleMenuKeyDown}
+        >
+          {tab === 'trash' ? (
+            <>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.item.id;
+                  setOpenMenu(null);
+                  onSessionAction(id, 'restore');
+                }}
+              >
+                <RestoreIcon size={12} />
+                <span>Restore chat</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.item.id;
+                  setOpenMenu(null);
+                  onSessionAction(id, 'deletePermanent');
+                }}
+              >
+                <TrashIcon size={12} />
+                <span>Delete permanently</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const target = openMenu.item;
+                  setOpenMenu(null);
+                  setEditingId(target.id);
+                  setDraftTitle(target.title || '');
+                }}
+              >
+                <EditIcon size={12} />
+                <span>Rename</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const target = openMenu.item;
+                  setOpenMenu(null);
+                  onSessionAction(target.id, target.pinned ? 'unpin' : 'pin');
+                }}
+              >
+                <PinIcon size={12} filled={openMenu.item.pinned} />
+                <span>{openMenu.item.pinned ? 'Unpin' : 'Pin'}</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const target = openMenu.item;
+                  setOpenMenu(null);
+                  onSessionAction(target.id, target.archived ? 'unarchive' : 'archive');
+                }}
+              >
+                <ArchiveIcon size={12} />
+                <span>{openMenu.item.archived ? 'Move to Active' : 'Mark Done'}</span>
+              </button>
+              <div className="fw-menu-sep" />
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.item.id;
+                  setOpenMenu(null);
+                  onExportSession(id, 'md');
+                }}
+              >
+                <DownloadIcon size={12} />
+                <span>Export Markdown</span>
+              </button>
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.item.id;
+                  setOpenMenu(null);
+                  onExportSession(id, 'html');
+                }}
+              >
+                <DownloadIcon size={12} />
+                <span>Export HTML</span>
+              </button>
+              <div className="fw-menu-sep" />
+              <button
+                type="button"
+                className="fw-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  const id = openMenu.item.id;
+                  setOpenMenu(null);
+                  onSessionAction(id, 'delete');
+                }}
+              >
+                <TrashIcon size={12} />
+                <span>Move to Trash</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </aside>
   );
 };
