@@ -130,24 +130,31 @@ export const Composer: React.FC<ComposerProps> = ({
   }, [mentionQueryKey]);
 
   useLayoutEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
+    const updateHeight = () => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
 
-    if (height === null) {
-      textarea.style.height = 'auto';
-      const empty = text.length === 0;
-      const next = empty
-        ? COMPOSER_MIN_HEIGHT
-        : Math.min(COMPOSER_AUTO_MAX_HEIGHT, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
-      textarea.style.height = `${next}px`;
-      textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
-      setMeasuredHeight((current) => (current === next ? current : next));
-      return;
-    }
+      if (height === null) {
+        textarea.style.height = 'auto';
+        const empty = text.length === 0;
+        const maximum = Math.min(COMPOSER_AUTO_MAX_HEIGHT, composerMaxHeight(window.innerHeight));
+        const next = empty
+          ? COMPOSER_MIN_HEIGHT
+          : Math.min(maximum, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
+        textarea.style.height = `${next}px`;
+        textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
+        setMeasuredHeight((current) => (current === next ? current : next));
+        return;
+      }
 
-    textarea.style.height = `${height}px`;
-    textarea.style.overflowY = 'auto';
-    setMeasuredHeight((current) => (current === height ? current : height));
+      textarea.style.height = `${height}px`;
+      textarea.style.overflowY = 'auto';
+      setMeasuredHeight((current) => (current === height ? current : height));
+    };
+
+    updateHeight();
+    window.addEventListener('resize', updateHeight);
+    return () => window.removeEventListener('resize', updateHeight);
   }, [height, text]);
 
   const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
