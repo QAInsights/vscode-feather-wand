@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useMenuKeyboard } from '../lib/useMenuKeyboard';
 import {
   FeatherWandIcon,
   GearIcon,
@@ -54,11 +55,12 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onCopyMcpConfig,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const menuKeyboard = useMenuKeyboard(menuOpen, () => setMenuOpen(false));
+  const { menuRef, triggerRef } = menuKeyboard;
 
   const runMenuAction = (action: () => void) => {
-    menuTriggerRef.current?.focus();
+    triggerRef.current?.focus();
     setMenuOpen(false);
     action();
   };
@@ -66,7 +68,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   useEffect(() => {
     if (!menuOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
@@ -154,21 +156,28 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <GearIcon size={16} />
         </button>
 
-        <div className="fw-menu-wrap" ref={menuRef}>
+        <div className="fw-menu-wrap" ref={menuWrapRef}>
           <button
-            ref={menuTriggerRef}
+            ref={triggerRef}
             type="button"
             className="fw-icon-btn"
             title="More actions"
             aria-label="More actions"
+            aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
+            onKeyDown={(event) => menuKeyboard.onTriggerKeyDown(event, () => setMenuOpen(true))}
           >
             <MoreIcon size={15} />
           </button>
 
           {menuOpen && (
-            <div className="fw-menu fw-header-menu" role="menu">
+            <div
+              ref={menuRef}
+              className="fw-menu fw-header-menu"
+              role="menu"
+              onKeyDown={menuKeyboard.onMenuKeyDown}
+            >
               <div className="fw-menu-section">Tools</div>
               <button
                 type="button"
