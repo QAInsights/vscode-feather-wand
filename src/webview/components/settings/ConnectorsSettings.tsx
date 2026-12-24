@@ -286,7 +286,7 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
             <button
               type="button"
               className="fw-btn fw-btn-sm"
-              disabled={checkingCurrent || !command.trim() || !id.trim()}
+              disabled={testing || !command.trim() || !id.trim()}
               onClick={handleTest}
             >
               {checkingCurrent ? 'Checking…' : 'Check connection'}
