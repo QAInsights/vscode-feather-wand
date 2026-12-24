@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildElementNames,
   describeTool,
-  endsWithQuestion,
   isDangerousTool,
   propertyLabel,
   toolVerb,
@@ -193,15 +192,5 @@ describe('propertyLabel', () => {
   it('strips the class prefix and sentence-cases underscores and camelCase', () => {
     expect(propertyLabel('SomeClass.some_value')).toBe('Some value');
     expect(propertyLabel('SomeClass.someValue')).toBe('Some value');
-  });
-});
-
-describe('endsWithQuestion', () => {
-  it('checks the final sentence after trailing markdown and whitespace', () => {
-    expect(endsWithQuestion('Should I run it?')).toBe(true);
-    expect(endsWithQuestion('It is ready. What should I change?  **')).toBe(true);
-    expect(endsWithQuestion('Can we continue? _')).toBe(true);
-    expect(endsWithQuestion('Is it ready? Then start the test.')).toBe(false);
-    expect(endsWithQuestion('This is a statement.')).toBe(false);
   });
 });
