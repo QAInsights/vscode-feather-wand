@@ -72,6 +72,7 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
   const [localError, setLocalError] = useState<string | null>(null);
   const [testTargetKey, setTestTargetKey] = useState<string | null>(null);
   const [checkedTools, setCheckedTools] = useState<Set<string>>(() => new Set());
+  const [toolsTouched, setToolsTouched] = useState(false);
 
   const selectedPreset: ConnectorPreset | null = useMemo(() => {
     if (selectedKey === '__custom__') return entries.customPreset;
@@ -88,6 +89,10 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
   const isCustomConnector =
     selectedKey === '__custom__' || !entries.namedPresets.some((preset) => preset.id === selectedKey);
   const checkingCurrent = testing && testTargetKey === selectedKey;
+
+  useEffect(() => {
+    setToolsTouched(false);
+  }, [selectedKey]);
 
   useEffect(() => {
     setLocalError(null);
@@ -137,6 +142,7 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
   }, [selectedKey, savedConnectors, entries.namedPresets]);
 
   useEffect(() => {
+    setToolsTouched(false);
     if (shownTestResult?.ok) {
       setCheckedTools(initialAllowed(tools, existingSaved?.allowedTools ?? null));
     }
@@ -218,7 +224,9 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
       setLocalError(null);
       onSave({
         ...payload,
-        ...(shownTestResult?.ok ? { allowedTools: allowedToolsPayload(tools, checkedTools) } : {}),
+        ...(shownTestResult?.ok && toolsTouched
+          ? { allowedTools: allowedToolsPayload(tools, checkedTools, existingSaved?.allowedTools ?? null) }
+          : {}),
         create: true,
       });
       return;
@@ -226,7 +234,9 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
     setLocalError(null);
     onSave({
       ...payload,
-      ...(shownTestResult?.ok ? { allowedTools: allowedToolsPayload(tools, checkedTools) } : {}),
+      ...(shownTestResult?.ok && toolsTouched
+        ? { allowedTools: allowedToolsPayload(tools, checkedTools, existingSaved?.allowedTools ?? null) }
+        : {}),
       create: false,
     });
   };
@@ -506,14 +516,20 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                 <button
                   type="button"
                   className="fw-connector-text-button"
-                  onClick={() => setCheckedTools(new Set(tools.map((tool) => tool.name)))}
+                  onClick={() => {
+                    setCheckedTools(new Set(tools.map((tool) => tool.name)));
+                    setToolsTouched(true);
+                  }}
                 >
                   Select all
                 </button>
                 <button
                   type="button"
                   className="fw-connector-text-button"
-                  onClick={() => setCheckedTools(new Set())}
+                  onClick={() => {
+                    setCheckedTools(new Set());
+                    setToolsTouched(true);
+                  }}
                 >
                   Clear
                 </button>
@@ -529,14 +545,15 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                     <input
                       type="checkbox"
                       checked={checkedTools.has(tool.name)}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        setToolsTouched(true);
                         setCheckedTools((previous) => {
                           const next = new Set(previous);
                           if (event.target.checked) next.add(tool.name);
                           else next.delete(tool.name);
                           return next;
-                        })
-                      }
+                        });
+                      }}
                     />
                     <span className="fw-connector-tool-copy">
                       <span className="fw-connector-tool-name fw-mono">{tool.name}</span>

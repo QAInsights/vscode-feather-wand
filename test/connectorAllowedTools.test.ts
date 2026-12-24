@@ -12,12 +12,17 @@ describe('connector tool selections', () => {
     expect(initialAllowed(tools, ['search', 'missing'])).toEqual(new Set(['search']));
   });
 
-  it('sends null when every available tool is checked', () => {
-    expect(allowedToolsPayload(tools, new Set(['read', 'search', 'write']))).toBeNull();
+  it('sends null when every available tool is checked and none were previously restricted', () => {
+    expect(allowedToolsPayload(tools, new Set(['read', 'search', 'write']), null)).toBeNull();
   });
 
   it('sends checked tool names in sorted order for a partial selection', () => {
-    expect(allowedToolsPayload(tools, new Set(['write', 'search']))).toEqual(['search', 'write']);
+    expect(allowedToolsPayload(tools, new Set(['write', 'search']), null)).toEqual(['search', 'write']);
+  });
+
+  it('sends an explicit full list when removing a saved restriction', () => {
+    expect(allowedToolsPayload(tools, new Set(['read', 'search', 'write']), ['read']))
+      .toEqual(['read', 'search', 'write']);
   });
 });
 

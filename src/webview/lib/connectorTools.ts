@@ -20,10 +20,11 @@ export function initialAllowed(
 export function allowedToolsPayload(
   tools: readonly { name: string }[],
   checked: ReadonlySet<string>,
+  savedAllowed: readonly string[] | null,
 ): string[] | null {
   const available = new Set(tools.map((tool) => tool.name));
   const selected = [...available].filter((name) => checked.has(name)).sort();
-  if (selected.length === available.size) {
+  if (selected.length === available.size && savedAllowed === null) {
     return null;
   }
   return selected;
