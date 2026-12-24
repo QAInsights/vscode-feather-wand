@@ -1286,7 +1286,8 @@ select:focus-visible,
   cursor: pointer;
 }
 
-.fw-at-item:hover {
+.fw-at-item:hover,
+.fw-at-item.is-active {
   background: var(--fw-bg-hover);
 }
 

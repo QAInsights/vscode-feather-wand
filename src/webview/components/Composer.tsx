@@ -6,6 +6,7 @@ import {
   COMPOSER_AUTO_MAX_HEIGHT,
   COMPOSER_MIN_HEIGHT,
 } from '../lib/composerHeight';
+import { applyMention, cycleIndex, findMentionQuery } from '../lib/mentions';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import { ProviderLogo } from './ProviderLogo';
 import {
@@ -51,6 +52,14 @@ const BUILTIN_COMMANDS = [
   { cmd: '@testplan', desc: 'Include the full active test plan outline' },
 ];
 
+interface AtMatch {
+  cmd: string;
+  desc: string;
+  insert: string;
+}
+
+const mentionOptionId = (cmd: string) => `fw-at-item-${encodeURIComponent(cmd)}`;
+
 export const Composer: React.FC<ComposerProps> = ({
   busy,
   runtimeReady,
@@ -77,10 +86,14 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+  const [caret, setCaret] = useState(0);
+  const [activeMentionIndex, setActiveMentionIndex] = useState(0);
+  const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
   const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const suppressedQueryResetRef = useRef<string | null | undefined>(undefined);
   const resizeDragRef = useRef<{
     pointerId: number;
     startY: number;
@@ -88,6 +101,8 @@ export const Composer: React.FC<ComposerProps> = ({
     height: number;
   } | null>(null);
   const autoFocusedRef = useRef(false);
+  const mentionQuery = useMemo(() => findMentionQuery(text, caret), [text, caret]);
+  const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
 
   useEffect(() => {
     if (runtimeReady && !autoFocusedRef.current) {
@@ -101,6 +116,16 @@ export const Composer: React.FC<ComposerProps> = ({
       setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${externalDraft.text}` : externalDraft.text));
     }
   }, [externalDraft]);
+
+  useEffect(() => {
+    setActiveMentionIndex(0);
+    if (suppressedQueryResetRef.current === mentionQueryKey) {
+      setDismissedMentionKey(mentionQueryKey);
+    } else {
+      setDismissedMentionKey(null);
+    }
+    suppressedQueryResetRef.current = undefined;
+  }, [mentionQueryKey]);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -221,13 +246,10 @@ export const Composer: React.FC<ComposerProps> = ({
     }
   };
 
-  const atMatches = useMemo(() => {
-    const trimmed = text.trimStart();
-    if (!trimmed.startsWith('@') || trimmed.includes('\n')) {
-      return [];
-    }
-    const lower = trimmed.toLowerCase();
-    const promptEntries = prompts.map((p) => ({
+  const atMatches = useMemo<AtMatch[]>(() => {
+    if (!mentionQuery) return [];
+    const query = mentionQuery.query.toLowerCase();
+    const promptEntries: AtMatch[] = prompts.map((p) => ({
       cmd: `@prompts ${p.name}`,
       desc: p.preview || (p.builtin ? 'Built-in prompt' : 'Custom prompt'),
       insert: p.body,
@@ -235,20 +257,76 @@ export const Composer: React.FC<ComposerProps> = ({
     return [
       ...BUILTIN_COMMANDS.map((c) => ({ ...c, insert: c.cmd })),
       ...promptEntries,
-    ].filter((item) => item.cmd.toLowerCase().startsWith(lower) || lower === '@');
-  }, [text, prompts]);
+    ].filter((item) => item.cmd.toLowerCase().startsWith(query) || query === '@');
+  }, [mentionQuery, prompts]);
+  const visibleAtMatches = atMatches.slice(0, 10);
+  const mentionMenuOpen =
+    Boolean(mentionQuery) &&
+    visibleAtMatches.length > 0 &&
+    dismissedMentionKey !== mentionQueryKey;
+  const activeMention = visibleAtMatches[activeMentionIndex] ?? visibleAtMatches[0];
+
+  useEffect(() => {
+    if (!mentionMenuOpen || !activeMention) return;
+    document.getElementById(mentionOptionId(activeMention.cmd))?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeMention, mentionMenuOpen]);
 
   const submit = () => {
     const trimmed = text.trim();
     if (!trimmed || busy || !runtimeReady) return;
     onSend(trimmed);
     setText('');
+    setCaret(0);
+  };
+
+  const insertMention = (item: AtMatch) => {
+    if (!mentionQuery) return;
+    const result = applyMention(text, mentionQuery.start, caret, item.insert);
+    const nextQuery = findMentionQuery(result.text, result.caret);
+    const nextQueryKey = nextQuery ? `${nextQuery.start}:${nextQuery.query}` : null;
+    suppressedQueryResetRef.current = nextQueryKey;
+    setDismissedMentionKey(nextQueryKey);
+    setText(result.text);
+    setCaret(result.caret);
+    window.requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(result.caret, result.caret);
+      setCaret(result.caret);
+    });
+  };
+
+  const trackCaret = (event: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    setCaret(event.currentTarget.selectionStart);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionMenuOpen && mentionQuery && visibleAtMatches.length > 0) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveMentionIndex(
+          cycleIndex(visibleAtMatches.length, activeMentionIndex, e.key === 'ArrowDown' ? 1 : -1),
+        );
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setDismissedMentionKey(mentionQueryKey);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const item = visibleAtMatches[activeMentionIndex] ?? visibleAtMatches[0];
+        if (item) insertMention(item);
+        return;
+      }
+    }
     if (e.key === 'Tab' && !text && suggestion) {
       e.preventDefault();
       setText(suggestion);
+      setCaret(suggestion.length);
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -284,15 +362,23 @@ export const Composer: React.FC<ComposerProps> = ({
           onKeyDown={handleResizeKeyDown}
           onDoubleClick={resetHeight}
         />
-        {atMatches.length > 0 && (
-          <div className="fw-at-popover" role="listbox" aria-label="Slash and @ commands">
-            {atMatches.slice(0, 10).map((item) => (
+        {mentionMenuOpen && (
+          <div
+            id="fw-at-popover"
+            className="fw-at-popover"
+            role="listbox"
+            aria-label="Slash and @ commands"
+          >
+            {visibleAtMatches.map((item, index) => (
               <button
                 key={item.cmd}
+                id={mentionOptionId(item.cmd)}
                 type="button"
-                className="fw-at-item"
+                className={`fw-at-item ${index === activeMentionIndex ? 'is-active' : ''}`}
                 role="option"
-                onClick={() => setText(item.insert)}
+                aria-selected={index === activeMentionIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => insertMention(item)}
               >
                 <span className="fw-at-cmd">{item.cmd.trim()}</span>
                 <span className="fw-at-desc">{item.desc}</span>
@@ -325,11 +411,22 @@ export const Composer: React.FC<ComposerProps> = ({
             ref={textareaRef}
             className="fw-textarea"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setCaret(e.target.selectionStart);
+            }}
+            onSelect={trackCaret}
+            onKeyUp={trackCaret}
+            onClick={trackCaret}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             disabled={!runtimeReady}
             aria-label="Message Feather Wand"
+            aria-controls={mentionMenuOpen ? 'fw-at-popover' : undefined}
+            aria-expanded={mentionMenuOpen}
+            aria-activedescendant={
+              mentionMenuOpen && activeMention ? mentionOptionId(activeMention.cmd) : undefined
+            }
             placeholder={
               !runtimeReady
                 ? 'Set up Apache JMeter runtime to start...'
