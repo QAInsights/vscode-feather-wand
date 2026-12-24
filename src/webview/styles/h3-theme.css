@@ -887,6 +887,22 @@ select:focus-visible,
   opacity: 1;
 }
 
+.fw-msg-user-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.fw-msg-save-prompt {
+  font-size: var(--fw-text-sm);
+  opacity: 0.75;
+}
+
+.fw-message-error {
+  border-radius: var(--fw-radius-sm);
+}
+
 .fw-quick-replies {
   display: flex;
   flex-wrap: wrap;
@@ -1037,6 +1053,12 @@ select:focus-visible,
   text-align: left;
 }
 
+.fw-drawer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .fw-drawer-toggle:hover {
   color: var(--fw-fg);
   background: var(--fw-bg-hover);
@@ -1049,6 +1071,10 @@ select:focus-visible,
   color: var(--fw-fg-muted);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.fw-tool-drawer-body {
+  white-space: normal;
 }
 
 .fw-tool-row {
@@ -1068,6 +1094,54 @@ select:focus-visible,
   font-family: var(--fw-mono);
   font-size: var(--fw-text-sm);
   color: var(--fw-fg);
+}
+
+.fw-tool-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.fw-tool-status-running,
+.fw-tool-status-error {
+  flex: 0 0 auto;
+  font-size: var(--fw-text-sm);
+}
+
+.fw-tool-status-running {
+  color: var(--fw-fg-muted);
+}
+
+.fw-tool-status-error {
+  color: var(--fw-danger-fg);
+}
+
+.fw-tool-output-toggle {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fw-link);
+  font-size: var(--fw-text-sm);
+  cursor: pointer;
+}
+
+.fw-tool-output-toggle:hover {
+  text-decoration: underline;
+}
+
+.fw-tool-output {
+  max-height: 90px;
+  margin-top: 2px;
+  overflow-y: auto;
+  color: var(--fw-fg-muted);
+  font-family: var(--fw-mono);
+  font-size: var(--fw-text-sm);
+  white-space: pre-wrap;
+}
+
+.fw-triage-notice {
+  margin-top: 6px;
 }
 
 /* Inline Cards (Smoke Run, Plan Review, Question, Confirm) */
@@ -1152,21 +1226,63 @@ select:focus-visible,
   font-size: var(--fw-text-sm);
 }
 
-.fw-bar-track {
+.fw-smoke-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fw-smoke-section-heading {
+  font-weight: 600;
+}
+
+.fw-smoke-failure-heading {
+  color: var(--fw-danger-fg);
+  font-weight: 600;
+}
+
+.fw-smoke-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-transaction-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--fw-text-sm);
+}
+
+.fw-bar-progress {
+  appearance: none;
+  width: 100%;
   height: 7px;
+  border: 1px solid var(--fw-border);
   border-radius: var(--fw-radius-pill);
   background: var(--fw-bg-input);
-  border: 1px solid var(--fw-border);
   overflow: hidden;
 }
 
-.fw-bar-fill {
-  height: 100%;
+.fw-bar-progress::-webkit-progress-bar {
+  background: var(--fw-bg-input);
+}
+
+.fw-bar-progress::-webkit-progress-value {
   border-radius: var(--fw-radius-pill);
   background: var(--fw-link);
 }
 
-.fw-bar-fill.err {
+.fw-bar-progress.err::-webkit-progress-value {
+  background: var(--fw-danger);
+}
+
+.fw-bar-progress::-moz-progress-bar {
+  border-radius: var(--fw-radius-pill);
+  background: var(--fw-link);
+}
+
+.fw-bar-progress.err::-moz-progress-bar {
   background: var(--fw-danger);
 }
 
@@ -1188,6 +1304,35 @@ select:focus-visible,
   font-size: var(--fw-text-sm);
 }
 
+.fw-review-node-head.is-pending {
+  cursor: pointer;
+}
+
+.fw-review-kind,
+.fw-review-node-name {
+  font-size: var(--fw-text-sm);
+}
+
+.fw-review-kind {
+  font-weight: 500;
+}
+
+.fw-review-kind-added {
+  color: var(--fw-success-fg);
+}
+
+.fw-review-kind-removed {
+  color: var(--fw-danger-fg);
+}
+
+.fw-review-kind-changed {
+  color: var(--fw-warn-fg);
+}
+
+.fw-review-path.has-selection {
+  padding-left: 22px;
+}
+
 .fw-diff-prop {
   display: flex;
   flex-wrap: wrap;
@@ -1199,12 +1344,32 @@ select:focus-visible,
 }
 
 .fw-diff-before {
-  color: var(--fw-danger-fg);
+  color: var(--fw-fg-muted);
   text-decoration: line-through;
+}
+
+.fw-diff-empty {
+  color: var(--fw-fg-muted);
 }
 
 .fw-diff-after {
   color: var(--fw-success-fg);
+}
+
+.fw-question-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fw-question-text {
+  font-weight: 500;
+}
+
+.fw-question-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* Composer */

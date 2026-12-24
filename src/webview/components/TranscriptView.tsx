@@ -18,17 +18,17 @@ import {
   ChevronRightIcon,
   CopyIcon,
   RefreshIcon,
-  ShieldCheckIcon,
-  TerminalIcon,
   UndoIcon,
 } from './Icons';
 import { MarkdownView } from './MarkdownView';
 import { latencySummary, samplerLatency } from '../lib/smokeLatency';
+import { describeTool, endsWithQuestion, isDangerousTool, propertyLabel, toolVerb } from '../lib/toolLabels';
 import { isWaitingOnUser } from '../lib/transcript';
 
 interface TranscriptViewProps {
   entries: TranscriptEntry[];
   quickReplies: QuickReplyItem[];
+  resolveName?: (id: string) => string | undefined;
   onCopy: (text: string) => void;
   onRetry: (entryIndex: number) => void;
   onQuickReply: (message: string) => void;
@@ -77,8 +77,8 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
         </div>
 
         {run.samplers.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            <div className="fw-small fw-muted" style={{ fontWeight: 600 }}>
+          <div className="fw-smoke-section">
+            <div className="fw-small fw-muted fw-smoke-section-heading">
               Samplers
             </div>
             {run.samplers.slice(0, 10).map((s) => {
@@ -87,15 +87,15 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
               const err = s.jmeterErrors > 0 || s.softFailures > 0;
               return (
                 <div key={s.label} className="fw-bar-row">
-                  <span
-                    title={s.firstAssertionMessage || s.label}
-                    style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                  >
+                  <span className="fw-smoke-label" title={s.firstAssertionMessage || s.label}>
                     {s.label}
                   </span>
-                  <div className="fw-bar-track">
-                    <div className={`fw-bar-fill ${err ? 'err' : ''}`} style={{ width: `${pct}%` }} />
-                  </div>
+                  <progress
+                    className={`fw-bar-progress ${err ? 'err' : ''}`}
+                    value={pct}
+                    max={100}
+                    aria-label={`Relative latency for ${s.label}`}
+                  />
                   <span className="fw-tabular fw-small">
                     {fmtMs(val)} {s.responseCode ? `· ${s.responseCode}` : ''}
                   </span>
@@ -106,8 +106,8 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
         )}
 
         {run.topFailures.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div className="fw-small" style={{ color: 'var(--fw-danger-fg)', fontWeight: 600 }}>
+          <div className="fw-smoke-section">
+            <div className="fw-small fw-smoke-failure-heading">
               Top failures
             </div>
             {run.topFailures.slice(0, 5).map((f) => (
@@ -119,15 +119,12 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
         )}
 
         {run.transactions.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <div className="fw-small fw-muted" style={{ fontWeight: 600 }}>
+          <div className="fw-smoke-section">
+            <div className="fw-small fw-muted fw-smoke-section-heading">
               Transactions
             </div>
             {run.transactions.map((t) => (
-              <div
-                key={t.label}
-                style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: 'var(--fw-text-sm)' }}
-              >
+              <div key={t.label} className="fw-transaction-row">
                 <span>{t.label}</span>
                 <span className="fw-tabular fw-muted">
                   {t.samples} runs · {t.failed} failed · {fmtMs(t.latency.p95Ms ?? t.latency.medianMs)}
@@ -173,26 +170,27 @@ const PlanReviewCard: React.FC<{
     <div className="fw-card" role="region" aria-label="Proposed test plan edits">
       <div className="fw-card-header">
         <div className="fw-card-title">
-          <ShieldCheckIcon size={14} />
           <span>Proposed test plan changes</span>
         </div>
         {statusBadge()}
       </div>
       <div className="fw-card-body">
         {review.request.groups.map((group) => (
-          <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div key={group.id} className="fw-review-group">
             {group.nodes.map((node) => {
               const checked = selected.has(node.id);
               const kind = node.kinds[0] ?? 'CHANGED';
-              const badgeCls =
+              const kindLabel =
+                kind === 'ADDED' ? 'Added' : kind === 'REMOVED' ? 'Removed' : 'Changed';
+              const kindClass =
                 kind === 'ADDED'
-                  ? 'fw-badge fw-badge-success'
+                  ? 'fw-review-kind-added'
                   : kind === 'REMOVED'
-                    ? 'fw-badge fw-badge-danger'
-                    : 'fw-badge fw-badge-warn';
+                    ? 'fw-review-kind-removed'
+                    : 'fw-review-kind-changed';
               return (
                 <div key={node.id} className="fw-review-node">
-                  <label className="fw-review-node-head" style={{ cursor: review.status === 'pending' ? 'pointer' : 'default' }}>
+                  <label className={`fw-review-node-head ${review.status === 'pending' ? 'is-pending' : ''}`}>
                     {review.status === 'pending' && (
                       <input
                         type="checkbox"
@@ -200,23 +198,27 @@ const PlanReviewCard: React.FC<{
                         onChange={() => toggle(node.id)}
                       />
                     )}
-                    <span className={badgeCls} style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 5px' }}>
-                      {kind}
+                    <span className={`fw-review-kind ${kindClass}`}>
+                      {kindLabel}
                     </span>
-                    <strong style={{ fontSize: 'var(--fw-text-sm)' }}>{node.name || node.type}</strong>
+                    <strong className="fw-review-node-name">{node.name || node.type}</strong>
                     <span className="fw-small fw-muted">{node.type}</span>
                   </label>
                   {(node.afterPath || node.beforePath) && (
-                    <div className="fw-small fw-muted" style={{ paddingLeft: review.status === 'pending' ? '22px' : '0' }}>
+                    <div className={`fw-small fw-muted fw-review-path ${review.status === 'pending' ? 'has-selection' : ''}`}>
                       {node.afterPath || node.beforePath}
                     </div>
                   )}
                   {node.properties.map((prop) => (
                     <div key={`${node.id}-${prop.name}`} className="fw-diff-prop">
-                      <span>{prop.name}:</span>
-                      {prop.before !== null && <span className="fw-diff-before">{prop.before}</span>}
-                      <span>-&gt;</span>
-                      {prop.after !== null && <span className="fw-diff-after">{prop.after}</span>}
+                      <span>{propertyLabel(prop.name)}:</span>
+                      <span className={prop.before === null || prop.before === '' ? 'fw-diff-empty' : 'fw-diff-before'}>
+                        {prop.before === null || prop.before === '' ? '(empty)' : prop.before}
+                      </span>
+                      <span>→</span>
+                      <span className={prop.after === null || prop.after === '' ? 'fw-diff-empty' : 'fw-diff-after'}>
+                        {prop.after === null || prop.after === '' ? '(empty)' : prop.after}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -300,10 +302,10 @@ const QuestionCard: React.FC<{
       </div>
       <div className="fw-card-body">
         {state.request.questions.map((q, qIdx) => (
-          <div key={`${state.request.questionId}-${qIdx}`} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ fontWeight: 500 }}>{q.question}</div>
+          <div key={`${state.request.questionId}-${qIdx}`} className="fw-question-item">
+            <div className="fw-question-text">{q.question}</div>
             {q.options.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              <div className="fw-question-options">
                 {q.options.map((opt) => {
                   const chosen = selections[qIdx]?.includes(opt);
                   return (
@@ -370,38 +372,49 @@ const QuestionCard: React.FC<{
 const ConfirmCard: React.FC<{
   state: ConfirmCardState;
   onDecide: (confirmId: string, allow: boolean) => void;
-}> = ({ state, onDecide }) => (
-  <div className="fw-card" role="region" aria-label="Confirm destructive action">
-    <div className="fw-card-header">
-      <div className="fw-card-title">
-        <AlertTriangleIcon size={14} />
-        <span>Confirm action: {state.request.toolName}</span>
+  resolveName?: (id: string) => string | undefined;
+}> = ({ state, onDecide, resolveName }) => {
+  const title = `${describeTool(state.request.toolName, state.request.arguments, resolveName)}?`;
+  const dangerous = isDangerousTool(state.request.toolName);
+
+  return (
+    <div className="fw-card" role="region" aria-label={title}>
+      <div className="fw-card-header">
+        <div className="fw-card-title">
+          <AlertTriangleIcon size={14} />
+          <span>{title}</span>
+        </div>
       </div>
-      <span className="fw-badge">
-        {state.status === 'pending' ? 'Confirmation needed' : state.status === 'allowed' ? 'Allowed' : 'Denied'}
-      </span>
-    </div>
-    <div className="fw-card-body">
-      <pre style={{ margin: 0, fontFamily: 'var(--fw-mono)', fontSize: 'var(--fw-text-sm)', overflowX: 'auto' }}>
-        {JSON.stringify(state.request.arguments, null, 2)}
-      </pre>
-    </div>
-    {state.status === 'pending' && (
       <div className="fw-card-footer">
-        <button type="button" className="fw-btn fw-btn-danger" onClick={() => onDecide(state.request.confirmId, false)}>
-          Deny
-        </button>
-        <button type="button" className="fw-btn fw-btn-primary" onClick={() => onDecide(state.request.confirmId, true)}>
-          Allow
-        </button>
+        {state.status === 'pending' ? (
+          <>
+            <button
+              type="button"
+              className="fw-btn"
+              onClick={() => onDecide(state.request.confirmId, false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`fw-btn ${dangerous ? 'fw-btn-danger' : 'fw-btn-primary'}`}
+              onClick={() => onDecide(state.request.confirmId, true)}
+            >
+              {toolVerb(state.request.toolName)}
+            </button>
+          </>
+        ) : (
+          <span className="fw-small fw-muted">{state.status === 'allowed' ? 'Done' : 'Cancelled'}</span>
+        )}
       </div>
-    )}
-  </div>
-);
+    </div>
+  );
+};
 
 export const TranscriptView: React.FC<TranscriptViewProps> = ({
   entries,
   quickReplies,
+  resolveName,
   onCopy,
   onRetry,
   onQuickReply,
@@ -414,6 +427,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [openThoughts, setOpenThoughts] = useState<Set<string>>(() => new Set());
   const [openTools, setOpenTools] = useState<Set<string>>(() => new Set());
+  const [openToolOutputs, setOpenToolOutputs] = useState<Set<string>>(() => new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -442,13 +456,12 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
       {entries.map((entry, idx) => {
         if (entry.role === 'user') {
           return (
-            <div key={entry.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
+            <div key={entry.id} className="fw-msg-user-wrap">
               <div className="fw-msg-user">{entry.text}</div>
               {onSaveAsPrompt && (
                 <button
                   type="button"
-                  className="fw-btn fw-btn-ghost fw-btn-sm"
-                  style={{ fontSize: 'var(--fw-text-sm)', opacity: 0.75 }}
+                  className="fw-btn fw-btn-ghost fw-btn-sm fw-msg-save-prompt"
                   onClick={() => onSaveAsPrompt(entry.text)}
                 >
                   <span>Save prompt</span>
@@ -461,6 +474,18 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
         const thoughtsExpanded = openThoughts.has(entry.id);
         const toolsExpanded = openTools.has(entry.id);
         const isLastAssistant = idx === lastAssistantIndex;
+        const tools = entry.tools ?? [];
+        const toolActivityLabel = tools.some((tool) => tool.status === 'running')
+          ? 'Working…'
+          : `Used ${tools.length} tool${tools.length === 1 ? '' : 's'}`;
+        const suggestionReplies = (entry.suggestions ?? [])
+          .filter((suggestion) => suggestion !== entry.suggestions?.[0])
+          .map((suggestion) => ({ label: suggestion, message: suggestion }));
+        const replyItems = suggestionReplies.length > 0
+          ? suggestionReplies
+          : endsWithQuestion(entry.text)
+            ? quickReplies
+            : [];
 
         return (
           <div key={entry.id} className="fw-msg-assistant">
@@ -471,7 +496,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                   className="fw-drawer-toggle"
                   onClick={() => toggleSet(setOpenThoughts, entry.id)}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <span className="fw-drawer-label">
                     <BrainIcon size={13} />
                     <span>Thoughts</span>
                   </span>
@@ -481,63 +506,61 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
               </div>
             )}
 
-            {(entry.routingNotice || entry.triageNotice || (entry.tools && entry.tools.length > 0)) && (
+            {(entry.triageNotice || tools.length > 0) && (
               <div className="fw-drawer">
                 <button
                   type="button"
                   className="fw-drawer-toggle"
                   onClick={() => toggleSet(setOpenTools, entry.id)}
                 >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <TerminalIcon size={13} />
-                    <span>
-                      Tool activity
-                      {entry.tools?.length ? ` (${entry.tools.length})` : ''}
-                    </span>
+                  <span className="fw-drawer-label">
+                    <span>{toolActivityLabel}</span>
                   </span>
                   {toolsExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
                 </button>
                 {toolsExpanded && (
-                  <div className="fw-drawer-body" style={{ whiteSpace: 'normal' }}>
-                    {entry.routingNotice && (
-                      <div className="fw-small fw-muted" style={{ marginBottom: '6px' }}>
-                        {entry.routingNotice}
-                      </div>
-                    )}
-                    {entry.tools?.map((tool) => (
-                      <div key={tool.id} className="fw-tool-row">
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div className="fw-tool-name">{tool.name}</div>
-                          {tool.progress && <div className="fw-small fw-muted">{tool.progress}</div>}
-                          {tool.content && (
-                            <div
-                              className="fw-small fw-muted"
-                              style={{
-                                marginTop: '2px',
-                                maxHeight: '90px',
-                                overflowY: 'auto',
-                                whiteSpace: 'pre-wrap',
-                              }}
-                            >
-                              {tool.content}
+                  <div className="fw-drawer-body fw-tool-drawer-body">
+                    {tools.map((tool) => {
+                      const outputKey = `${entry.id}:${tool.id}`;
+                      const outputId = `fw-tool-output-${entry.id}-${tool.id}`;
+                      const outputShown = openToolOutputs.has(outputKey);
+                      return (
+                        <div key={tool.id} className="fw-tool-row">
+                          <div className="fw-tool-copy">
+                            <div className="fw-tool-name">
+                              {describeTool(tool.name, tool.arguments, resolveName)}
                             </div>
+                            {tool.progress && <div className="fw-small fw-muted">{tool.progress}</div>}
+                            {tool.content && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="fw-tool-output-toggle"
+                                  aria-expanded={outputShown}
+                                  aria-controls={outputId}
+                                  onClick={() => toggleSet(setOpenToolOutputs, outputKey)}
+                                >
+                                  {outputShown ? 'Hide output' : 'Show output'}
+                                </button>
+                                {outputShown && (
+                                  <div id={outputId} className="fw-tool-output">
+                                    {tool.content}
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                          {tool.status === 'running' && (
+                            <span className="fw-tool-status-running">Running…</span>
+                          )}
+                          {tool.status === 'error' && (
+                            <span className="fw-tool-status-error">Failed</span>
                           )}
                         </div>
-                        <span
-                          className={`fw-badge ${
-                            tool.status === 'error'
-                              ? 'fw-badge-danger'
-                              : tool.status === 'ok'
-                                ? 'fw-badge-success'
-                                : 'fw-badge-info'
-                          }`}
-                        >
-                          {tool.status === 'running' ? 'Running' : tool.status === 'ok' ? 'Done' : 'Error'}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {entry.triageNotice && (
-                      <div className="fw-small" style={{ marginTop: '6px' }}>
+                      <div className="fw-small fw-triage-notice">
                         {entry.triageNotice}
                       </div>
                     )}
@@ -551,7 +574,9 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
               <PlanReviewCard review={entry.review} onDecide={onDecideReview} onUndo={onUndoReview} />
             )}
             {entry.question && <QuestionCard state={entry.question} onAnswer={onAnswerQuestion} />}
-            {entry.confirm && <ConfirmCard state={entry.confirm} onDecide={onDecideConfirm} />}
+            {entry.confirm && (
+              <ConfirmCard state={entry.confirm} onDecide={onDecideConfirm} resolveName={resolveName} />
+            )}
 
             {entry.text ? (
               <MarkdownView text={entry.text} onCopy={onCopy} />
@@ -560,7 +585,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
             ) : null}
 
             {entry.error && !entry.text.includes(entry.error) && (
-              <div className="fw-banner fw-banner-error" style={{ borderRadius: 'var(--fw-radius-sm)' }}>
+              <div className="fw-banner fw-banner-error fw-message-error">
                 <span>{entry.error}</span>
               </div>
             )}
@@ -592,12 +617,9 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
               </div>
             )}
 
-            {!entry.streaming && isLastAssistant && (
+            {!entry.streaming && isLastAssistant && replyItems.length > 0 && (
               <div className="fw-quick-replies">
-                {(entry.suggestions && entry.suggestions.length > 0
-                  ? entry.suggestions.map((s) => ({ icon: 'suggestion', label: s, message: s }))
-                  : quickReplies
-                ).map((chip) => (
+                {replyItems.map((chip) => (
                   <button
                     key={chip.label}
                     type="button"
