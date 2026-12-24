@@ -117,13 +117,13 @@ describe('smoke result summaries', () => {
       .toBe('3 of 11 requests failed');
   });
 
-  it('reports transaction-only failures', () => {
+  it('counts failed transaction runs and caps each transaction at its sample count', () => {
     expect(smokeResultLine(smokeRun({
       transactions: [
-        transaction('Checkout', 4, 1),
-        transaction('Search', 6, 0),
+        transaction('Checkout', 4, 7),
+        transaction('Search', 6, 2),
       ],
-    }))).toBe('1 of 2 transactions failed');
+    }))).toBe('6 of 10 transaction runs failed');
   });
 
   it('reports an unspecified transaction failure when no transaction stats are available', () => {
@@ -199,6 +199,20 @@ describe('smoke follow-up prompts', () => {
       ],
     }))).toBe(
       'Why did the smoke run of "Checkout" fail? Failed transactions: Checkout (1 of 4 failed). Look at these and suggest fixes.',
+    );
+  });
+
+  it('includes both failed request and transaction lists', () => {
+    const failedRequest = {
+      ...resultSampler('GET /api/products', 5, 90, 1),
+      responseCode: '503',
+      firstAssertionMessage: 'Bad gateway',
+    };
+    expect(smokeFollowUpMessage(smokeRun({
+      samplers: [failedRequest],
+      transactions: [transaction('Checkout', 4, 2)],
+    }))).toBe(
+      'Why did the smoke run of "Checkout" fail? Failed requests: GET /api/products (503: Bad gateway). Failed transactions: Checkout (2 of 4 failed). Look at these and suggest fixes.',
     );
   });
 });

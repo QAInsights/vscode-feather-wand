@@ -1,4 +1,4 @@
-import type { SamplerStats, SmokeRunSnapshot } from '../../daemon/types';
+import type { SamplerStats, SmokeRunSnapshot, TransactionStats } from '../../daemon/types';
 
 export interface LatencySummaryItem {
   label: string;
@@ -33,6 +33,10 @@ export function samplerFailureCount(
   return Math.min(Math.max(sampler.samples, 0), Math.max(sampler.jmeterErrors + sampler.softFailures, 0));
 }
 
+function transactionFailureCount(transaction: Pick<TransactionStats, 'samples' | 'failed'>): number {
+  return Math.min(Math.max(transaction.failed, 0), Math.max(transaction.samples, 0));
+}
+
 export function smokeFailureCount(
   run: Pick<SmokeRunSnapshot, 'samples' | 'errorRate' | 'samplers'>,
 ): number {
@@ -55,11 +59,15 @@ export function smokeResultLine(
   >,
 ): string {
   const failures = smokeFailureCount(run);
-  const failedTransactions = run.transactions.filter((transaction) => transaction.failed > 0).length;
+  const failedTransactions = run.transactions.reduce(
+    (count, transaction) => count + transactionFailureCount(transaction),
+    0,
+  );
+  const transactionRuns = run.transactions.reduce((count, transaction) => count + transaction.samples, 0);
   const result = failures > 0
     ? `${failures} of ${run.samples} requests failed`
     : failedTransactions > 0
-      ? `${failedTransactions} of ${run.transactions.length} transactions failed`
+      ? `${failedTransactions} of ${transactionRuns} transaction runs failed`
       : run.hasTransactionFailures
         ? 'A transaction failed'
         : `All ${run.samples} requests passed`;
@@ -73,6 +81,7 @@ export function smokeFollowUpMessage(
   >,
 ): string {
   const planName = run.planName.trim() || 'Test plan';
+  const requestFailureCount = smokeFailureCount(run);
   const failedRequests = sortSmokeSamplers(run.samplers)
     .filter((sampler) => samplerFailureCount(sampler) > 0)
     .slice(0, 5)
@@ -85,22 +94,24 @@ export function smokeFollowUpMessage(
     })
     .filter(Boolean);
 
-  if (smokeFailureCount(run) > 0) {
-    const requests = failedRequests.length > 0 ? failedRequests.join('; ') : 'details unavailable';
-    return `Why did the smoke run of "${planName}" fail? Failed requests: ${requests}. Look at these and suggest fixes.`;
-  }
-
   const failedTransactions = run.transactions
-    .filter((transaction) => transaction.failed > 0)
+    .filter((transaction) => transactionFailureCount(transaction) > 0)
     .map((transaction) => {
       const label = transaction.label.trim();
-      const details = `(${transaction.failed} of ${transaction.samples} failed)`;
+      const details = `(${transactionFailureCount(transaction)} of ${transaction.samples} failed)`;
       return [label, details].filter(Boolean).join(' ');
     });
   const transactions = failedTransactions.length > 0
     ? failedTransactions.join('; ')
     : 'details unavailable';
-  return `Why did the smoke run of "${planName}" fail? Failed transactions: ${transactions}. Look at these and suggest fixes.`;
+  const sections: string[] = [];
+  if (requestFailureCount > 0) {
+    sections.push(`Failed requests: ${failedRequests.length > 0 ? failedRequests.join('; ') : 'details unavailable'}`);
+  }
+  if (run.hasTransactionFailures || failedTransactions.length > 0 || sections.length === 0) {
+    sections.push(`Failed transactions: ${transactions}`);
+  }
+  return `Why did the smoke run of "${planName}" fail? ${sections.join('. ')}. Look at these and suggest fixes.`;
 }
 
 export function sortSmokeSamplers(samplers: SamplerStats[]): SamplerStats[] {
