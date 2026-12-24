@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { QuickRepliesResponse } from '../../../daemon/types';
 import {
   ChevronDownIcon,
@@ -38,6 +38,7 @@ export const QuickRepliesSettings: React.FC<QuickRepliesSettingsProps> = ({
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (loading || !data || hydrated) return;
@@ -83,6 +84,17 @@ export const QuickRepliesSettings: React.FC<QuickRepliesSettingsProps> = ({
       if (prev === index) return target;
       if (prev === target) return index;
       return prev;
+    });
+    const direction = delta < 0 ? 'up' : 'down';
+    const fallback = delta < 0 ? 'down' : 'up';
+    window.requestAnimationFrame(() => {
+      const rows = listRef.current?.querySelectorAll('.fw-quick-reply-row');
+      const row = rows?.[target];
+      const button =
+        row?.querySelector<HTMLButtonElement>(`button[title="Move ${direction}"]:not([disabled])`) ??
+        row?.querySelector<HTMLButtonElement>(`button[title="Move ${fallback}"]:not([disabled])`) ??
+        row?.querySelector<HTMLButtonElement>('button[title="Edit quick reply"]');
+      button?.focus();
     });
   };
 
@@ -142,7 +154,7 @@ export const QuickRepliesSettings: React.FC<QuickRepliesSettingsProps> = ({
             }
           />
 
-          <div className="fw-list">
+          <div className="fw-list" ref={listRef}>
             {items.map((item, idx) => (
               <div key={idx} className="fw-quick-reply-row">
                 <div className="fw-list-row">
