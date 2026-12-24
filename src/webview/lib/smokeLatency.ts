@@ -66,6 +66,43 @@ export function smokeResultLine(
   return `${result}${run.stopped ? ' · Stopped' : ''}${run.timedOut ? ' · Timed out' : ''}`;
 }
 
+export function smokeFollowUpMessage(
+  run: Pick<
+    SmokeRunSnapshot,
+    'planName' | 'samples' | 'errorRate' | 'samplers' | 'hasTransactionFailures' | 'transactions'
+  >,
+): string {
+  const planName = run.planName.trim() || 'Test plan';
+  const failedRequests = sortSmokeSamplers(run.samplers)
+    .filter((sampler) => samplerFailureCount(sampler) > 0)
+    .slice(0, 5)
+    .map((sampler) => {
+      const label = sampler.label.trim();
+      const details = [sampler.responseCode.trim(), sampler.firstAssertionMessage.trim()]
+        .filter(Boolean)
+        .join(': ');
+      return [label, details ? `(${details})` : ''].filter(Boolean).join(' ');
+    })
+    .filter(Boolean);
+
+  if (smokeFailureCount(run) > 0) {
+    const requests = failedRequests.length > 0 ? failedRequests.join('; ') : 'details unavailable';
+    return `Why did the smoke run of "${planName}" fail? Failed requests: ${requests}. Look at these and suggest fixes.`;
+  }
+
+  const failedTransactions = run.transactions
+    .filter((transaction) => transaction.failed > 0)
+    .map((transaction) => {
+      const label = transaction.label.trim();
+      const details = `(${transaction.failed} of ${transaction.samples} failed)`;
+      return [label, details].filter(Boolean).join(' ');
+    });
+  const transactions = failedTransactions.length > 0
+    ? failedTransactions.join('; ')
+    : 'details unavailable';
+  return `Why did the smoke run of "${planName}" fail? Failed transactions: ${transactions}. Look at these and suggest fixes.`;
+}
+
 export function sortSmokeSamplers(samplers: SamplerStats[]): SamplerStats[] {
   return [...samplers].sort((left, right) => {
     const leftFailed = samplerFailureCount(left) > 0;

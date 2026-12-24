@@ -24,6 +24,7 @@ import {
   latencySummary,
   samplerFailureCount,
   samplerLatency,
+  smokeFollowUpMessage,
   smokeHasFailures,
   smokeResultLine,
   sortSmokeSamplers,
@@ -126,7 +127,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: st
           <button
             type="button"
             className="fw-btn fw-btn-sm fw-smoke-find-why"
-            onClick={() => onQuickReply('Why did the smoke run fail? Look at the failed requests and suggest fixes.')}
+            onClick={() => onQuickReply(smokeFollowUpMessage(run))}
           >
             Find out why
           </button>

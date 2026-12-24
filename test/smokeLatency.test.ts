@@ -3,6 +3,7 @@ import type { SamplerStats, SmokeRunSnapshot } from '../src/daemon/types';
 import {
   latencySummary,
   samplerLatency,
+  smokeFollowUpMessage,
   smokeHasFailures,
   smokeResultLine,
   sortSmokeSamplers,
@@ -151,6 +152,54 @@ describe('smoke failure detection', () => {
     expect(smokeHasFailures(smokeRun({ samplers: [resultSampler('Login', 10, 90, 1)] }))).toBe(true);
     expect(smokeHasFailures(smokeRun({ hasTransactionFailures: true }))).toBe(true);
     expect(smokeHasFailures(smokeRun({ transactions: [transaction('Checkout', 4, 1)] }))).toBe(true);
+  });
+});
+
+describe('smoke follow-up prompts', () => {
+  it('uses the failed samplers sorted by latency and caps the list at five', () => {
+    const slowFail = {
+      ...resultSampler('Slow fail', 10, 500, 1, 1),
+      responseCode: '502',
+      firstAssertionMessage: 'Bad gateway',
+    };
+    const samplers = [
+      resultSampler('Fast fail', 10, 50, 1),
+      slowFail,
+      resultSampler('Passed', 10, 1000),
+      resultSampler('Fail 4', 10, 400, 1),
+      resultSampler('Fail 3', 10, 300, 1),
+      resultSampler('Fail 2', 10, 200, 1),
+      resultSampler('Fail 5', 10, 100, 1),
+    ];
+    expect(smokeFollowUpMessage(smokeRun({ planName: 'Checkout A', samplers }))).toBe(
+      'Why did the smoke run of "Checkout A" fail? Failed requests: Slow fail (502: Bad gateway); Fail 4 (200); Fail 3 (200); Fail 2 (200); Fail 5 (200). Look at these and suggest fixes.',
+    );
+  });
+
+  it('omits missing response codes and assertion messages cleanly', () => {
+    const first = {
+      ...resultSampler('GET /products', 5, 90, 1),
+      firstAssertionMessage: '',
+    };
+    const second = {
+      ...resultSampler('GET /cart', 5, 80, 1),
+      responseCode: '',
+      firstAssertionMessage: 'Request timed out',
+    };
+    expect(smokeFollowUpMessage(smokeRun({ samplers: [first, second] }))).toBe(
+      'Why did the smoke run of "Checkout" fail? Failed requests: GET /products (200); GET /cart (Request timed out). Look at these and suggest fixes.',
+    );
+  });
+
+  it('lists failed transactions when request samplers passed', () => {
+    expect(smokeFollowUpMessage(smokeRun({
+      transactions: [
+        transaction('Checkout', 4, 1),
+        transaction('Search', 6, 0),
+      ],
+    }))).toBe(
+      'Why did the smoke run of "Checkout" fail? Failed transactions: Checkout (1 of 4 failed). Look at these and suggest fixes.',
+    );
   });
 });
 
