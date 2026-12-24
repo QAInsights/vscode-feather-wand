@@ -128,6 +128,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [quickRepliesSendImmediately, setQuickRepliesSendImmediately] = useState(true);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
   const [externalDraft, setExternalDraft] = useState<{ id: number; text: string } | null>(null);
+  const [composerEmpty, setComposerEmpty] = useState(true);
 
   const [mode, setMode] = useState<ChatMode>('chat');
   const [reviewMode, setReviewMode] = useState<ReviewMode>('review');
@@ -1182,6 +1183,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 <TranscriptView
                   entries={entries}
                   quickReplies={quickReplies}
+                  hideFirstSuggestion={composerEmpty}
                   resolveName={resolveElementName}
                   onCopy={(text) => post({ type: 'copyText', text })}
                   onRetry={handleRetry}
@@ -1216,6 +1218,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               attachments={attachments}
               prompts={prompts}
               suggestion={lastSuggestion}
+              onDraftEmptyChange={setComposerEmpty}
               externalDraft={externalDraft}
               height={composerHeight}
               onHeightChange={(height) => {

@@ -31,6 +31,7 @@ interface ComposerProps {
   attachments: PendingAttachment[];
   prompts: PromptItem[];
   suggestion: string;
+  onDraftEmptyChange?: (empty: boolean) => void;
   externalDraft?: { id: number; text: string } | null;
   height: number | null;
   onHeightChange: (height: number | null) => void;
@@ -77,6 +78,7 @@ export const Composer: React.FC<ComposerProps> = ({
   attachments,
   prompts,
   suggestion,
+  onDraftEmptyChange,
   externalDraft,
   height,
   onHeightChange,
@@ -95,6 +97,7 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+  const draftEmpty = text === '';
   const [caret, setCaret] = useState(0);
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
@@ -118,6 +121,10 @@ export const Composer: React.FC<ComposerProps> = ({
   const mentionQuery = useMemo(() => findMentionQuery(text, caret), [text, caret]);
   const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
   const atPopoverHeight = Math.max(48, Math.floor(atPopoverMaxHeight / 16) * 16);
+
+  useEffect(() => {
+    onDraftEmptyChange?.(draftEmpty);
+  }, [draftEmpty, onDraftEmptyChange]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 520px)');

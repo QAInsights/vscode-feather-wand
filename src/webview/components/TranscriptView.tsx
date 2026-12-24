@@ -23,11 +23,12 @@ import {
 import { MarkdownView } from './MarkdownView';
 import { latencySummary, samplerLatency } from '../lib/smokeLatency';
 import { describeTool, endsWithQuestion, isDangerousTool, propertyLabel, toolVerb } from '../lib/toolLabels';
-import { isWaitingOnUser } from '../lib/transcript';
+import { isWaitingOnUser, visibleSuggestions } from '../lib/transcript';
 
 interface TranscriptViewProps {
   entries: TranscriptEntry[];
   quickReplies: QuickReplyItem[];
+  hideFirstSuggestion?: boolean;
   resolveName?: (id: string) => string | undefined;
   onCopy: (text: string) => void;
   onRetry: (entryIndex: number) => void;
@@ -414,6 +415,7 @@ const ConfirmCard: React.FC<{
 export const TranscriptView: React.FC<TranscriptViewProps> = ({
   entries,
   quickReplies,
+  hideFirstSuggestion = false,
   resolveName,
   onCopy,
   onRetry,
@@ -478,8 +480,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
         const toolActivityLabel = tools.some((tool) => tool.status === 'running')
           ? 'Working…'
           : `Used ${tools.length} tool${tools.length === 1 ? '' : 's'}`;
-        const suggestionReplies = (entry.suggestions ?? [])
-          .filter((suggestion) => suggestion !== entry.suggestions?.[0])
+        const suggestionReplies = visibleSuggestions(entry.suggestions, hideFirstSuggestion)
           .map((suggestion) => ({ label: suggestion, message: suggestion }));
         const replyItems = suggestionReplies.length > 0
           ? suggestionReplies
