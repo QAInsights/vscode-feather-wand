@@ -14,8 +14,14 @@ export function applyMention(
   start: number,
   caret: number,
   insert: string,
+  cmd = insert,
 ): { text: string; caret: number } {
-  const end = caret + (text.slice(caret).match(/^\S*/)?.[0].length ?? 0);
+  const suffix = text.slice(caret).match(/^[\w-]*/)![0];
+  const shouldReplaceSuffix = cmd
+    .trim()
+    .toLowerCase()
+    .startsWith((text.slice(start, caret) + suffix).toLowerCase());
+  const end = shouldReplaceSuffix ? caret + suffix.length : caret;
   const replacement = /\s$/.test(insert) ? insert : `${insert} `;
   const nextText = `${text.slice(0, start)}${replacement}${text.slice(end)}`;
   return { text: nextText, caret: text.slice(0, start).length + replacement.length };

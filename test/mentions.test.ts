@@ -40,6 +40,27 @@ describe('applyMention', () => {
     });
   });
 
+  it('keeps punctuation and following text after a command', () => {
+    expect(applyMention('@sla, foo', 0, 4, '@sla')).toEqual({
+      text: '@sla , foo',
+      caret: 5,
+    });
+  });
+
+  it('keeps a word after a typed @ when it is not part of the selected command', () => {
+    expect(applyMention('@word', 0, 1, '@sla')).toEqual({
+      text: '@sla word',
+      caret: 5,
+    });
+  });
+
+  it('uses the command name rather than prompt body text to match the suffix', () => {
+    expect(applyMention('@prompts Some', 0, 9, 'Prompt body', '@prompts Some')).toEqual({
+      text: 'Prompt body ',
+      caret: 12,
+    });
+  });
+
   it('does not add another space when the item already ends with whitespace', () => {
     expect(applyMention('@prompts Foo', 0, 12, '@prompts Foo ')).toEqual({
       text: '@prompts Foo ',

@@ -301,7 +301,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   const insertMention = (item: AtMatch) => {
     if (!mentionQuery) return;
-    const result = applyMention(text, mentionQuery.start, caret, item.insert);
+    const result = applyMention(text, mentionQuery.start, caret, item.insert, item.cmd);
     const nextQuery = findMentionQuery(result.text, result.caret);
     const nextQueryKey = nextQuery ? `${nextQuery.start}:${nextQuery.query}` : null;
     suppressedQueryResetRef.current = nextQueryKey;
