@@ -24,6 +24,10 @@ interface ComposerProps {
   prompts: PromptItem[];
   suggestion: string;
   externalDraft?: { id: number; text: string } | null;
+  queuedMessage?: string | null;
+  restoreDraft?: { text: string; nonce: number } | null;
+  onEditQueued?: () => void;
+  onRemoveQueued?: () => void;
   onModeChange: (mode: ChatMode) => void;
   onReviewModeChange: (mode: ReviewMode) => void;
   onOpenModelPicker: () => void;
@@ -56,6 +60,10 @@ export const Composer: React.FC<ComposerProps> = ({
   prompts,
   suggestion,
   externalDraft,
+  queuedMessage,
+  restoreDraft,
+  onEditQueued,
+  onRemoveQueued,
   onModeChange,
   onReviewModeChange,
   onOpenModelPicker,
@@ -82,6 +90,13 @@ export const Composer: React.FC<ComposerProps> = ({
       setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${externalDraft.text}` : externalDraft.text));
     }
   }, [externalDraft]);
+
+  React.useEffect(() => {
+    if (!restoreDraft?.text) return;
+    setText((prev) =>
+      prev.trim() ? `${restoreDraft.text}\n\n${prev}` : restoreDraft.text,
+    );
+  }, [restoreDraft]);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;
@@ -129,7 +144,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   const submit = () => {
     const trimmed = text.trim();
-    if (!trimmed || busy || !runtimeReady) return;
+    if (!trimmed || !runtimeReady) return;
     onSend(trimmed);
     setText('');
   };
@@ -189,6 +204,24 @@ export const Composer: React.FC<ComposerProps> = ({
                 </button>
               </span>
             ))}
+          </div>
+        )}
+
+        {queuedMessage && (
+          <div className="fw-queued-message">
+            <span className="fw-small fw-muted">Sends after this reply</span>
+            <span className="fw-queued-message-text" title={queuedMessage}>{queuedMessage}</span>
+            <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onEditQueued}>
+              Edit
+            </button>
+            <button
+              type="button"
+              className="fw-icon-btn"
+              aria-label="Remove queued message"
+              onClick={onRemoveQueued}
+            >
+              <CloseIcon size={12} />
+            </button>
           </div>
         )}
 

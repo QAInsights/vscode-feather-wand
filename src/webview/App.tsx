@@ -31,7 +31,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { PlanPeekPanel } from './components/PlanPeekPanel';
 import { PromptLibraryModal } from './components/PromptLibraryModal';
-import { ProviderSetupModal, type ProviderTestResult } from './components/ProviderSetupModal';
+import { ProviderSetupModal } from './components/ProviderSetupModal';
 import { QuickRepliesModal } from './components/QuickRepliesModal';
 import { RecordModal } from './components/RecordModal';
 import { RuntimeSetupModal } from './components/RuntimeSetupModal';
@@ -42,6 +42,9 @@ import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
+import type { ProviderTestResult } from './lib/providerTestMessage';
+import { appendQueuedMessage } from './lib/queuedMessage';
+import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
 import type {
   ChatMode,
   PendingAttachment,
@@ -52,15 +55,33 @@ import type {
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(query);
+    const update = () => setMatches(mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener('change', update);
+    return () => mediaQuery.removeEventListener('change', update);
+  }, [query]);
+
+  return matches;
+}
+
 export interface AppProps {
   bridge?: HostBridge;
 }
 
 export const App: React.FC<AppProps> = ({ bridge }) => {
   const activeBridge = useMemo(() => bridge ?? createAutoBridge(), [bridge]);
+  const isNarrow = useMediaQuery('(max-width: 900px)');
 
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [peekOpen, setPeekOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(!isNarrow);
+  const [peekOpen, setPeekOpen] = useState(!isNarrow);
+  const providerTestProviderIdRef = useRef<string | null>(null);
 
   const [version, setVersion] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
@@ -76,7 +97,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [thinkingEffort, setThinkingEffort] = useState('medium');
 
   const [providersResponse, setProvidersResponse] = useState<ProvidersResponse | null>(null);
-  const [providerTestResult, setProviderTestResult] = useState<ProviderTestResult | null>(null);
+  const [providerTestResult, setProviderTestResult] = useState<{
+    providerId: string;
+    result: ProviderTestResult;
+  } | null>(null);
   const [sessions, setSessions] = useState<SessionsResponse | null>(null);
   const [quickReplies, setQuickReplies] = useState<QuickReplyItem[]>([]);
   const [quickRepliesData, setQuickRepliesData] = useState<QuickRepliesResponse | null>(null);
@@ -88,6 +112,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [reviewMode, setReviewMode] = useState<ReviewMode>('review');
   const [entries, setEntries] = useState<TranscriptEntry[]>([]);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [queuedMessage, setQueuedMessage] = useState<string | null>(null);
+  const [restoreDraft, setRestoreDraft] = useState<{ text: string; nonce: number } | null>(null);
   const [usage, setUsage] = useState<UsageSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [smokeRunning, setSmokeRunning] = useState(false);
@@ -166,6 +192,27 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   reviewModeRef.current = reviewMode;
   const selectedModelIdRef = useRef(selectedModelId);
   selectedModelIdRef.current = selectedModelId;
+  const queuedMessageRef = useRef<string | null>(queuedMessage);
+  queuedMessageRef.current = queuedMessage;
+  const sendMessageRef = useRef<(message: string) => void>(() => undefined);
+  const restoreDraftNonceRef = useRef(0);
+
+  useEffect(() => {
+    const panes = panesForBreakpoint(isNarrow);
+    setSidebarOpen(panes.sidebarOpen);
+    setPeekOpen(panes.peekOpen);
+  }, [isNarrow]);
+
+  useEffect(() => {
+    if (!isNarrow || (!sidebarOpen && !peekOpen)) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[aria-modal="true"]')) return;
+      setSidebarOpen(false);
+      setPeekOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isNarrow, sidebarOpen, peekOpen]);
 
   const updateTurn = useCallback(
     (turnId: string | undefined, updater: (entry: TranscriptEntry) => TranscriptEntry) => {
@@ -204,6 +251,14 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     },
     [],
   );
+
+  const flushQueuedMessage = useCallback(() => {
+    const message = queuedMessageRef.current;
+    if (!message) return;
+    queuedMessageRef.current = null;
+    setQueuedMessage(null);
+    sendMessageRef.current(message);
+  }, []);
 
   const handleSse = useCallback(
     (eventType: string, data: Record<string, unknown>) => {
@@ -381,6 +436,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             setUsage(data.usage as UsageSnapshot);
           }
           setBusy(false);
+          flushQueuedMessage();
           updateTurn(turnId, (e) => ({
             ...e,
             text: finalText,
@@ -392,7 +448,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         }
       }
     },
-    [updateTurn],
+    [flushQueuedMessage, updateTurn],
   );
 
   useEffect(() => {
@@ -591,7 +647,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setPromptSaveError(String(msg.error ?? 'Could not save prompt'));
           break;
         case 'providerTestResult':
-          setProviderTestResult(msg.result as ProviderTestResult);
+          setProviderTestResult({
+            providerId: providerTestProviderIdRef.current ?? '',
+            result: msg.result as ProviderTestResult,
+          });
           break;
         case 'providerSaved': {
           const updatedModels = msg.models as ModelsResponse;
@@ -599,10 +658,13 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setProvidersResponse(msg.providers as ProvidersResponse);
           setSelectedModelId(updatedModels.defaultModel || selectedModelIdRef.current);
           setProviderTestResult({
-            ok: true,
-            outcome: 'SAVED',
-            modelCount: updatedModels.models.length,
-            reason: 'Saved to user.properties',
+            providerId: providerTestProviderIdRef.current ?? '',
+            result: {
+              ok: true,
+              outcome: 'SAVED',
+              modelCount: updatedModels.models.length,
+              reason: '',
+            },
           });
           break;
         }
@@ -611,6 +673,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setStatusMessage('');
           setBootstrapping(false);
           setBusy(false);
+          flushQueuedMessage();
           setWorkloadCalculating(false);
           setCorrelationScanning(false);
           setConnectorTesting(false);
@@ -622,7 +685,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
     post({ type: 'ready' });
     return unsubscribe;
-  }, [activeBridge, handleSse, post]);
+  }, [activeBridge, flushQueuedMessage, handleSse, post]);
 
   const sendMessage = useCallback(
     (rawMessage: string) => {
@@ -656,6 +719,25 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     },
     [attachments, post],
   );
+  sendMessageRef.current = sendMessage;
+
+  const handleComposerSend = (message: string) => {
+    if (!busy) {
+      sendMessage(message);
+      return;
+    }
+    const next = appendQueuedMessage(queuedMessageRef.current, message);
+    queuedMessageRef.current = next;
+    setQueuedMessage(next);
+  };
+
+  const restoreQueuedMessage = () => {
+    const message = queuedMessageRef.current;
+    if (!message) return;
+    queuedMessageRef.current = null;
+    setQueuedMessage(null);
+    setRestoreDraft({ text: message, nonce: ++restoreDraftNonceRef.current });
+  };
 
   const handleRetry = (assistantIndex: number) => {
     for (let i = assistantIndex - 1; i >= 0; i--) {
@@ -722,7 +804,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const runtimeReady = runtime?.ready ?? false;
 
   return (
-    <div className="fw-shell">
+    <div className={`fw-shell ${settingsData?.reduceMotion ? 'fw-reduce-motion' : ''}`}>
       <HeaderBar
         version={version}
         sidebarOpen={sidebarOpen}
@@ -731,8 +813,16 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         recordingActive={Boolean(recordStatus?.active)}
         recordingSamples={recordStatus?.sampleCount ?? 0}
         runtimeReady={runtimeReady}
-        onToggleSidebar={() => setSidebarOpen((p) => !p)}
-        onTogglePeek={() => setPeekOpen((p) => !p)}
+        onToggleSidebar={() => {
+          const panes = togglePane({ sidebarOpen, peekOpen }, 'sidebar', isNarrow);
+          setSidebarOpen(panes.sidebarOpen);
+          setPeekOpen(panes.peekOpen);
+        }}
+        onTogglePeek={() => {
+          const panes = togglePane({ sidebarOpen, peekOpen }, 'peek', isNarrow);
+          setSidebarOpen(panes.sidebarOpen);
+          setPeekOpen(panes.peekOpen);
+        }}
         onNewChat={() => post({ type: 'newSession' })}
         onOpenXml={() => post({ type: 'openRawXml' })}
         onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
@@ -790,13 +880,24 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           <SessionSidebar
             sessions={sessions}
             onNewSession={() => post({ type: 'newSession' })}
-            onLoadSession={(id) => post({ type: 'loadSession', id })}
+            onLoadSession={(id) => {
+              if (isNarrow) setSidebarOpen(false);
+              post({ type: 'loadSession', id });
+            }}
             onSessionAction={(id, action, value) => post({ type: 'sessionAction', id, action, value })}
             onExportSession={(id, format) => post({ type: 'exportSession', id, format })}
           />
         )}
 
-        <main className="fw-center">
+        <main
+          className="fw-center"
+          onMouseDown={() => {
+            if (isNarrow) {
+              setSidebarOpen(false);
+              setPeekOpen(false);
+            }
+          }}
+        >
           {statusMessage && (
             <div className="fw-banner fw-banner-info">
               <span>{statusMessage}</span>
@@ -901,6 +1002,13 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             prompts={prompts}
             suggestion={lastSuggestion}
             externalDraft={externalDraft}
+            queuedMessage={queuedMessage}
+            restoreDraft={restoreDraft}
+            onEditQueued={restoreQueuedMessage}
+            onRemoveQueued={() => {
+              queuedMessageRef.current = null;
+              setQueuedMessage(null);
+            }}
             onModeChange={setMode}
             onReviewModeChange={setReviewMode}
             onOpenModelPicker={() => setModelPickerOpen(true)}
@@ -917,8 +1025,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               setAttachments((prev) => prev.filter((a) => a.id !== id));
               post({ type: 'removeAttachment', id });
             }}
-            onSend={sendMessage}
-            onStop={() => post({ type: 'stopChat' })}
+            onSend={handleComposerSend}
+            onStop={() => {
+              restoreQueuedMessage();
+              post({ type: 'stopChat' });
+            }}
           />
         </main>
 
@@ -957,8 +1068,14 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         <ProviderSetupModal
           providersResponse={providersResponse}
           testResult={providerTestResult}
-          onTest={(payload) => post({ type: 'testProvider', ...payload })}
-          onSave={(payload) => post({ type: 'saveProvider', ...payload })}
+          onTest={(payload) => {
+            providerTestProviderIdRef.current = payload.id;
+            post({ type: 'testProvider', ...payload });
+          }}
+          onSave={(payload) => {
+            providerTestProviderIdRef.current = payload.id;
+            post({ type: 'saveProvider', ...payload });
+          }}
           onClose={() => setProviderModalOpen(false)}
         />
       )}

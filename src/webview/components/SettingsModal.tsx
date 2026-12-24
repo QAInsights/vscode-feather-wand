@@ -70,19 +70,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
         ),
       },
       {
-        id: 'responseChime',
-        title: 'Response chime',
-        description: 'Play a subtle chime when a response finishes.',
-        keywords: 'sound audio notification chime',
-        render: () => (
-          <input
-            type="checkbox"
-            checked={settings.responseChime}
-            onChange={(e) => onUpdate({ responseChime: e.target.checked })}
-          />
-        ),
-      },
-      {
         id: 'nextStepEnabled',
         title: 'Suggest next message',
         description: 'After a reply, offer a likely next message in the chat input (press Tab to accept).',
@@ -106,24 +93,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
             checked={settings.reduceMotion}
             onChange={(e) => onUpdate({ reduceMotion: e.target.checked })}
           />
-        ),
-      },
-      {
-        id: 'messageDelivery',
-        title: 'Message delivery while busy',
-        description: 'What happens to a message sent while a response is still streaming.',
-        keywords: 'queue steer busy delivery',
-        render: () => (
-          <select
-            className="fw-select"
-            value={settings.messageDelivery}
-            onChange={(e) =>
-              onUpdate({ messageDelivery: e.target.value as 'queue' | 'steer' })
-            }
-          >
-            <option value="queue">Queue after current turn</option>
-            <option value="steer">Steer active turn</option>
-          </select>
         ),
       },
       {
