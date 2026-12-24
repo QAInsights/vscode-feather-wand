@@ -662,6 +662,18 @@ select:focus-visible,
   border-bottom: 1px solid var(--fw-border);
 }
 
+.fw-banner-stack {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fw-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .fw-banner-info {
   background: var(--fw-info-soft);
   color: var(--fw-fg);
@@ -1835,18 +1847,21 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   width: 100%;
 }
 
-.fw-settings-connectors-body {
+.fw-settings-connectors-body,
+.fw-settings-providers-body {
   display: block;
 }
 
-.fw-settings-connectors-layout {
+.fw-settings-connectors-layout,
+.fw-settings-providers-layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
   gap: 16px;
 }
 
-.fw-settings-connectors-list {
+.fw-settings-connectors-list,
+.fw-settings-providers-list {
   display: flex;
   width: 240px;
   align-self: start;
@@ -1972,11 +1987,17 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   white-space: nowrap;
 }
 
-.fw-settings-connectors-form {
+.fw-settings-connectors-form,
+.fw-settings-providers-form {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 12px;
+}
+
+.fw-provider-free-copy {
+  margin: 0;
+  font-size: var(--fw-text-md);
 }
 
 .fw-connector-steps {
@@ -2136,11 +2157,13 @@ body.vscode-high-contrast .fw-switch:focus-visible {
   gap: 8px;
 }
 
-.fw-settings-view.is-narrow .fw-settings-connectors-layout {
+.fw-settings-view.is-narrow .fw-settings-connectors-layout,
+.fw-settings-view.is-narrow .fw-settings-providers-layout {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.fw-settings-view.is-narrow .fw-settings-connectors-list {
+.fw-settings-view.is-narrow .fw-settings-connectors-list,
+.fw-settings-view.is-narrow .fw-settings-providers-list {
   position: static;
   width: auto;
   padding-right: 0;

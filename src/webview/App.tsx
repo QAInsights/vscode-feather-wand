@@ -120,6 +120,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     providerId: string;
     result: ProviderTestResult;
   } | null>(null);
+  const [providerTesting, setProviderTesting] = useState(false);
   const [sessions, setSessions] = useState<SessionsResponse | null>(null);
   const [quickReplies, setQuickReplies] = useState<QuickReplyItem[]>([]);
   const [quickRepliesData, setQuickRepliesData] = useState<QuickRepliesResponse | null>(null);
@@ -755,12 +756,14 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setPromptSaveError(String(msg.error ?? 'Could not save prompt'));
           break;
         case 'providerTestResult':
+          setProviderTesting(false);
           setProviderTestResult({
             providerId: providerTestProviderIdRef.current ?? '',
             result: msg.result as ProviderTestResult,
           });
           break;
         case 'providerSaved': {
+          setProviderTesting(false);
           const updatedModels = msg.models as ModelsResponse;
           setModelsResponse(updatedModels);
           setProvidersResponse(msg.providers as ProvidersResponse);
@@ -785,6 +788,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setWorkloadCalculating(false);
           setCorrelationScanning(false);
           setConnectorTesting(false);
+          setProviderTesting(false);
           setQuickRepliesLoading(false);
           setBannerError(String(msg.error ?? 'Unexpected error'));
           break;
@@ -950,8 +954,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           <ProvidersSettings
             providersResponse={providersResponse}
             testResult={providerTestResult}
+            testing={providerTesting}
             onTest={(payload) => {
               providerTestProviderIdRef.current = payload.id;
+              setProviderTestResult(null);
+              setProviderTesting(true);
               post({ type: 'testProvider', ...payload });
             }}
             onSave={(payload) => {
@@ -1121,8 +1128,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             )}
 
             {preflightFindings && (
-              <div className="fw-banner fw-banner-warn" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="fw-banner fw-banner-warn fw-banner-stack">
+                <div className="fw-banner-row">
                   <strong>Preflight findings ({preflightFindings.length})</strong>
                   <button
                     type="button"
