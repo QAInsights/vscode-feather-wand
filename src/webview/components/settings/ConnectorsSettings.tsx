@@ -500,7 +500,7 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
             <div className="fw-connector-test-results">
               <div className="fw-connector-connected">
                 <CheckIcon size={13} />
-                <strong>Connected. {tools.length} tools found.</strong>
+                <strong>Connected. {tools.length} {tools.length === 1 ? 'tool' : 'tools'} found.</strong>
               </div>
               <div className="fw-connector-tool-actions">
                 <button
