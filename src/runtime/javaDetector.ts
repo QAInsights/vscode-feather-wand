@@ -71,6 +71,18 @@ function candidateExecutables(configured?: string): Array<{ exe: string; source:
   return list;
 }
 
+/** Resolves a bare `java` found on PATH to its absolute binary path for display. */
+async function resolvePathExecutable(exe: string): Promise<string> {
+  const tool = process.platform === 'win32' ? 'where' : 'which';
+  try {
+    const { stdout } = await execFileAsync(tool, [exe], { timeout: 5000 });
+    const first = stdout.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+    return first ?? exe;
+  } catch {
+    return exe;
+  }
+}
+
 /** Finds a Java 17+ executable, checking configured path, JAVA_HOME, PATH, and standard JVM dirs. */
 export async function detectJava(configuredPath?: string): Promise<JavaInfo | null> {
   const candidates = candidateExecutables(configuredPath);
@@ -88,6 +100,9 @@ export async function detectJava(configuredPath?: string): Promise<JavaInfo | nu
           source: candidate.source,
         };
         if (major >= 17) {
+          if (candidate.source === 'path') {
+            info.executable = await resolvePathExecutable(candidate.exe);
+          }
           return info;
         }
         if (!fallback) {
