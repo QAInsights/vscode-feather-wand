@@ -42,6 +42,7 @@ import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
+import { clampComposerHeight } from './lib/composerHeight';
 import type {
   ChatMode,
   PendingAttachment,
@@ -59,6 +60,10 @@ export interface AppProps {
 export const App: React.FC<AppProps> = ({ bridge }) => {
   const activeBridge = useMemo(() => bridge ?? createAutoBridge(), [bridge]);
 
+  const [composerHeight, setComposerHeight] = useState<number | null>(() => {
+    const savedHeight = activeBridge.getState?.()?.composerHeight;
+    return typeof savedHeight === 'number' ? clampComposerHeight(savedHeight, window.innerHeight) : null;
+  });
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [peekOpen, setPeekOpen] = useState(true);
 
@@ -394,6 +399,16 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     },
     [updateTurn],
   );
+
+  useEffect(() => {
+    const onResize = () => {
+      setComposerHeight((current) =>
+        current === null ? null : clampComposerHeight(current, window.innerHeight),
+      );
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
@@ -901,6 +916,13 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             prompts={prompts}
             suggestion={lastSuggestion}
             externalDraft={externalDraft}
+            height={composerHeight}
+            onHeightChange={(height) => {
+              const next =
+                height === null ? null : clampComposerHeight(height, window.innerHeight);
+              setComposerHeight(next);
+              activeBridge.setState?.({ composerHeight: next });
+            }}
             onModeChange={setMode}
             onReviewModeChange={setReviewMode}
             onOpenModelPicker={() => setModelPickerOpen(true)}

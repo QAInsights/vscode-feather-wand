@@ -20,6 +20,32 @@ describe('HostBridge', () => {
     }
   });
 
+  it('reads and merges VS Code webview state using one API acquisition', () => {
+    let storedState: Record<string, unknown> = { sidebarOpen: true };
+    let acquireCount = 0;
+    g.window = {
+      acquireVsCodeApi: () => {
+        acquireCount += 1;
+        return {
+          postMessage: () => {},
+          getState: () => storedState,
+          setState: (state: Record<string, unknown>) => {
+            storedState = state;
+          },
+        };
+      },
+    };
+
+    const bridge = createAutoBridge();
+    expect(bridge.hostKind).toBe('vscode');
+    expect(bridge.getState?.()).toEqual({ sidebarOpen: true });
+
+    bridge.setState?.({ composerHeight: 144 });
+
+    expect(storedState).toEqual({ sidebarOpen: true, composerHeight: 144 });
+    expect(acquireCount).toBe(1);
+  });
+
   it('routes outbound and inbound messages through createJcefBridge', () => {
     const outbound: string[] = [];
     const fakeWindow: Record<string, unknown> = {

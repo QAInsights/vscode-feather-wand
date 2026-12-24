@@ -12,11 +12,17 @@ export interface HostBridge {
   readonly hostKind: 'vscode' | 'intellij-jcef' | 'standalone';
   postMessage: (msg: HostMessage) => void;
   subscribe: (listener: (msg: HostMessage) => void) => () => void;
+  getState?: () => Record<string, unknown> | undefined;
+  setState?: (state: Record<string, unknown>) => void;
 }
 
 declare global {
   interface Window {
-    acquireVsCodeApi?: () => { postMessage: (msg: Record<string, unknown>) => void };
+    acquireVsCodeApi?: () => {
+      postMessage: (msg: Record<string, unknown>) => void;
+      getState?: () => Record<string, unknown> | undefined;
+      setState?: (state: Record<string, unknown>) => void;
+    };
     __featherWandJcefPost?: (jsonPayload: string) => void;
     __featherWandReceive?: (msg: HostMessage | string) => void;
     cefQuery?: (options: {
@@ -33,6 +39,10 @@ export function createVsCodeBridge(): HostBridge {
     hostKind: 'vscode',
     postMessage: (msg) => {
       api?.postMessage(msg);
+    },
+    getState: () => api?.getState?.(),
+    setState: (state) => {
+      api?.setState?.({ ...(api.getState?.() ?? {}), ...state });
     },
     subscribe: (listener) => {
       const handler = (event: MessageEvent<HostMessage>) => {

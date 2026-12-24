@@ -1,5 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ModelInfo, PromptItem, UsageSnapshot } from '../../daemon/types';
+import {
+  clampComposerHeight,
+  composerMaxHeight,
+  COMPOSER_AUTO_MAX_HEIGHT,
+  COMPOSER_MIN_HEIGHT,
+} from '../lib/composerHeight';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import { ProviderLogo } from './ProviderLogo';
 import {
@@ -24,6 +30,8 @@ interface ComposerProps {
   prompts: PromptItem[];
   suggestion: string;
   externalDraft?: { id: number; text: string } | null;
+  height: number | null;
+  onHeightChange: (height: number | null) => void;
   onModeChange: (mode: ChatMode) => void;
   onReviewModeChange: (mode: ReviewMode) => void;
   onOpenModelPicker: () => void;
@@ -56,6 +64,8 @@ export const Composer: React.FC<ComposerProps> = ({
   prompts,
   suggestion,
   externalDraft,
+  height,
+  onHeightChange,
   onModeChange,
   onReviewModeChange,
   onOpenModelPicker,
@@ -67,7 +77,16 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+  const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const resizeDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    height: number;
+  } | null>(null);
   const autoFocusedRef = useRef(false);
 
   useEffect(() => {
@@ -82,6 +101,98 @@ export const Composer: React.FC<ComposerProps> = ({
       setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${externalDraft.text}` : externalDraft.text));
     }
   }, [externalDraft]);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+
+    if (height === null) {
+      textarea.style.height = 'auto';
+      const next = Math.min(
+        COMPOSER_AUTO_MAX_HEIGHT,
+        Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight),
+      );
+      textarea.style.height = `${next}px`;
+      textarea.style.overflowY = textarea.scrollHeight > next ? 'auto' : 'hidden';
+      setMeasuredHeight((current) => (current === next ? current : next));
+      return;
+    }
+
+    textarea.style.height = `${height}px`;
+    textarea.style.overflowY = 'auto';
+    setMeasuredHeight((current) => (current === height ? current : height));
+  }, [height, text]);
+
+  const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    event.preventDefault();
+    const startHeight = textarea.offsetHeight;
+    resizeDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight,
+      height: startHeight,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragHeight(startHeight);
+    setIsResizing(true);
+  };
+
+  const handleResizePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = resizeDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const next = clampComposerHeight(drag.startHeight + (drag.startY - event.clientY), window.innerHeight);
+    drag.height = next;
+    setDragHeight(next);
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.style.height = `${next}px`;
+      textarea.style.overflowY = 'auto';
+    }
+    setMeasuredHeight((current) => (current === next ? current : next));
+  };
+
+  const finishResize = () => {
+    const drag = resizeDragRef.current;
+    if (!drag) return;
+    resizeDragRef.current = null;
+    setDragHeight(null);
+    setIsResizing(false);
+    onHeightChange(drag.height);
+  };
+
+  const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onHeightChange(null);
+      return;
+    }
+
+    const current = height ?? textareaRef.current?.offsetHeight ?? measuredHeight;
+    const maximum = composerMaxHeight(window.innerHeight);
+    let next: number | null = null;
+    switch (event.key) {
+      case 'ArrowUp':
+        next = current + 16;
+        break;
+      case 'ArrowDown':
+        next = current - 16;
+        break;
+      case 'Home':
+        next = COMPOSER_MIN_HEIGHT;
+        break;
+      case 'End':
+        next = maximum;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    onHeightChange(clampComposerHeight(next, window.innerHeight));
+  };
+
+  const resetHeight = () => onHeightChange(null);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;
@@ -156,6 +267,23 @@ export const Composer: React.FC<ComposerProps> = ({
   return (
     <div className="fw-composer-wrap">
       <div className="fw-composer">
+        <div
+          className={`fw-composer-resize ${isResizing ? 'is-dragging' : ''}`}
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize message box"
+          aria-valuemin={COMPOSER_MIN_HEIGHT}
+          aria-valuemax={composerMaxHeight(window.innerHeight)}
+          aria-valuenow={dragHeight ?? height ?? measuredHeight}
+          tabIndex={0}
+          title="Drag to resize. Double-click to reset."
+          onPointerDown={handleResizePointerDown}
+          onPointerMove={handleResizePointerMove}
+          onPointerUp={finishResize}
+          onPointerCancel={finishResize}
+          onKeyDown={handleResizeKeyDown}
+          onDoubleClick={resetHeight}
+        />
         {atMatches.length > 0 && (
           <div className="fw-at-popover" role="listbox" aria-label="Slash and @ commands">
             {atMatches.slice(0, 10).map((item) => (
