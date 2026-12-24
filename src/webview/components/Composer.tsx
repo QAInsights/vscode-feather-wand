@@ -174,7 +174,7 @@ export const Composer: React.FC<ComposerProps> = ({
           ? COMPOSER_MIN_HEIGHT
           : Math.min(maximum, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
         textarea.style.height = `${next}px`;
-        textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
+        textarea.style.overflowY = empty ? 'hidden' : 'auto';
         setMeasuredHeight((current) => (current === next ? current : next));
         return;
       }
