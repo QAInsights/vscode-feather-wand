@@ -88,11 +88,13 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
           aria-selected={isSelected}
           aria-expanded={hasChildren ? !isCollapsed : undefined}
           tabIndex={0}
-          onClick={() => onSelectElement(node.id)}
+          onClick={() => {
+            if (node.id) onSelectElement(node.id);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              onSelectElement(node.id);
+              if (node.id) onSelectElement(node.id);
             }
           }}
         >
@@ -122,9 +124,10 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
     );
   };
 
-  // JMeterTreeModel root is often an invisible container above TestPlan; display children directly if root has no test element type
+  // JMeterTreeModel's invisible container root has an empty ElementIdResolver id ("").
+  // Display its children (the actual TestPlan node) directly to avoid a duplicate nested Test Plan row.
   const treeRoots: PlanNode[] = plan?.root
-    ? plan.root.className === '' && plan.root.children.length > 0
+    ? (plan.root.id === '' || plan.root.className === '') && plan.root.children.length > 0
       ? plan.root.children
       : [plan.root]
     : [];
