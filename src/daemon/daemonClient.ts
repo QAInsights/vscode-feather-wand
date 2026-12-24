@@ -363,11 +363,62 @@ export class DaemonClient {
   }
 
   getQuickReplies() {
-    return this.request<{ replies: QuickReplyItem[] }>('GET', '/api/v1/quick-replies');
+    return this.request<import('./types').QuickRepliesResponse>('GET', '/api/v1/quick-replies');
+  }
+
+  saveQuickReplies(payload: {
+    replies: Array<{ symbol: string; label: string; message: string }>;
+    sendImmediately: boolean;
+  }) {
+    return this.request<import('./types').QuickRepliesResponse>('POST', '/api/v1/quick-replies', payload);
   }
 
   getPrompts() {
     return this.request<{ prompts: PromptItem[] }>('GET', '/api/v1/prompts');
+  }
+
+  savePrompt(payload: { name: string; body: string; originalName?: string }) {
+    return this.request<{ prompts: PromptItem[] }>('POST', '/api/v1/prompts', payload);
+  }
+
+  deletePrompt(name: string) {
+    return this.request<{ prompts: PromptItem[] }>('DELETE', `/api/v1/prompts/${encodeURIComponent(name)}`);
+  }
+
+  getSettings() {
+    return this.request<import('./types').FeatherWandSettings>('GET', '/api/v1/settings');
+  }
+
+  saveSettings(payload: Partial<import('./types').FeatherWandSettings>) {
+    return this.request<import('./types').FeatherWandSettings>('POST', '/api/v1/settings', payload);
+  }
+
+  listConnectors() {
+    return this.request<import('./types').ConnectorsResponse>('GET', '/api/v1/connectors');
+  }
+
+  testConnector(payload: {
+    id: string;
+    name: string;
+    command: string;
+    enabled: boolean;
+    environment: Record<string, string>;
+  }) {
+    return this.request<import('./types').ConnectorTestResult>('POST', '/api/v1/connectors/test', payload);
+  }
+
+  saveConnector(payload: {
+    id: string;
+    name: string;
+    command: string;
+    enabled: boolean;
+    environment: Record<string, string>;
+  }) {
+    return this.request<import('./types').ConnectorsResponse>('POST', '/api/v1/connectors/save', payload);
+  }
+
+  removeConnector(id: string) {
+    return this.request<import('./types').ConnectorsResponse>('DELETE', `/api/v1/connectors/${encodeURIComponent(id)}`);
   }
 
   mcpCall(method: string, params: Record<string, unknown> = {}, id = 1) {

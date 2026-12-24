@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ConfirmRequest,
+  ConnectorsResponse,
+  ConnectorTestResult,
   CorrelationCandidateItem,
   ElementDetails,
+  FeatherWandSettings,
   LoadedSession,
   ModelsResponse,
   PlanSnapshot,
   PromptItem,
   ProvidersResponse,
   QuestionRequest,
+  QuickRepliesResponse,
   QuickReplyItem,
   RecordStatus,
   ReviewRequest,
@@ -21,14 +25,18 @@ import type {
 } from '../daemon/types';
 import { createAutoBridge, type HostBridge, type HostMessage } from './bridge/hostBridge';
 import { Composer } from './components/Composer';
+import { ConnectorsModal } from './components/ConnectorsModal';
 import { CorrelationModal } from './components/CorrelationModal';
 import { HeaderBar } from './components/HeaderBar';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { PlanPeekPanel } from './components/PlanPeekPanel';
+import { PromptLibraryModal } from './components/PromptLibraryModal';
 import { ProviderSetupModal, type ProviderTestResult } from './components/ProviderSetupModal';
+import { QuickRepliesModal } from './components/QuickRepliesModal';
 import { RecordModal } from './components/RecordModal';
 import { RuntimeSetupModal } from './components/RuntimeSetupModal';
 import { SessionSidebar } from './components/SessionSidebar';
+import { SettingsModal } from './components/SettingsModal';
 import { SpendLimitModal } from './components/SpendLimitModal';
 import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
@@ -71,7 +79,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [providerTestResult, setProviderTestResult] = useState<ProviderTestResult | null>(null);
   const [sessions, setSessions] = useState<SessionsResponse | null>(null);
   const [quickReplies, setQuickReplies] = useState<QuickReplyItem[]>([]);
+  const [quickRepliesData, setQuickRepliesData] = useState<QuickRepliesResponse | null>(null);
+  const [quickRepliesSendImmediately, setQuickRepliesSendImmediately] = useState(true);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
+  const [externalDraft, setExternalDraft] = useState<{ id: number; text: string } | null>(null);
 
   const [mode, setMode] = useState<ChatMode>('chat');
   const [reviewMode, setReviewMode] = useState<ReviewMode>('review');
@@ -85,6 +96,18 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [runtimeModalOpen, setRuntimeModalOpen] = useState(false);
+
+  const [connectorsModalOpen, setConnectorsModalOpen] = useState(false);
+  const [connectorsData, setConnectorsData] = useState<ConnectorsResponse | null>(null);
+  const [connectorTestResult, setConnectorTestResult] = useState<ConnectorTestResult | null>(null);
+  const [connectorTesting, setConnectorTesting] = useState(false);
+
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [settingsData, setSettingsData] = useState<FeatherWandSettings | null>(null);
+
+  const [quickRepliesModalOpen, setQuickRepliesModalOpen] = useState(false);
+  const [promptLibraryModalOpen, setPromptLibraryModalOpen] = useState(false);
+  const [promptInitialDraft, setPromptInitialDraft] = useState<{ name: string; body: string } | null>(null);
 
   const [recordModalOpen, setRecordModalOpen] = useState(false);
   const [recordStatus, setRecordStatus] = useState<RecordStatus | null>(null);
@@ -383,6 +406,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setSessions(msg.sessions as SessionsResponse);
           setProvidersResponse(msg.providers as ProvidersResponse);
           setQuickReplies((msg.quickReplies as QuickReplyItem[]) ?? []);
+          if (typeof msg.quickRepliesSendImmediately === 'boolean') {
+            setQuickRepliesSendImmediately(msg.quickRepliesSendImmediately);
+          }
           setPrompts((msg.prompts as PromptItem[]) ?? []);
           setRuntime(msg.runtime as RuntimeStatus);
           if (msg.defaultReviewMode) {
@@ -515,6 +541,32 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           if (typeof msg.ownedByCurrentPlan === 'boolean') {
             setRecordOwnedByPlan(msg.ownedByCurrentPlan);
           }
+          break;
+        case 'connectorsUpdated':
+          setConnectorsData(msg.connectors as ConnectorsResponse);
+          setConnectorTesting(false);
+          break;
+        case 'connectorTestResult':
+          setConnectorTesting(false);
+          setConnectorTestResult(msg.result as ConnectorTestResult);
+          break;
+        case 'settingsUpdated': {
+          const next = msg.settings as FeatherWandSettings;
+          setSettingsData(next);
+          if (next.defaultReviewMode) {
+            setReviewMode(next.defaultReviewMode);
+          }
+          break;
+        }
+        case 'quickRepliesUpdated': {
+          const qr = msg.quickReplies as QuickRepliesResponse;
+          setQuickRepliesData(qr);
+          setQuickReplies(qr.replies ?? []);
+          setQuickRepliesSendImmediately(Boolean(qr.sendImmediately));
+          break;
+        }
+        case 'promptsUpdated':
+          setPrompts((msg.prompts as PromptItem[]) ?? []);
           break;
         case 'providerTestResult':
           setProviderTestResult(msg.result as ProviderTestResult);
@@ -668,6 +720,23 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setProviderTestResult(null);
           setProviderModalOpen(true);
         }}
+        onOpenConnectors={() => {
+          setConnectorTestResult(null);
+          setConnectorsModalOpen(true);
+          post({ type: 'listConnectors' });
+        }}
+        onOpenSettings={() => {
+          setSettingsModalOpen(true);
+          post({ type: 'getSettings' });
+        }}
+        onOpenQuickReplies={() => {
+          setQuickRepliesModalOpen(true);
+          post({ type: 'getQuickReplies' });
+        }}
+        onOpenPrompts={() => {
+          setPromptInitialDraft(null);
+          setPromptLibraryModalOpen(true);
+        }}
         onOpenRuntime={() => setRuntimeModalOpen(true)}
         onOpenWorkload={() => {
           setWorkloadModalOpen(true);
@@ -772,11 +841,22 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 quickReplies={quickReplies}
                 onCopy={(text) => post({ type: 'copyText', text })}
                 onRetry={handleRetry}
-                onQuickReply={sendMessage}
+                onQuickReply={(message) => {
+                  if (quickRepliesSendImmediately) {
+                    sendMessage(message);
+                  } else {
+                    setExternalDraft({ id: Date.now(), text: message });
+                  }
+                }}
                 onDecideReview={handleDecideReview}
                 onUndoReview={handleUndoReview}
                 onAnswerQuestion={handleAnswerQuestion}
                 onDecideConfirm={handleDecideConfirm}
+                onSaveAsPrompt={(text) => {
+                  const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
+                  setPromptInitialDraft({ name: firstLine, body: text });
+                  setPromptLibraryModalOpen(true);
+                }}
               />
             )}
           </div>
@@ -793,6 +873,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             attachments={attachments}
             prompts={prompts}
             suggestion={lastSuggestion}
+            externalDraft={externalDraft}
             onModeChange={setMode}
             onReviewModeChange={setReviewMode}
             onOpenModelPicker={() => setModelPickerOpen(true)}
@@ -927,6 +1008,52 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             post({ type: 'scanCorrelation' });
           }}
           onClose={() => setRecordModalOpen(false)}
+        />
+      )}
+
+      {connectorsModalOpen && (
+        <ConnectorsModal
+          data={connectorsData}
+          testResult={connectorTestResult}
+          testing={connectorTesting}
+          onTest={(payload) => {
+            setConnectorTesting(true);
+            setConnectorTestResult(null);
+            post({ type: 'testConnector', ...payload });
+          }}
+          onSave={(payload) => post({ type: 'saveConnector', ...payload })}
+          onRemove={(id) => post({ type: 'removeConnector', id })}
+          onClose={() => setConnectorsModalOpen(false)}
+        />
+      )}
+
+      {settingsModalOpen && (
+        <SettingsModal
+          settings={settingsData}
+          onUpdate={(patch) => post({ type: 'saveSettings', patch })}
+          onClose={() => setSettingsModalOpen(false)}
+        />
+      )}
+
+      {quickRepliesModalOpen && (
+        <QuickRepliesModal
+          data={quickRepliesData}
+          onSave={(payload) => post({ type: 'saveQuickReplies', ...payload })}
+          onClose={() => setQuickRepliesModalOpen(false)}
+        />
+      )}
+
+      {promptLibraryModalOpen && (
+        <PromptLibraryModal
+          prompts={prompts}
+          initialDraft={promptInitialDraft}
+          onSave={(payload) => post({ type: 'savePrompt', ...payload })}
+          onDelete={(name) => post({ type: 'deletePrompt', name })}
+          onUsePrompt={(body) => setExternalDraft({ id: Date.now(), text: body })}
+          onClose={() => {
+            setPromptInitialDraft(null);
+            setPromptLibraryModalOpen(false);
+          }}
         />
       )}
     </div>

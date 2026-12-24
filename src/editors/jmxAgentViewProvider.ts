@@ -250,6 +250,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           sessions,
           providers,
           quickReplies: quickReplies.replies,
+          quickRepliesSendImmediately: quickReplies.sendImmediately,
           prompts: prompts.prompts,
           version: health.version,
           mcpUrl: health.mcpUrl,
@@ -818,6 +819,97 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               status,
               ownedByCurrentPlan: this.lastRecordedPanelId === panelId,
             });
+            break;
+          }
+          case 'listConnectors': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const connectors = await activeClient.listConnectors();
+            post({ type: 'connectorsUpdated', connectors });
+            break;
+          }
+          case 'testConnector': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const result = await activeClient.testConnector({
+              id: String(msg.id ?? ''),
+              name: String(msg.name ?? ''),
+              command: String(msg.command ?? ''),
+              enabled: Boolean(msg.enabled ?? true),
+              environment: (msg.environment as Record<string, string>) ?? {},
+            });
+            post({ type: 'connectorTestResult', result });
+            break;
+          }
+          case 'saveConnector': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const connectors = await activeClient.saveConnector({
+              id: String(msg.id ?? ''),
+              name: String(msg.name ?? ''),
+              command: String(msg.command ?? ''),
+              enabled: Boolean(msg.enabled ?? true),
+              environment: (msg.environment as Record<string, string>) ?? {},
+            });
+            post({ type: 'connectorsUpdated', connectors });
+            break;
+          }
+          case 'removeConnector': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const connectors = await activeClient.removeConnector(String(msg.id ?? ''));
+            post({ type: 'connectorsUpdated', connectors });
+            break;
+          }
+          case 'getSettings': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const settings = await activeClient.getSettings();
+            post({ type: 'settingsUpdated', settings });
+            break;
+          }
+          case 'saveSettings': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const settings = await activeClient.saveSettings(
+              (msg.patch as Record<string, unknown>) ?? {},
+            );
+            post({ type: 'settingsUpdated', settings });
+            break;
+          }
+          case 'getQuickReplies': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const qr = await activeClient.getQuickReplies();
+            post({ type: 'quickRepliesUpdated', quickReplies: qr });
+            break;
+          }
+          case 'saveQuickReplies': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const qr = await activeClient.saveQuickReplies({
+              replies: (msg.replies as Array<{ symbol: string; label: string; message: string }>) ?? [],
+              sendImmediately: Boolean(msg.sendImmediately ?? true),
+            });
+            post({ type: 'quickRepliesUpdated', quickReplies: qr });
+            break;
+          }
+          case 'savePrompt': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const res = await activeClient.savePrompt({
+              name: String(msg.name ?? ''),
+              body: String(msg.body ?? ''),
+              originalName: typeof msg.originalName === 'string' ? msg.originalName : undefined,
+            });
+            post({ type: 'promptsUpdated', prompts: res.prompts });
+            break;
+          }
+          case 'deletePrompt': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            const res = await activeClient.deletePrompt(String(msg.name ?? ''));
+            post({ type: 'promptsUpdated', prompts: res.prompts });
             break;
           }
           case 'refreshModels': {

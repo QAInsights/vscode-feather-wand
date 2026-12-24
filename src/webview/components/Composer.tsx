@@ -23,6 +23,7 @@ interface ComposerProps {
   attachments: PendingAttachment[];
   prompts: PromptItem[];
   suggestion: string;
+  externalDraft?: { id: number; text: string } | null;
   onModeChange: (mode: ChatMode) => void;
   onReviewModeChange: (mode: ReviewMode) => void;
   onOpenModelPicker: () => void;
@@ -54,6 +55,7 @@ export const Composer: React.FC<ComposerProps> = ({
   attachments,
   prompts,
   suggestion,
+  externalDraft,
   onModeChange,
   onReviewModeChange,
   onOpenModelPicker,
@@ -65,6 +67,12 @@ export const Composer: React.FC<ComposerProps> = ({
   onStop,
 }) => {
   const [text, setText] = useState('');
+
+  React.useEffect(() => {
+    if (externalDraft && externalDraft.text) {
+      setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${externalDraft.text}` : externalDraft.text));
+    }
+  }, [externalDraft]);
 
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;

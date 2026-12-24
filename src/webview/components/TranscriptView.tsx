@@ -40,6 +40,7 @@ interface TranscriptViewProps {
     cancelled: boolean,
   ) => void;
   onDecideConfirm: (confirmId: string, allow: boolean) => void;
+  onSaveAsPrompt?: (text: string) => void;
 }
 
 const fmtMs = (val?: number) => (val === undefined || Number.isNaN(val) ? '-' : `${Math.round(val)} ms`);
@@ -416,6 +417,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   onUndoReview,
   onAnswerQuestion,
   onDecideConfirm,
+  onSaveAsPrompt,
 }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [openThoughts, setOpenThoughts] = useState<Set<string>>(() => new Set());
@@ -449,8 +451,18 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
       {entries.map((entry, idx) => {
         if (entry.role === 'user') {
           return (
-            <div key={entry.id} className="fw-msg-user">
-              {entry.text}
+            <div key={entry.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '3px' }}>
+              <div className="fw-msg-user">{entry.text}</div>
+              {onSaveAsPrompt && (
+                <button
+                  type="button"
+                  className="fw-btn fw-btn-ghost fw-btn-sm"
+                  style={{ fontSize: '11px', opacity: 0.75 }}
+                  onClick={() => onSaveAsPrompt(entry.text)}
+                >
+                  <span>Save prompt</span>
+                </button>
+              )}
             </div>
           );
         }
