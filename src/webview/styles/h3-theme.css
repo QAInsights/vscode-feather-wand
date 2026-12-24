@@ -1650,6 +1650,33 @@ select:focus-visible,
   border-color: var(--fw-border);
 }
 
+body.vscode-high-contrast .fw-btn {
+  border-color: var(--vscode-contrastBorder);
+}
+
+body.vscode-high-contrast .fw-btn-primary {
+  border: 1px solid var(--vscode-button-border, var(--vscode-contrastActiveBorder, var(--vscode-contrastBorder)));
+  font-weight: 600;
+}
+
+body.vscode-high-contrast .fw-icon-btn.active,
+body.vscode-high-contrast .fw-segmented-btn.active,
+body.vscode-high-contrast .fw-model-row.selected,
+body.vscode-high-contrast .fw-menu-item.active,
+body.vscode-high-contrast .fw-provider-item.active {
+  outline: 1px solid var(--vscode-contrastActiveBorder);
+  outline-offset: -1px;
+}
+
+body.vscode-high-contrast .fw-btn:not(:disabled):hover,
+body.vscode-high-contrast .fw-icon-btn:not(:disabled):hover,
+body.vscode-high-contrast .fw-segmented-btn:hover,
+body.vscode-high-contrast .fw-model-row:hover,
+body.vscode-high-contrast .fw-menu-item:not(:disabled):hover,
+body.vscode-high-contrast .fw-provider-item:hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder);
+}
+
 .fw-field {
   display: flex;
   flex-direction: column;
