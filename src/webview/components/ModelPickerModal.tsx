@@ -85,12 +85,12 @@ export const ModelPickerModal: React.FC<ModelPickerModalProps> = ({
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
             <ProviderLogo provider={m.provider} />
-            <strong style={{ fontSize: '12.5px' }}>{m.displayName}</strong>
-            <span className="fw-badge" style={{ fontSize: '10px', padding: '1px 6px' }}>
+            <strong style={{ fontSize: 'var(--fw-text-sm)' }}>{m.displayName}</strong>
+            <span className="fw-badge" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 6px' }}>
               {m.provider}
             </span>
             {m.supportsAgent && (
-              <span className="fw-badge fw-badge-success" style={{ fontSize: '10px', padding: '1px 6px' }}>
+              <span className="fw-badge fw-badge-success" style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 6px' }}>
                 Agent
               </span>
             )}

@@ -197,7 +197,7 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <strong style={{ fontSize: '13px' }}>{p.name}</strong>
+                        <strong style={{ fontSize: 'var(--fw-text-md)' }}>{p.name}</strong>
                         {p.builtin && <span className="fw-badge">Built-in</span>}
                       </div>
                       <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>

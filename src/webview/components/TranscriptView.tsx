@@ -126,7 +126,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
             {run.transactions.map((t) => (
               <div
                 key={t.label}
-                style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px' }}
+                style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: 'var(--fw-text-sm)' }}
               >
                 <span>{t.label}</span>
                 <span className="fw-tabular fw-muted">
@@ -200,10 +200,10 @@ const PlanReviewCard: React.FC<{
                         onChange={() => toggle(node.id)}
                       />
                     )}
-                    <span className={badgeCls} style={{ fontSize: '9.5px', padding: '1px 5px' }}>
+                    <span className={badgeCls} style={{ fontSize: 'var(--fw-text-sm)', padding: '1px 5px' }}>
                       {kind}
                     </span>
-                    <strong style={{ fontSize: '12px' }}>{node.name || node.type}</strong>
+                    <strong style={{ fontSize: 'var(--fw-text-sm)' }}>{node.name || node.type}</strong>
                     <span className="fw-small fw-muted">{node.type}</span>
                   </label>
                   {(node.afterPath || node.beforePath) && (
@@ -382,7 +382,7 @@ const ConfirmCard: React.FC<{
       </span>
     </div>
     <div className="fw-card-body">
-      <pre style={{ margin: 0, fontFamily: 'var(--fw-mono)', fontSize: '11.5px', overflowX: 'auto' }}>
+      <pre style={{ margin: 0, fontFamily: 'var(--fw-mono)', fontSize: 'var(--fw-text-sm)', overflowX: 'auto' }}>
         {JSON.stringify(state.request.arguments, null, 2)}
       </pre>
     </div>
@@ -448,7 +448,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 <button
                   type="button"
                   className="fw-btn fw-btn-ghost fw-btn-sm"
-                  style={{ fontSize: '11px', opacity: 0.75 }}
+                  style={{ fontSize: 'var(--fw-text-sm)', opacity: 0.75 }}
                   onClick={() => onSaveAsPrompt(entry.text)}
                 >
                   <span>Save prompt</span>

@@ -162,7 +162,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
                   style={{ alignItems: 'center' }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: '12.5px' }}>{row.title}</div>
+                    <div style={{ fontWeight: 500, fontSize: 'var(--fw-text-sm)' }}>{row.title}</div>
                     <div className="fw-small fw-muted">{row.description}</div>
                   </div>
                   <div style={{ flexShrink: 0 }}>{row.render()}</div>

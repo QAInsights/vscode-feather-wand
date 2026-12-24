@@ -78,7 +78,7 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
                     <span>{p.displayName}</span>
                   </span>
                   {p.configured && (
-                    <span className="fw-badge fw-badge-success" style={{ padding: '1px 5px', fontSize: '10px' }}>
+                    <span className="fw-badge fw-badge-success" style={{ padding: '1px 5px', fontSize: 'var(--fw-text-sm)' }}>
                       <CheckIcon size={10} />
                     </span>
                   )}
@@ -89,7 +89,7 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
             {selected ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '13.5px' }}>{selected.displayName}</div>
+                  <div style={{ fontWeight: 600, fontSize: 'var(--fw-text-md)' }}>{selected.displayName}</div>
                   <div className="fw-small fw-muted" style={{ marginTop: '2px' }}>
                     {selected.description}
                   </div>

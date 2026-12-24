@@ -220,7 +220,7 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
                 >
                   <div style={{ textAlign: 'left', minWidth: 0 }}>
                     <div style={{ fontWeight: 500 }}>{p.name}</div>
-                    <div className="fw-small fw-muted" style={{ fontSize: '11px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div className="fw-small fw-muted" style={{ fontSize: 'var(--fw-text-sm)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {p.summary}
                     </div>
                   </div>

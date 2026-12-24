@@ -253,7 +253,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
                         <input
                           type="text"
                           className="fw-input"
-                          style={{ height: '22px', fontSize: '12px' }}
+                          style={{ height: '22px', fontSize: 'var(--fw-text-sm)' }}
                           value={draftTitle}
                           autoFocus
                           onClick={(e) => e.stopPropagation()}
