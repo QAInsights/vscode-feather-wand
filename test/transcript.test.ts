@@ -50,4 +50,12 @@ describe('splitNextSuggestions', () => {
     const text = '<next>Not at the end</next>\nAnswer.';
     expect(splitNextSuggestions(text)).toEqual({ text, suggestions: [] });
   });
+
+  it('does not consume earlier literal next tags in the prose', () => {
+    const text = 'Use `<next>` like this. More text.\n<next>Run it</next>';
+    expect(splitNextSuggestions(text)).toEqual({
+      text: 'Use `<next>` like this. More text.',
+      suggestions: ['Run it'],
+    });
+  });
 });
