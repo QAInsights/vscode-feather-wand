@@ -339,15 +339,27 @@ export const Composer: React.FC<ComposerProps> = ({
             </button>
 
             {busy ? (
-              <button
-                type="button"
-                className="fw-btn fw-btn-danger fw-btn-sm"
-                onClick={onStop}
-                title="Stop generation"
-              >
-                <StopIcon size={11} />
-                <span>Stop</span>
-              </button>
+              <>
+                {text.trim() && (
+                  <button
+                    type="button"
+                    className="fw-btn fw-btn-sm"
+                    onClick={submit}
+                    title="Send after this reply"
+                  >
+                    Queue
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="fw-btn fw-btn-danger fw-btn-sm"
+                  onClick={onStop}
+                  title="Stop generation"
+                >
+                  <StopIcon size={11} />
+                  <span>Stop</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"
