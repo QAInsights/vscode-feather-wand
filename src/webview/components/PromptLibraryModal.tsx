@@ -189,7 +189,7 @@ export const PromptLibraryModal: React.FC<PromptLibraryModalProps> = ({
             />
           </div>
 
-          <div className="fw-list" style={{ overflowY: 'auto' }}>
+          <div className="fw-list" role="region" aria-label="Prompts" tabIndex={0} style={{ overflowY: 'auto' }}>
             {filtered.map((p) => (
               <div
                 key={p.name}

@@ -170,7 +170,7 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
                     <span>{copied ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
-                <pre>
+                <pre tabIndex={0} role="region" aria-label="JMeter CLI command preview">
                   <code>{displayCommand}</code>
                 </pre>
               </div>

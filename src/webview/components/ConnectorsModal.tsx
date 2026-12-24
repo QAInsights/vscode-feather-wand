@@ -203,7 +203,12 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       maxHeight="85vh"
       bodyClassName="fw-connectors-modal-body"
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', paddingRight: '6px', borderRight: '1px solid var(--fw-border)' }}>
+      <div
+        role="region"
+        aria-label="Connector list"
+        tabIndex={0}
+        style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowY: 'auto', paddingRight: '6px', borderRight: '1px solid var(--fw-border)' }}
+      >
         {entries.namedPresets.map((p) => {
           const saved = savedConnectors.find((c) => c.id === p.id);
           return (
@@ -270,6 +275,9 @@ export const ConnectorsModal: React.FC<ConnectorsModalProps> = ({
       </div>
 
       <form
+        role="region"
+        aria-label="Connector configuration"
+        tabIndex={0}
         style={{ display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}
         onSubmit={handleSave}
       >

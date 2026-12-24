@@ -125,6 +125,9 @@ export const Modal: React.FC<ModalProps> = ({
         <div
           ref={bodyRef}
           className={`fw-modal-body${bodyClassName ? ` ${bodyClassName}` : ''}`}
+          role="region"
+          aria-label={typeof title === 'string' ? `${title} content` : 'Dialog content'}
+          tabIndex={0}
         >
           {children}
         </div>

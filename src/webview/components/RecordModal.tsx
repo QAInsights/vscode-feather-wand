@@ -299,7 +299,13 @@ export const RecordModal: React.FC<RecordModalProps> = ({
             </>
           )}
 
-          <div className="fw-card" style={{ maxHeight: '180px', overflowY: 'auto' }}>
+          <div
+            className="fw-card"
+            role="region"
+            aria-label="Recording log"
+            tabIndex={0}
+            style={{ maxHeight: '180px', overflowY: 'auto' }}
+          >
             <div className="fw-small fw-muted" style={{ marginBottom: '4px' }}>
               Live status: <strong>{status?.state}</strong>, {status?.sampleCount ?? 0} sampler(s) captured
             </div>

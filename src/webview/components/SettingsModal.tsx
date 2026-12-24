@@ -149,7 +149,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ settings, onUpdate
         </div>
       )}
 
-      <div className="fw-list" style={{ overflowY: 'auto' }}>
+      <div className="fw-list" role="region" aria-label="Settings" tabIndex={0} style={{ overflowY: 'auto' }}>
         {!settings ? (
           <div className="fw-small fw-muted" style={{ padding: '10px 4px' }}>Loading settings...</div>
         ) : filtered.length === 0 ? (
