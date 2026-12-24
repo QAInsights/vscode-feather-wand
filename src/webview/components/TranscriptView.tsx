@@ -29,7 +29,7 @@ import {
   smokeResultLine,
   sortSmokeSamplers,
 } from '../lib/smokeLatency';
-import { describeTool, endsWithQuestion, isDangerousTool, propertyLabel, toolVerb } from '../lib/toolLabels';
+import { describeTool, isDangerousTool, propertyLabel, toolVerb } from '../lib/toolLabels';
 import { isWaitingOnUser, visibleSuggestions } from '../lib/transcript';
 
 interface TranscriptViewProps {
@@ -496,11 +496,6 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
           : `Used ${tools.length} tool${tools.length === 1 ? '' : 's'}`;
         const suggestionReplies = visibleSuggestions(entry.suggestions, hideFirstSuggestion)
           .map((suggestion) => ({ label: suggestion, message: suggestion }));
-        const replyItems = suggestionReplies.length > 0
-          ? suggestionReplies
-          : endsWithQuestion(entry.text)
-            ? quickReplies
-            : [];
 
         return (
           <div key={entry.id} className="fw-msg-assistant">
@@ -632,11 +627,21 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
               </div>
             )}
 
-            {!entry.streaming && isLastAssistant && replyItems.length > 0 && (
+            {!entry.streaming && isLastAssistant && (suggestionReplies.length > 0 || quickReplies.length > 0) && (
               <div className="fw-quick-replies">
-                {replyItems.map((chip) => (
+                {suggestionReplies.map((chip) => (
                   <button
-                    key={chip.label}
+                    key={`suggestion:${chip.label}`}
+                    type="button"
+                    className="fw-chip"
+                    onClick={() => onQuickReply(chip.message)}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+                {quickReplies.map((chip) => (
+                  <button
+                    key={`quick-reply:${chip.label}`}
                     type="button"
                     className="fw-chip"
                     onClick={() => onQuickReply(chip.message)}

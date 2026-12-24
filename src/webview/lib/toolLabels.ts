@@ -246,8 +246,3 @@ export function propertyLabel(name: string): string {
   if (override) return override;
   return sentenceCase(key.slice(key.lastIndexOf('.') + 1));
 }
-
-export function endsWithQuestion(text: string): boolean {
-  const withoutTrailingMarkdown = text.trim().replace(/[\s*_`~]+$/g, '').trimEnd();
-  return withoutTrailingMarkdown.endsWith('?');
-}
