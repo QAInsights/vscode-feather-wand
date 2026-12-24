@@ -6,9 +6,12 @@ import type { DaemonHandshake, RuntimeStatus } from './types';
 export interface DaemonProcessOptions {
   runtime: RuntimeStatus;
   initialPlan?: string;
+  handshakeTimeoutMs?: number;
   onLog?: (line: string) => void;
   onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
 }
+
+const DEFAULT_HANDSHAKE_TIMEOUT_MS = 90_000;
 
 /**
  * Spawns and supervises the headless Feather Wand JVM daemon process.
@@ -40,6 +43,7 @@ export class DaemonProcess {
 
     const args = [
       '-Djava.awt.headless=true',
+      '-Dslf4j.internal.verbosity=ERROR',
       '-cp',
       classpath,
       'org.qainsights.jmeter.ai.daemon.FeatherWandDaemonMain',
@@ -53,6 +57,7 @@ export class DaemonProcess {
       args.push('--plan', options.initialPlan);
     }
 
+    const timeoutMs = options.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS;
     options.onLog?.(`Starting daemon: ${javaPath} ${args.join(' ')}`);
     const proc = spawn(javaPath, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -78,9 +83,18 @@ export class DaemonProcess {
         if (!settled) {
           settled = true;
           this.stop();
-          reject(new Error(`Timed out waiting for Feather Wand daemon handshake.\n${stderrLines.slice(-10).join('\n')}`));
+          const meaningful = stderrLines.filter((l) => !l.trim().startsWith('SLF4J(')).slice(-10);
+          const detail =
+            meaningful.length > 0
+              ? meaningful.join('\n')
+              : 'The JVM was still starting up. Check the "Feather Wand" Output channel and retry.';
+          reject(
+            new Error(
+              `Timed out waiting for Feather Wand daemon handshake after ${Math.round(timeoutMs / 1000)}s.\n${detail}`,
+            ),
+          );
         }
-      }, 30000);
+      }, timeoutMs);
 
       if (proc.stdout) {
         const rlOut = readline.createInterface({ input: proc.stdout });
