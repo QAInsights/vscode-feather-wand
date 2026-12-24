@@ -2,6 +2,8 @@ import React, { useId, useLayoutEffect, useRef } from 'react';
 import { getFocusable, nextFocusIndex } from '../lib/focusTrap';
 import { CloseIcon } from './Icons';
 
+const openModalStack: HTMLDivElement[] = [];
+
 interface ModalProps {
   title: React.ReactNode;
   icon?: React.ReactNode;
@@ -31,6 +33,8 @@ export const Modal: React.FC<ModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const pointerDownOnBackdropRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const returnFocusRef = useRef<HTMLElement | null>(
     typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -38,35 +42,51 @@ export const Modal: React.FC<ModalProps> = ({
   );
 
   useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    openModalStack.push(dialog);
+    const handleDocumentKeyDown = (event: KeyboardEvent) => {
+      if (openModalStack[openModalStack.length - 1] !== dialog) return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable(dialog);
+      event.preventDefault();
+      event.stopPropagation();
+      if (focusable.length === 0) {
+        dialog.focus();
+        return;
+      }
+      if (!dialog.contains(document.activeElement)) {
+        focusable[event.shiftKey ? focusable.length - 1 : 0]?.focus();
+        return;
+      }
+
+      const current = focusable.indexOf(document.activeElement as HTMLElement);
+      const next = nextFocusIndex(focusable.length, current, event.shiftKey);
+      focusable[next]?.focus();
+    };
+    document.addEventListener('keydown', handleDocumentKeyDown, true);
+
     const firstBodyFocusable = bodyRef.current ? getFocusable(bodyRef.current)[0] : null;
     (initialFocusRef?.current ?? firstBodyFocusable ?? dialogRef.current)?.focus();
 
     return () => {
+      document.removeEventListener('keydown', handleDocumentKeyDown, true);
+      const stackIndex = openModalStack.lastIndexOf(dialog);
+      if (stackIndex !== -1) openModalStack.splice(stackIndex, 1);
+
       const returnFocus = returnFocusRef.current;
       if (returnFocus?.isConnected) returnFocus.focus();
     };
   }, []);
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-
-    if (event.key !== 'Tab' || !dialogRef.current) return;
-    const focusable = getFocusable(dialogRef.current);
-    if (focusable.length === 0) {
-      event.preventDefault();
-      dialogRef.current.focus();
-      return;
-    }
-    const current = focusable.indexOf(document.activeElement as HTMLElement);
-    const next = nextFocusIndex(focusable.length, current, event.shiftKey);
-    event.preventDefault();
-    focusable[next]?.focus();
-  };
 
   return (
     <div
@@ -87,7 +107,6 @@ export const Modal: React.FC<ModalProps> = ({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        onKeyDown={handleKeyDown}
       >
         <div className="fw-modal-header">
           <div className="fw-modal-title">
