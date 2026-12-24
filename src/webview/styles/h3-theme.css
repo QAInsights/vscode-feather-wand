@@ -609,7 +609,7 @@ select:focus-visible,
 .fw-model-btn {
   display: inline-flex;
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 72px;
   align-items: center;
   gap: 5px;
   border: 1px solid var(--fw-border);
@@ -1537,6 +1537,16 @@ select:focus-visible,
   min-width: 0;
 }
 
+.fw-composer-review-select {
+  flex-shrink: 0;
+  width: auto;
+}
+
+.fw-composer-effort-select {
+  flex-shrink: 0;
+  width: auto;
+}
+
 .fw-attachment-remove-btn {
   width: 16px;
   height: 16px;
@@ -1567,6 +1577,7 @@ select:focus-visible,
   .fw-composer-right {
     flex: 1 1 100%;
     min-width: 0;
+    gap: 3px;
   }
 
   .fw-segmented {
@@ -1574,8 +1585,8 @@ select:focus-visible,
   }
 
   .fw-model-btn {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 0 1 auto;
+    min-width: 72px;
   }
 
   .fw-model-btn-label {
@@ -1583,21 +1594,23 @@ select:focus-visible,
     max-width: none;
   }
 
-  .fw-composer-review-select {
-    flex: 0 1 auto;
-    min-width: 56px;
-    max-width: 96px;
+  .fw-composer-effort-select {
+    max-width: none;
+    padding-inline: 4px;
   }
 
-  .fw-composer-effort-select {
-    flex-shrink: 0;
-    width: auto;
-    max-width: none;
+  .fw-composer-review-select {
+    padding-inline: 4px;
   }
 
   .fw-thinking-controls {
     flex: 0 0 auto;
     min-width: 0;
+    gap: 3px;
+  }
+
+  .fw-composer-right > .fw-btn-sm {
+    padding-inline: 6px;
   }
 
   .fw-composer-attach-btn {

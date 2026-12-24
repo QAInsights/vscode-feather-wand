@@ -58,6 +58,8 @@ const BUILTIN_COMMANDS = [
   { cmd: '@testplan', desc: 'Include the full active test plan outline' },
 ];
 
+const TOKEN_METER_MIN_WIDTH = 900;
+
 interface AtMatch {
   cmd: string;
   desc: string;
@@ -104,12 +106,14 @@ export const Composer: React.FC<ComposerProps> = ({
   const [isNarrow, setIsNarrow] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 520px)').matches,
   );
+  const [showTokenMeter, setShowTokenMeter] = useState(false);
   const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
   const [atPopoverMaxHeight, setAtPopoverMaxHeight] = useState(240);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const [isResizing, setIsResizing] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
+  const composerWrapRef = useRef<HTMLDivElement | null>(null);
   const suppressedQueryResetRef = useRef<string | null | undefined>(undefined);
   const resizeDragRef = useRef<{
     pointerId: number;
@@ -132,6 +136,19 @@ export const Composer: React.FC<ComposerProps> = ({
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
+  }, []);
+
+  useLayoutEffect(() => {
+    const wrapper = composerWrapRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return;
+
+    const update = () => {
+      setShowTokenMeter(wrapper.getBoundingClientRect().width >= TOKEN_METER_MIN_WIDTH);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -407,6 +424,10 @@ export const Composer: React.FC<ComposerProps> = ({
     const fmt = total >= 1000 ? `${(total / 1000).toFixed(1)}k tok` : `${total} tok`;
     return usage.costKnown ? `${fmt} · $${usage.costUsd.toFixed(4)}` : fmt;
   }, [usage]);
+  const modelButtonTitle =
+    tokenMeter && !showTokenMeter
+      ? `Select AI model or connect a provider. Token usage: ${tokenMeter}`
+      : 'Select AI model or connect a provider';
   const reviewControl =
     mode === 'agent' ? (
       <select
@@ -450,7 +471,7 @@ export const Composer: React.FC<ComposerProps> = ({
     </div>
   ) : null;
   return (
-    <div className="fw-composer-wrap">
+    <div className="fw-composer-wrap" ref={composerWrapRef}>
       <div className="fw-composer" ref={composerRef}>
         <div
           className={`fw-composer-resize ${isResizing ? 'is-dragging' : ''}`}
@@ -592,7 +613,7 @@ export const Composer: React.FC<ComposerProps> = ({
               className="fw-btn fw-btn-sm fw-model-btn"
               onClick={onOpenModelPicker}
               aria-haspopup="dialog"
-              title="Select AI model or connect a provider"
+              title={modelButtonTitle}
             >
               <ProviderLogo provider={selectedModel?.provider ?? 'free'} />
               <span className="fw-model-btn-label">{selectedModel?.displayName ?? 'Feather Wand Free'}</span>
@@ -605,7 +626,7 @@ export const Composer: React.FC<ComposerProps> = ({
           <div className="fw-composer-right">
             {isNarrow && reviewControl}
             {isNarrow && thinkingControl}
-            {!isNarrow && tokenMeter && (
+            {showTokenMeter && tokenMeter && (
               <span className="fw-small fw-muted fw-tabular">{tokenMeter}</span>
             )}
 
@@ -648,12 +669,13 @@ export const Composer: React.FC<ComposerProps> = ({
               <button
                 type="button"
                 className="fw-btn fw-btn-primary fw-btn-sm"
+                aria-label={isNarrow ? 'Send message' : undefined}
                 disabled={!runtimeReady || !text.trim()}
                 onClick={submit}
                 title="Send message"
               >
                 <SendIcon size={11} />
-                <span>Send</span>
+                {!isNarrow && <span>Send</span>}
               </button>
             )}
           </div>
