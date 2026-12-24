@@ -30,6 +30,7 @@ export const Modal: React.FC<ModalProps> = ({
   children,
 }) => {
   const titleId = useId();
+  const backdropRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const pointerDownOnBackdropRef = useRef(false);
@@ -39,11 +40,14 @@ export const Modal: React.FC<ModalProps> = ({
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    const backdrop = backdropRef.current;
+    if (!dialog || !backdrop) return;
 
     const activeElement = document.activeElement;
     returnFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null;
     openModalStack.push(dialog);
+    // Match visual stacking to the order keyboard handling follows.
+    backdrop.style.zIndex = String(60 + openModalStack.length);
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
       if (openModalStack[openModalStack.length - 1] !== dialog) return;
 
@@ -92,6 +96,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
+      ref={backdropRef}
       className="fw-modal-backdrop"
       onPointerDown={(event) => {
         pointerDownOnBackdropRef.current = event.target === event.currentTarget;
