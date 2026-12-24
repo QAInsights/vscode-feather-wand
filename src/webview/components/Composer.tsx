@@ -103,9 +103,7 @@ export const Composer: React.FC<ComposerProps> = ({
   const [caret, setCaret] = useState(0);
   const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const [dismissedMentionKey, setDismissedMentionKey] = useState<string | null>(null);
-  const [isNarrow, setIsNarrow] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 520px)').matches,
-  );
+  const [isNarrow, setIsNarrow] = useState(false);
   const [showTokenMeter, setShowTokenMeter] = useState(false);
   const [measuredHeight, setMeasuredHeight] = useState(COMPOSER_MIN_HEIGHT);
   const [atPopoverMaxHeight, setAtPopoverMaxHeight] = useState(240);
@@ -130,20 +128,14 @@ export const Composer: React.FC<ComposerProps> = ({
     onDraftEmptyChange?.(draftEmpty);
   }, [draftEmpty, onDraftEmptyChange]);
 
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 520px)');
-    const update = () => setIsNarrow(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-
   useLayoutEffect(() => {
     const wrapper = composerWrapRef.current;
     if (!wrapper || typeof ResizeObserver === 'undefined') return;
 
     const update = () => {
-      setShowTokenMeter(wrapper.getBoundingClientRect().width >= TOKEN_METER_MIN_WIDTH);
+      const width = wrapper.getBoundingClientRect().width;
+      setIsNarrow(width <= 520);
+      setShowTokenMeter(width >= TOKEN_METER_MIN_WIDTH);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -471,7 +463,7 @@ export const Composer: React.FC<ComposerProps> = ({
     </div>
   ) : null;
   return (
-    <div className="fw-composer-wrap" ref={composerWrapRef}>
+    <div className={`fw-composer-wrap${isNarrow ? ' is-narrow' : ''}`} ref={composerWrapRef}>
       <div className="fw-composer" ref={composerRef}>
         <div
           className={`fw-composer-resize ${isResizing ? 'is-dragging' : ''}`}

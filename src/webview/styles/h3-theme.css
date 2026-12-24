@@ -1564,62 +1564,60 @@ select:focus-visible,
   cursor: pointer;
 }
 
-@media (max-width: 520px) {
-  .fw-composer-bar {
-    flex-wrap: wrap;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-bar {
+  flex-wrap: wrap;
+}
 
-  .fw-composer-left {
-    flex: 1 1 100%;
-    flex-wrap: nowrap;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-left {
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+}
 
-  .fw-composer-right {
-    flex: 1 1 100%;
-    min-width: 0;
-    gap: 3px;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-right {
+  flex: 1 1 100%;
+  min-width: 0;
+  gap: 3px;
+}
 
-  .fw-segmented {
-    flex: 0 0 auto;
-  }
+.fw-composer-wrap.is-narrow .fw-segmented {
+  flex: 0 0 auto;
+}
 
-  .fw-model-btn {
-    flex: 0 1 auto;
-    min-width: 72px;
-  }
+.fw-composer-wrap.is-narrow .fw-model-btn {
+  flex: 0 1 auto;
+  min-width: 72px;
+}
 
-  .fw-model-btn-label {
-    flex: 1 1 auto;
-    max-width: none;
-  }
+.fw-composer-wrap.is-narrow .fw-model-btn-label {
+  flex: 1 1 auto;
+  max-width: none;
+}
 
-  .fw-composer-effort-select {
-    max-width: none;
-    padding-inline: 4px;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-effort-select {
+  max-width: none;
+  padding-inline: 4px;
+}
 
-  .fw-composer-review-select {
-    padding-inline: 4px;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-review-select {
+  padding-inline: 4px;
+}
 
-  .fw-thinking-controls {
-    flex: 0 0 auto;
-    min-width: 0;
-    gap: 3px;
-  }
+.fw-composer-wrap.is-narrow .fw-thinking-controls {
+  flex: 0 0 auto;
+  min-width: 0;
+  gap: 3px;
+}
 
-  .fw-composer-right > .fw-btn-sm {
-    padding-inline: 6px;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-right > .fw-btn-sm {
+  padding-inline: 6px;
+}
 
-  .fw-composer-attach-btn {
-    margin-left: auto;
-  }
+.fw-composer-wrap.is-narrow .fw-composer-attach-btn {
+  margin-left: auto;
+}
 
-  .fw-thinking-label {
-    display: none;
-  }
+.fw-composer-wrap.is-narrow .fw-thinking-label {
+  display: none;
 }
 
 .fw-at-popover {
