@@ -20,6 +20,7 @@ interface HeaderBarProps {
   recordingSamples: number;
   runtimeReady: boolean;
   canExportChat: boolean;
+  preflightRunning: boolean;
   onToggleSidebar: () => void;
   onTogglePeek: () => void;
   onNewChat: () => void;
@@ -43,6 +44,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   recordingSamples,
   runtimeReady,
   canExportChat,
+  preflightRunning,
   onToggleSidebar,
   onTogglePeek,
   onNewChat,
@@ -203,10 +205,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 type="button"
                 className="fw-menu-item"
                 role="menuitem"
-                disabled={!runtimeReady}
+                disabled={!runtimeReady || preflightRunning}
                 onClick={() => runMenuAction(onRunPreflight)}
               >
-                <span>Preflight check</span>
+                <span>{preflightRunning ? 'Checking…' : 'Preflight check'}</span>
               </button>
 
               <div className="fw-menu-sep" />

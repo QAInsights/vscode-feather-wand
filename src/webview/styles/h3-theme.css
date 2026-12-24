@@ -690,6 +690,24 @@ textarea.fw-input {
   justify-content: space-between;
 }
 
+.fw-preflight-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fw-preflight-item-line {
+  font-size: var(--fw-text-sm);
+}
+
+.fw-preflight-severity {
+  margin-left: 6px;
+}
+
+.fw-preflight-path {
+  overflow-wrap: anywhere;
+}
+
 .fw-banner-info {
   background: var(--fw-info-soft);
   color: var(--fw-fg);
