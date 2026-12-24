@@ -26,3 +26,35 @@ export function samplerLatency(sampler: Pick<SamplerStats, 'samples' | 'latency'
     ? sampler.latency.p95Ms
     : sampler.latency.maxMs ?? sampler.latency.medianMs ?? 0;
 }
+
+export function samplerFailureCount(
+  sampler: Pick<SamplerStats, 'samples' | 'jmeterErrors' | 'softFailures'>,
+): number {
+  return Math.min(Math.max(sampler.samples, 0), Math.max(sampler.jmeterErrors + sampler.softFailures, 0));
+}
+
+export function smokeFailureCount(
+  run: Pick<SmokeRunSnapshot, 'samples' | 'errorRate' | 'samplers'>,
+): number {
+  if (run.samplers.length === 0) return Math.round(run.errorRate * run.samples);
+  return run.samplers.reduce((count, sampler) => count + samplerFailureCount(sampler), 0);
+}
+
+export function smokeResultLine(
+  run: Pick<SmokeRunSnapshot, 'samples' | 'errorRate' | 'samplers' | 'stopped' | 'timedOut'>,
+): string {
+  const failures = smokeFailureCount(run);
+  const result = failures > 0
+    ? `${failures} of ${run.samples} requests failed`
+    : `All ${run.samples} requests passed`;
+  return `${result}${run.stopped ? ' · Stopped' : ''}${run.timedOut ? ' · Timed out' : ''}`;
+}
+
+export function sortSmokeSamplers(samplers: SamplerStats[]): SamplerStats[] {
+  return [...samplers].sort((left, right) => {
+    const leftFailed = samplerFailureCount(left) > 0;
+    const rightFailed = samplerFailureCount(right) > 0;
+    if (leftFailed !== rightFailed) return leftFailed ? -1 : 1;
+    return samplerLatency(right) - samplerLatency(left);
+  });
+}

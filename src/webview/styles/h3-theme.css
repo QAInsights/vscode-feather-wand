@@ -1157,6 +1157,38 @@ select:focus-visible,
   font-size: var(--fw-text-sm);
 }
 
+.fw-smoke-plan-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fw-fg-muted);
+  font-size: var(--fw-text-sm);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fw-smoke-card-header {
+  flex-wrap: wrap;
+}
+
+.fw-smoke-card-title {
+  min-width: 0;
+}
+
+.fw-smoke-result {
+  flex-shrink: 0;
+  font-size: var(--fw-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.fw-smoke-result.success {
+  color: var(--fw-success-fg);
+}
+
+.fw-smoke-result.error {
+  color: var(--fw-danger-fg);
+}
+
 .fw-card-body {
   padding: 10px 12px;
   display: flex;
@@ -1205,12 +1237,17 @@ select:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-.fw-bar-row {
+.fw-smoke-grid {
   display: grid;
-  grid-template-columns: minmax(100px, 1.4fr) 1fr auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(48px, 1fr) max-content max-content;
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 4px;
   font-size: var(--fw-text-sm);
+}
+
+.fw-smoke-row {
+  display: contents;
 }
 
 .fw-smoke-section {
@@ -1223,15 +1260,34 @@ select:focus-visible,
   font-weight: 600;
 }
 
-.fw-smoke-failure-heading {
-  color: var(--fw-danger-fg);
-  font-weight: 600;
-}
-
 .fw-smoke-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fw-smoke-latency,
+.fw-smoke-response {
+  white-space: nowrap;
+}
+
+.fw-smoke-response {
+  color: var(--fw-fg-muted);
+}
+
+.fw-smoke-response.error,
+.fw-smoke-assertion {
+  color: var(--fw-danger-fg);
+}
+
+.fw-smoke-assertion {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  font-size: var(--fw-text-sm);
+}
+
+.fw-smoke-find-why {
+  align-self: flex-start;
 }
 
 .fw-transaction-row {

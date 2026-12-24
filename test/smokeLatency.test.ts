@@ -1,12 +1,54 @@
 import { describe, expect, it } from 'vitest';
 import type { SamplerStats, SmokeRunSnapshot } from '../src/daemon/types';
-import { latencySummary, samplerLatency } from '../src/webview/lib/smokeLatency';
+import {
+  latencySummary,
+  samplerLatency,
+  smokeResultLine,
+  sortSmokeSamplers,
+} from '../src/webview/lib/smokeLatency';
 
 const run = (samples: number, latency: SmokeRunSnapshot['latency']) =>
   ({ samples, latency }) as SmokeRunSnapshot;
 
 const sampler = (samples: number, latency: SamplerStats['latency']) =>
   ({ samples, latency }) as SamplerStats;
+
+const smokeRun = (overrides: Partial<SmokeRunSnapshot> = {}): SmokeRunSnapshot => ({
+  runId: 'smoke-1',
+  source: 'manual',
+  startedAt: null,
+  planName: 'Checkout',
+  samples: 10,
+  usersStarted: 1,
+  peakActiveThreads: 1,
+  jmeterErrors: 0,
+  softFailures: 0,
+  errorRate: 0,
+  timedOut: false,
+  stopped: false,
+  hasTransactionFailures: false,
+  latency: {},
+  samplers: [],
+  topFailures: [],
+  transactions: [],
+  ...overrides,
+});
+
+const resultSampler = (
+  label: string,
+  samples: number,
+  latencyMs: number,
+  jmeterErrors = 0,
+  softFailures = 0,
+): SamplerStats => ({
+  label,
+  samples,
+  jmeterErrors,
+  softFailures,
+  responseCode: '200',
+  firstAssertionMessage: '',
+  latency: { medianMs: latencyMs, maxMs: latencyMs },
+});
 
 describe('smoke latency summaries', () => {
   it('does not present an estimated five-sample maximum as p99', () => {
@@ -42,5 +84,51 @@ describe('smoke latency summaries', () => {
     expect(samplerLatency(sampler(5, { medianMs: 20, maxMs: 90, p95Ms: 80 }))).toBe(90);
     expect(samplerLatency(sampler(50, { medianMs: 20, maxMs: 90, p95Ms: 80 }))).toBe(80);
     expect(samplerLatency(sampler(50, { medianMs: 20, maxMs: 90 }))).toBe(90);
+  });
+});
+
+describe('smoke result summaries', () => {
+  it('reports all requests passed when no sampler failed', () => {
+    expect(smokeResultLine(smokeRun())).toBe('All 10 requests passed');
+  });
+
+  it('caps failure counts at each sampler sample count', () => {
+    const run = smokeRun({
+      samples: 12,
+      samplers: [
+        resultSampler('Login', 4, 90, 3, 4),
+        resultSampler('Catalog', 8, 30, 2, 1),
+      ],
+    });
+    expect(smokeResultLine(run)).toBe('7 of 12 requests failed');
+  });
+
+  it('falls back to the rounded error rate when sampler stats are empty', () => {
+    expect(smokeResultLine(smokeRun({ samples: 11, errorRate: 0.27 })))
+      .toBe('3 of 11 requests failed');
+  });
+
+  it('appends stopped and timed out statuses', () => {
+    expect(smokeResultLine(smokeRun({ stopped: true })))
+      .toBe('All 10 requests passed · Stopped');
+    expect(smokeResultLine(smokeRun({ timedOut: true })))
+      .toBe('All 10 requests passed · Timed out');
+  });
+});
+
+describe('smoke sampler ordering', () => {
+  it('sorts failed samplers first, then by latency descending', () => {
+    const samplers = [
+      resultSampler('Fast passed', 10, 20),
+      resultSampler('Slow failed', 10, 200, 1),
+      resultSampler('Slow passed', 10, 300),
+      resultSampler('Fast failed', 10, 50, 1),
+    ];
+    expect(sortSmokeSamplers(samplers).map(({ label }) => label)).toEqual([
+      'Slow failed',
+      'Fast failed',
+      'Slow passed',
+      'Fast passed',
+    ]);
   });
 });

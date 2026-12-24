@@ -10,7 +10,6 @@ import type {
   TranscriptEntry,
 } from '../webviewTypes';
 import {
-  ActivityIcon,
   AlertTriangleIcon,
   BrainIcon,
   CheckIcon,
@@ -21,7 +20,14 @@ import {
   UndoIcon,
 } from './Icons';
 import { MarkdownView } from './MarkdownView';
-import { latencySummary, samplerLatency } from '../lib/smokeLatency';
+import {
+  latencySummary,
+  samplerFailureCount,
+  samplerLatency,
+  smokeFailureCount,
+  smokeResultLine,
+  sortSmokeSamplers,
+} from '../lib/smokeLatency';
 import { describeTool, endsWithQuestion, isDangerousTool, propertyLabel, toolVerb } from '../lib/toolLabels';
 import { isWaitingOnUser, visibleSuggestions } from '../lib/transcript';
 
@@ -46,27 +52,30 @@ interface TranscriptViewProps {
 
 const fmtMs = (val?: number) => (val === undefined || Number.isNaN(val) ? '-' : `${Math.round(val)} ms`);
 
-const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
-  const errPct = (run.errorRate * 100).toFixed(1);
+const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot; onQuickReply: (message: string) => void }> = ({
+  run,
+  onQuickReply,
+}) => {
   const maxLatency = Math.max(1, ...run.samplers.map(samplerLatency));
   const summary = latencySummary(run);
-  const hasErrors = run.jmeterErrors > 0 || run.softFailures > 0 || run.hasTransactionFailures;
+  const failureCount = smokeFailureCount(run);
+  const hasErrors = failureCount > 0;
 
   return (
     <div className="fw-card" role="region" aria-label="Smoke run summary">
-      <div className="fw-card-header">
-        <div className="fw-card-title">
-          <ActivityIcon size={14} />
-          <span>Smoke run · {run.planName || 'Test plan'}</span>
+      <div className="fw-card-header fw-smoke-card-header">
+        <div className="fw-card-title fw-smoke-card-title">
+          <span>Smoke run</span>
+          <span className="fw-smoke-plan-name">{run.planName || 'Test plan'}</span>
         </div>
-        <span className={`fw-badge fw-tabular ${hasErrors ? 'fw-badge-danger' : 'fw-badge-success'}`}>
-          {hasErrors ? `${errPct}% errors` : '0.0% errors'}
+        <span className={`fw-smoke-result ${hasErrors ? 'error' : 'success'}`}>
+          {smokeResultLine(run)}
         </span>
       </div>
       <div className="fw-card-body">
         <div className="fw-kpi-grid">
           <div className="fw-kpi">
-            <div className="fw-kpi-label">Samples</div>
+            <div className="fw-kpi-label">Requests</div>
             <div className="fw-kpi-val">{run.samples}</div>
           </div>
           {summary.map((item) => (
@@ -80,43 +89,48 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
         {run.samplers.length > 0 && (
           <div className="fw-smoke-section">
             <div className="fw-small fw-muted fw-smoke-section-heading">
-              Samplers
+              Requests
             </div>
-            {run.samplers.slice(0, 10).map((s) => {
-              const val = samplerLatency(s);
-              const pct = Math.max(4, Math.round((val / maxLatency) * 100));
-              const err = s.jmeterErrors > 0 || s.softFailures > 0;
-              return (
-                <div key={s.label} className="fw-bar-row">
-                  <span className="fw-smoke-label" title={s.firstAssertionMessage || s.label}>
-                    {s.label}
-                  </span>
-                  <progress
-                    className={`fw-bar-progress ${err ? 'err' : ''}`}
-                    value={pct}
-                    max={100}
-                    aria-label={`Relative latency for ${s.label}`}
-                  />
-                  <span className="fw-tabular fw-small">
-                    {fmtMs(val)} {s.responseCode ? `· ${s.responseCode}` : ''}
-                  </span>
-                </div>
-              );
-            })}
+            <div className="fw-smoke-grid">
+              {sortSmokeSamplers(run.samplers).slice(0, 10).map((s, index) => {
+                const val = samplerLatency(s);
+                const pct = Math.max(4, Math.round((val / maxLatency) * 100));
+                const err = samplerFailureCount(s) > 0;
+                return (
+                  <div key={`${s.label}-${index}`} className="fw-smoke-row">
+                    <span className="fw-smoke-label" title={s.label}>
+                      {s.label}
+                    </span>
+                    <progress
+                      className={`fw-bar-progress ${err ? 'err' : ''}`}
+                      value={pct}
+                      max={100}
+                      aria-label={`Relative latency for ${s.label}`}
+                    />
+                    <span className="fw-tabular fw-small fw-smoke-latency">
+                      {fmtMs(val)}
+                    </span>
+                    <span className={`fw-smoke-response ${err ? 'error' : ''}`}>
+                      {s.responseCode || '—'}
+                    </span>
+                    {err && s.firstAssertionMessage && (
+                      <span className="fw-smoke-assertion">{s.firstAssertionMessage}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {run.topFailures.length > 0 && (
-          <div className="fw-smoke-section">
-            <div className="fw-small fw-smoke-failure-heading">
-              Top failures
-            </div>
-            {run.topFailures.slice(0, 5).map((f) => (
-              <div key={`${f.label}-${f.responseCode}`} className="fw-small fw-tabular">
-                {f.label} · {f.responseCode || 'ERR'} · {f.firstAssertionMessage || `${f.jmeterErrors + f.softFailures} failed`}
-              </div>
-            ))}
-          </div>
+        {hasErrors && (
+          <button
+            type="button"
+            className="fw-btn fw-btn-ghost fw-btn-sm fw-smoke-find-why"
+            onClick={() => onQuickReply('Why did the smoke run fail? Look at the failed requests and suggest fixes.')}
+          >
+            Find out why
+          </button>
         )}
 
         {run.transactions.length > 0 && (
@@ -570,7 +584,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
               </div>
             )}
 
-            {entry.smokeRun && <SmokeRunCard run={entry.smokeRun} />}
+            {entry.smokeRun && <SmokeRunCard run={entry.smokeRun} onQuickReply={onQuickReply} />}
             {entry.review && (
               <PlanReviewCard review={entry.review} onDecide={onDecideReview} onUndo={onUndoReview} />
             )}
