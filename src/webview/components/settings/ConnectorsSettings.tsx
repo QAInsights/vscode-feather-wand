@@ -148,6 +148,11 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
     }
   }, [shownTestResult, existingSaved?.allowedTools]);
 
+  const invalidateTestResult = () => {
+    setTestTargetKey(null);
+    setToolsTouched(false);
+  };
+
   const buildPayload = () => {
     setLocalError(null);
     const isPreset = Boolean(selectedPreset && selectedPreset.id !== '');
@@ -411,7 +416,10 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                 type="text"
                 className="fw-input fw-mono"
                 value={command}
-                onChange={(event) => setCommand(event.target.value)}
+                onChange={(event) => {
+                  setCommand(event.target.value);
+                  invalidateTestResult();
+                }}
                 placeholder="uvx mcp-server or https://..."
                 required
               />
@@ -435,6 +443,7 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                         onChange={(event) => {
                           setUserMap((previous) => ({ ...previous, [variable.name]: event.target.value }));
                           setLocalError(null);
+                          invalidateTestResult();
                         }}
                         placeholder={variable.userLabel}
                       />
@@ -446,14 +455,15 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                       type={variable.secret ? 'password' : 'text'}
                       className="fw-input fw-mono"
                       value={isKeptSecret ? '' : rawValue}
-                      onChange={(event) =>
+                      onChange={(event) => {
                         setEnvMap((previous) => ({
                           ...previous,
                           [variable.name]:
                             event.target.value ||
                             (existingSaved?.secretKeys.includes(variable.name) ? '__KEEP_SECRET__' : ''),
-                        }))
-                      }
+                        }));
+                        invalidateTestResult();
+                      }}
                       placeholder={savedSecret ? 'Saved' : variable.placeholder}
                     />
                     {savedSecret && (
@@ -471,7 +481,10 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                 className="fw-input fw-mono fw-connector-env-input"
                 rows={4}
                 value={rawEnvText}
-                onChange={(event) => setRawEnvText(event.target.value)}
+                onChange={(event) => {
+                  setRawEnvText(event.target.value);
+                  invalidateTestResult();
+                }}
                 placeholder="Authorization=Bearer ..."
               />
             </label>
@@ -486,7 +499,10 @@ export const ConnectorsSettings: React.FC<ConnectorsSettingsProps> = ({
                   type="text"
                   className="fw-input fw-mono"
                   value={command}
-                  onChange={(event) => setCommand(event.target.value)}
+                  onChange={(event) => {
+                    setCommand(event.target.value);
+                    invalidateTestResult();
+                  }}
                   placeholder="uvx mcp-server or https://..."
                   required
                 />
