@@ -1,18 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import type { ProvidersResponse } from '../../daemon/types';
+import { describeProviderTest, type ProviderTestResult } from '../lib/providerTestMessage';
 import { ProviderLogo } from './ProviderLogo';
 import { CheckIcon, CloseIcon, PlugIcon } from './Icons';
 
-export interface ProviderTestResult {
-  ok: boolean;
-  outcome: string;
-  modelCount: number;
-  reason: string;
-}
-
 interface ProviderSetupModalProps {
   providersResponse: ProvidersResponse | null;
-  testResult: ProviderTestResult | null;
+  testResult: { providerId: string; result: ProviderTestResult } | null;
   onTest: (payload: { id: string; apiKey?: string; baseUrl?: string; port?: number }) => void;
   onSave: (payload: {
     id: string;
@@ -167,16 +161,12 @@ export const ProviderSetupModal: React.FC<ProviderSetupModalProps> = ({
                   </>
                 )}
 
-                {testResult && (
+                {testResult?.providerId === selected.id && (
                   <div
-                    className={`fw-banner ${testResult.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
+                    className={`fw-banner ${testResult.result.ok ? 'fw-banner-info' : 'fw-banner-error'}`}
                     style={{ borderRadius: 'var(--fw-radius-sm)' }}
                   >
-                    <span>
-                      {testResult.ok
-                        ? `Connected (${testResult.modelCount} models found)`
-                        : `${testResult.outcome}: ${testResult.reason}`}
-                    </span>
+                    <span>{describeProviderTest(testResult.result, selected.id, selected.displayName)}</span>
                   </div>
                 )}
 

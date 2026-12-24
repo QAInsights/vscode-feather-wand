@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { WorkloadResult } from '../../daemon/types';
+import { workloadShape } from '../lib/workloadShape';
 import { CheckIcon, CloseIcon, CopyIcon, SlidersIcon } from './Icons';
 
 interface WorkloadDesignerModalProps {
@@ -58,9 +59,7 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
 
   const rampSec = result?.rampSeconds ?? 120;
   const holdSec = result?.holdSeconds ?? 600;
-  const totalSec = Math.max(1, rampSec + holdSec + Math.round(rampSec * 0.3));
-  const rampX = Math.round((rampSec / totalSec) * 280) + 20;
-  const holdX = Math.round(((rampSec + holdSec) / totalSec) * 280) + 20;
+  const shape = workloadShape(rampSec, holdSec);
 
   const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
   const displayCommand = result?.command ? formatCliCommandForPlatform(result.command, isWindows) : '';
@@ -135,19 +134,19 @@ export const WorkloadDesignerModal: React.FC<WorkloadDesignerModalProps> = ({
                 <svg viewBox="0 0 320 90" width="100%" height="90" aria-label="Load shape chart">
                   <line x1="20" y1="74" x2="300" y2="74" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
                   <polygon
-                    points={`20,74 ${rampX},18 ${holdX},18 300,74`}
+                    points={shape.points}
                     fill="var(--fw-link)"
                     fillOpacity="0.18"
                   />
                   <polyline
-                    points={`20,74 ${rampX},18 ${holdX},18 300,74`}
+                    points={shape.points}
                     fill="none"
                     stroke="var(--fw-link)"
                     strokeWidth="2"
                   />
                   <text x="20" y="86" fontSize="9" fill="var(--fw-fg-muted)">0s</text>
-                  <text x={rampX} y="13" fontSize="9" textAnchor="middle" fill="var(--fw-fg)">{result.threads} VU</text>
-                  <text x="300" y="86" fontSize="9" textAnchor="end" fill="var(--fw-fg-muted)">{totalSec}s</text>
+                  <text x={Math.round((rampSec / (shape.totalSec || 1)) * 280) + 20} y="13" fontSize="9" textAnchor="middle" fill="var(--fw-fg)">{result.threads} VU</text>
+                  <text x="300" y="86" fontSize="9" textAnchor="end" fill="var(--fw-fg-muted)">{shape.totalSec}s</text>
                 </svg>
               </div>
 

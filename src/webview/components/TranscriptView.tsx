@@ -20,11 +20,11 @@ import {
   RefreshIcon,
   ShieldCheckIcon,
   TerminalIcon,
-  ThumbsDownIcon,
-  ThumbsUpIcon,
   UndoIcon,
 } from './Icons';
 import { MarkdownView } from './MarkdownView';
+import { latencySummary, samplerLatency } from '../lib/smokeLatency';
+import { isWaitingOnUser } from '../lib/transcript';
 
 interface TranscriptViewProps {
   entries: TranscriptEntry[];
@@ -47,10 +47,8 @@ const fmtMs = (val?: number) => (val === undefined || Number.isNaN(val) ? '-' : 
 
 const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
   const errPct = (run.errorRate * 100).toFixed(1);
-  const maxLatency = Math.max(
-    1,
-    ...run.samplers.map((s) => s.latency.p95Ms ?? s.latency.maxMs ?? s.latency.medianMs ?? 0),
-  );
+  const maxLatency = Math.max(1, ...run.samplers.map(samplerLatency));
+  const summary = latencySummary(run);
   const hasErrors = run.jmeterErrors > 0 || run.softFailures > 0 || run.hasTransactionFailures;
 
   return (
@@ -70,18 +68,12 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
             <div className="fw-kpi-label">Samples</div>
             <div className="fw-kpi-val">{run.samples}</div>
           </div>
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">p50</div>
-            <div className="fw-kpi-val">{fmtMs(run.latency.p50Ms ?? run.latency.medianMs)}</div>
-          </div>
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">p95</div>
-            <div className="fw-kpi-val">{fmtMs(run.latency.p95Ms)}</div>
-          </div>
-          <div className="fw-kpi">
-            <div className="fw-kpi-label">p99</div>
-            <div className="fw-kpi-val">{fmtMs(run.latency.p99Ms ?? run.latency.maxMs)}</div>
-          </div>
+          {summary.map((item) => (
+            <div className="fw-kpi" key={item.label}>
+              <div className="fw-kpi-label">{item.label}</div>
+              <div className="fw-kpi-val">{fmtMs(item.ms)}</div>
+            </div>
+          ))}
         </div>
 
         {run.samplers.length > 0 && (
@@ -90,7 +82,7 @@ const SmokeRunCard: React.FC<{ run: SmokeRunSnapshot }> = ({ run }) => {
               Samplers
             </div>
             {run.samplers.slice(0, 10).map((s) => {
-              const val = s.latency.p95Ms ?? s.latency.medianMs ?? s.latency.maxMs ?? 0;
+              const val = samplerLatency(s);
               const pct = Math.max(4, Math.round((val / maxLatency) * 100));
               const err = s.jmeterErrors > 0 || s.softFailures > 0;
               return (
@@ -423,7 +415,6 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   const [openThoughts, setOpenThoughts] = useState<Set<string>>(() => new Set());
   const [openTools, setOpenTools] = useState<Set<string>>(() => new Set());
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Record<string, 'up' | 'down' | undefined>>({});
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -564,7 +555,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 
             {entry.text ? (
               <MarkdownView text={entry.text} onCopy={onCopy} />
-            ) : entry.streaming ? (
+            ) : entry.streaming && !isWaitingOnUser(entry) ? (
               <div className="fw-small fw-muted">Thinking...</div>
             ) : null}
 
@@ -597,36 +588,6 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                 >
                   <RefreshIcon size={12} />
                   <span>Retry</span>
-                </button>
-                <button
-                  type="button"
-                  className={`fw-icon-btn ${feedback[entry.id] === 'up' ? 'active' : ''}`}
-                  title="Helpful response"
-                  aria-label="Helpful response"
-                  aria-pressed={feedback[entry.id] === 'up'}
-                  onClick={() =>
-                    setFeedback((prev) => ({
-                      ...prev,
-                      [entry.id]: prev[entry.id] === 'up' ? undefined : 'up',
-                    }))
-                  }
-                >
-                  <ThumbsUpIcon size={12} />
-                </button>
-                <button
-                  type="button"
-                  className={`fw-icon-btn ${feedback[entry.id] === 'down' ? 'active' : ''}`}
-                  title="Needs improvement"
-                  aria-label="Needs improvement"
-                  aria-pressed={feedback[entry.id] === 'down'}
-                  onClick={() =>
-                    setFeedback((prev) => ({
-                      ...prev,
-                      [entry.id]: prev[entry.id] === 'down' ? undefined : 'down',
-                    }))
-                  }
-                >
-                  <ThumbsDownIcon size={12} />
                 </button>
               </div>
             )}

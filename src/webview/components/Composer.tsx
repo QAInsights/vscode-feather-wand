@@ -7,6 +7,7 @@ import {
   COMPOSER_MIN_HEIGHT,
 } from '../lib/composerHeight';
 import { applyMention, cycleIndex, findMentionQuery } from '../lib/mentions';
+import type { QueuedMessage } from '../lib/queuedMessage';
 import type { ChatMode, PendingAttachment, ReviewMode } from '../webviewTypes';
 import { ProviderLogo } from './ProviderLogo';
 import {
@@ -33,6 +34,10 @@ interface ComposerProps {
   externalDraft?: { id: number; text: string } | null;
   height: number | null;
   onHeightChange: (height: number | null) => void;
+  queuedMessage?: QueuedMessage | null;
+  restoreDraft?: { text: string; nonce: number } | null;
+  onEditQueued?: () => void;
+  onRemoveQueued?: () => void;
   onModeChange: (mode: ChatMode) => void;
   onReviewModeChange: (mode: ReviewMode) => void;
   onOpenModelPicker: () => void;
@@ -75,6 +80,10 @@ export const Composer: React.FC<ComposerProps> = ({
   externalDraft,
   height,
   onHeightChange,
+  queuedMessage,
+  restoreDraft,
+  onEditQueued,
+  onRemoveQueued,
   onModeChange,
   onReviewModeChange,
   onOpenModelPicker,
@@ -115,7 +124,11 @@ export const Composer: React.FC<ComposerProps> = ({
 
   React.useEffect(() => {
     if (externalDraft && externalDraft.text) {
-      setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${externalDraft.text}` : externalDraft.text));
+      const nextText = text.trim()
+        ? `${text.trimEnd()}\n${externalDraft.text}`
+        : externalDraft.text;
+      setText(nextText);
+      setCaret(nextText.length);
     }
   }, [externalDraft]);
 
@@ -228,6 +241,12 @@ export const Composer: React.FC<ComposerProps> = ({
 
   const resetHeight = () => onHeightChange(null);
 
+  React.useEffect(() => {
+    if (!restoreDraft?.text) return;
+    const nextText = text.trim() ? `${restoreDraft.text}\n\n${text}` : restoreDraft.text;
+    setText(nextText);
+    setCaret(nextText.length);
+  }, [restoreDraft]);
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;
     if (!items) return;
@@ -300,7 +319,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   const submit = () => {
     const trimmed = text.trim();
-    if (!trimmed || busy || !runtimeReady) return;
+    if (!trimmed || !runtimeReady) return;
     onSend(trimmed);
     setText('');
     setCaret(0);
@@ -350,15 +369,16 @@ export const Composer: React.FC<ComposerProps> = ({
         return;
       }
     }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      submit();
+      return;
+    }
     if (e.key === 'Tab' && !text && suggestion) {
       e.preventDefault();
       setText(suggestion);
       setCaret(suggestion.length);
       return;
-    }
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      submit();
     }
   };
 
@@ -412,7 +432,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 <span className="fw-at-desc">{item.desc}</span>
               </button>
             ))}
-          </div>
+  </div>
         )}
 
         {attachments.length > 0 && (
@@ -431,6 +451,24 @@ export const Composer: React.FC<ComposerProps> = ({
                 </button>
               </span>
             ))}
+          </div>
+        )}
+
+        {queuedMessage && (
+          <div className="fw-queued-message">
+            <span className="fw-small fw-muted">Sends after this reply</span>
+            <span className="fw-queued-message-text" title={queuedMessage.text}>{queuedMessage.text}</span>
+            <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onEditQueued}>
+              Edit
+            </button>
+            <button
+              type="button"
+              className="fw-icon-btn"
+              aria-label="Remove queued message"
+              onClick={onRemoveQueued}
+            >
+              <CloseIcon size={12} />
+            </button>
           </div>
         )}
 
@@ -558,15 +596,27 @@ export const Composer: React.FC<ComposerProps> = ({
             </button>
 
             {busy ? (
-              <button
-                type="button"
-                className="fw-btn fw-btn-danger fw-btn-sm"
-                onClick={onStop}
-                title="Stop generation"
-              >
-                <StopIcon size={11} />
-                <span>Stop</span>
-              </button>
+              <>
+                {text.trim() && (
+                  <button
+                    type="button"
+                    className="fw-btn fw-btn-sm"
+                    onClick={submit}
+                    title="Send after this reply"
+                  >
+                    Queue
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="fw-btn fw-btn-danger fw-btn-sm"
+                  onClick={onStop}
+                  title="Stop generation"
+                >
+                  <StopIcon size={11} />
+                  <span>Stop</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"
