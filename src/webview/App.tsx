@@ -1004,7 +1004,232 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
   return (
     <div className={`fw-shell ${settingsData?.reduceMotion ? 'fw-reduce-motion' : ''}`}>
-      {settingsSection !== null ? (
+      <div className="fw-chat-view" hidden={settingsSection !== null}>
+        <HeaderBar
+          version={version}
+          sidebarOpen={sidebarOpen}
+          peekOpen={peekOpen}
+          smokeRunning={smokeRunning}
+          recordingActive={Boolean(recordStatus?.active)}
+          recordingSamples={recordStatus?.sampleCount ?? 0}
+          runtimeReady={runtimeReady}
+          onToggleSidebar={() => {
+            const panes = togglePane({ sidebarOpen, peekOpen }, 'sidebar', isNarrow);
+            setSidebarOpen(panes.sidebarOpen);
+            setPeekOpen(panes.peekOpen);
+          }}
+          onTogglePeek={() => {
+            const panes = togglePane({ sidebarOpen, peekOpen }, 'peek', isNarrow);
+            setSidebarOpen(panes.sidebarOpen);
+            setPeekOpen(panes.peekOpen);
+          }}
+          onNewChat={() => post({ type: 'newSession' })}
+          onOpenXml={() => post({ type: 'openRawXml' })}
+          onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
+          onOpenRecord={() => {
+            setRecordModalOpen(true);
+            post({ type: 'getRecordStatus' });
+          }}
+          onOpenSettings={() => openSettings('general')}
+          onOpenWorkload={() => {
+            setWorkloadModalOpen(true);
+          }}
+          onOpenCorrelation={() => {
+            setCorrelationApplied(null);
+            setCorrelationModalOpen(true);
+            setCorrelationScanning(true);
+            post({ type: 'scanCorrelation' });
+          }}
+          onExportCurrentChat={(format) => {
+            post({ type: 'exportSession', id: sessions?.activeSessionId ?? '', format });
+          }}
+          onRunPreflight={() => post({ type: 'runPreflight' })}
+          onCopyMcpConfig={() => post({ type: 'copyMcpConfig' })}
+        />
+
+        <div className="fw-body">
+          {sidebarOpen && (
+            <SessionSidebar
+              sessions={sessions}
+              onNewSession={() => post({ type: 'newSession' })}
+              onLoadSession={(id) => {
+                if (isNarrow) setSidebarOpen(false);
+                post({ type: 'loadSession', id });
+              }}
+              onSessionAction={(id, action, value) => post({ type: 'sessionAction', id, action, value })}
+              onExportSession={(id, format) => post({ type: 'exportSession', id, format })}
+            />
+          )}
+
+          <main
+            className="fw-center"
+            onMouseDown={() => {
+              if (isNarrow) {
+                setSidebarOpen(false);
+                setPeekOpen(false);
+              }
+            }}
+          >
+            {statusMessage && (
+              <div className="fw-banner fw-banner-info">
+                <span>{statusMessage}</span>
+              </div>
+            )}
+
+            {bannerError && (
+              <div className="fw-banner fw-banner-error" role="alert">
+                <span>{bannerError}</span>
+                <button
+                  type="button"
+                  className="fw-icon-btn"
+                  aria-label="Dismiss error"
+                  onClick={() => setBannerError('')}
+                >
+                  <CloseIcon size={12} />
+                </button>
+              </div>
+            )}
+
+            {preflightFindings && (
+              <div className="fw-banner fw-banner-warn" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>Preflight findings ({preflightFindings.length})</strong>
+                  <button
+                    type="button"
+                    className="fw-icon-btn"
+                    aria-label="Dismiss preflight"
+                    onClick={() => setPreflightFindings(null)}
+                  >
+                    <CloseIcon size={12} />
+                  </button>
+                </div>
+                {preflightFindings.length === 0 ? (
+                  <div className="fw-small">No issues detected.</div>
+                ) : (
+                  preflightFindings.slice(0, 6).map((f, i) => (
+                    <div key={`${f.title}-${i}`} className="fw-small">
+                      <strong>{f.severity}:</strong> {f.title}: {f.detail}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            <div className="fw-transcript">
+              {entries.length === 0 ? (
+                <WelcomeView
+                  runtime={runtime}
+                  modelDisplayName={selectedModel?.displayName ?? 'Feather Wand Free'}
+                  bootstrapping={bootstrapping}
+                  onStarter={(prompt) => {
+                    if (runtimeReady) {
+                      sendMessage(prompt);
+                    } else {
+                      openSettings('jmeter');
+                    }
+                  }}
+                  onBootstrap={() => {
+                    setBootstrapping(true);
+                    post({ type: 'runtimeBootstrap' });
+                  }}
+                  onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
+                  onOpenRuntime={() => openSettings('jmeter')}
+                />
+              ) : (
+                <TranscriptView
+                  entries={entries}
+                  quickReplies={quickReplies}
+                  onCopy={(text) => post({ type: 'copyText', text })}
+                  onRetry={handleRetry}
+                  onQuickReply={(message) => {
+                    if (quickRepliesSendImmediately) {
+                      sendMessage(message);
+                    } else {
+                      setExternalDraft({ id: Date.now(), text: message });
+                    }
+                  }}
+                  onDecideReview={handleDecideReview}
+                  onUndoReview={handleUndoReview}
+                  onAnswerQuestion={handleAnswerQuestion}
+                  onDecideConfirm={handleDecideConfirm}
+                  onSaveAsPrompt={(text) => {
+                    const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
+                    openSettings('prompts', { promptDraft: { name: firstLine, body: text } });
+                  }}
+                />
+              )}
+            </div>
+
+            <Composer
+              busy={busy}
+              runtimeReady={runtimeReady}
+              mode={mode}
+              reviewMode={reviewMode}
+              selectedModel={selectedModel}
+              thinkingEnabled={thinkingEnabled}
+              thinkingEffort={thinkingEffort}
+              usage={usage}
+              attachments={attachments}
+              prompts={prompts}
+              suggestion={lastSuggestion}
+              externalDraft={externalDraft}
+              height={composerHeight}
+              onHeightChange={(height) => {
+                const next =
+                  height === null ? null : clampComposerHeight(height, window.innerHeight);
+                hasSavedComposerHeightRef.current = true;
+                setComposerHeight(next);
+                activeBridge.setState?.({ composerHeight: next });
+                post({ type: 'setComposerHeight', height: next });
+              }}
+              queuedMessage={queuedMessage}
+              restoreDraft={restoreDraft}
+              onEditQueued={restoreQueuedMessage}
+              onRemoveQueued={() => {
+                queuedMessageRef.current = null;
+                setQueuedMessage(null);
+              }}
+              onModeChange={setMode}
+              onReviewModeChange={setReviewMode}
+              onOpenModelPicker={() => setModelPickerOpen(true)}
+              onUpdateReasoning={(enabled, effort) => {
+                setThinkingEnabled(enabled);
+                setThinkingEffort(effort);
+                post({ type: 'updateReasoning', enabled, effort });
+              }}
+              onPickAttachment={() => post({ type: 'pickAttachment' })}
+              onPasteImage={(fileName, mimeType, base64) =>
+                post({ type: 'pasteImage', fileName, mimeType, base64 })
+              }
+              onRemoveAttachment={(id) => {
+                setAttachments((prev) => prev.filter((a) => a.id !== id));
+                post({ type: 'removeAttachment', id });
+              }}
+              onSend={handleComposerSend}
+              onStop={() => {
+                restoreQueuedMessage();
+                post({ type: 'stopChat' });
+              }}
+            />
+          </main>
+
+          {peekOpen && (
+            <PlanPeekPanel
+              plan={plan}
+              selectedId={selectedElementId}
+              elementDetails={elementDetails}
+              smokeRunning={smokeRunning}
+              onSelectElement={handleSelectElement}
+              onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
+              onSavePlan={() => post({ type: 'savePlan' })}
+              onOpenXml={() => post({ type: 'openRawXml' })}
+              onEditScript={(id, language) => post({ type: 'editGroovyScript', id, language })}
+              onClose={() => setPeekOpen(false)}
+            />
+          )}
+        </div>
+      </div>
+      {settingsSection !== null && (
         <SettingsView
           section={settingsSection}
           isNarrow={isNarrow}
@@ -1014,232 +1239,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         >
           {settingsContent}
         </SettingsView>
-      ) : (
-        <>
-      <HeaderBar
-        version={version}
-        sidebarOpen={sidebarOpen}
-        peekOpen={peekOpen}
-        smokeRunning={smokeRunning}
-        recordingActive={Boolean(recordStatus?.active)}
-        recordingSamples={recordStatus?.sampleCount ?? 0}
-        runtimeReady={runtimeReady}
-        onToggleSidebar={() => {
-          const panes = togglePane({ sidebarOpen, peekOpen }, 'sidebar', isNarrow);
-          setSidebarOpen(panes.sidebarOpen);
-          setPeekOpen(panes.peekOpen);
-        }}
-        onTogglePeek={() => {
-          const panes = togglePane({ sidebarOpen, peekOpen }, 'peek', isNarrow);
-          setSidebarOpen(panes.sidebarOpen);
-          setPeekOpen(panes.peekOpen);
-        }}
-        onNewChat={() => post({ type: 'newSession' })}
-        onOpenXml={() => post({ type: 'openRawXml' })}
-        onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
-        onOpenRecord={() => {
-          setRecordModalOpen(true);
-          post({ type: 'getRecordStatus' });
-        }}
-        onOpenSettings={() => openSettings('general')}
-        onOpenWorkload={() => {
-          setWorkloadModalOpen(true);
-        }}
-        onOpenCorrelation={() => {
-          setCorrelationApplied(null);
-          setCorrelationModalOpen(true);
-          setCorrelationScanning(true);
-          post({ type: 'scanCorrelation' });
-        }}
-        onExportCurrentChat={(format) => {
-          post({ type: 'exportSession', id: sessions?.activeSessionId ?? '', format });
-        }}
-        onRunPreflight={() => post({ type: 'runPreflight' })}
-        onCopyMcpConfig={() => post({ type: 'copyMcpConfig' })}
-      />
-
-      <div className="fw-body">
-        {sidebarOpen && (
-          <SessionSidebar
-            sessions={sessions}
-            onNewSession={() => post({ type: 'newSession' })}
-            onLoadSession={(id) => {
-              if (isNarrow) setSidebarOpen(false);
-              post({ type: 'loadSession', id });
-            }}
-            onSessionAction={(id, action, value) => post({ type: 'sessionAction', id, action, value })}
-            onExportSession={(id, format) => post({ type: 'exportSession', id, format })}
-          />
-        )}
-
-        <main
-          className="fw-center"
-          onMouseDown={() => {
-            if (isNarrow) {
-              setSidebarOpen(false);
-              setPeekOpen(false);
-            }
-          }}
-        >
-          {statusMessage && (
-            <div className="fw-banner fw-banner-info">
-              <span>{statusMessage}</span>
-            </div>
-          )}
-
-          {bannerError && (
-            <div className="fw-banner fw-banner-error" role="alert">
-              <span>{bannerError}</span>
-              <button
-                type="button"
-                className="fw-icon-btn"
-                aria-label="Dismiss error"
-                onClick={() => setBannerError('')}
-              >
-                <CloseIcon size={12} />
-              </button>
-            </div>
-          )}
-
-          {preflightFindings && (
-            <div className="fw-banner fw-banner-warn" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong>Preflight findings ({preflightFindings.length})</strong>
-                <button
-                  type="button"
-                  className="fw-icon-btn"
-                  aria-label="Dismiss preflight"
-                  onClick={() => setPreflightFindings(null)}
-                >
-                  <CloseIcon size={12} />
-                </button>
-              </div>
-              {preflightFindings.length === 0 ? (
-                <div className="fw-small">No issues detected.</div>
-              ) : (
-                preflightFindings.slice(0, 6).map((f, i) => (
-                  <div key={`${f.title}-${i}`} className="fw-small">
-                    <strong>{f.severity}:</strong> {f.title}: {f.detail}
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          <div className="fw-transcript">
-            {entries.length === 0 ? (
-              <WelcomeView
-                runtime={runtime}
-                modelDisplayName={selectedModel?.displayName ?? 'Feather Wand Free'}
-                bootstrapping={bootstrapping}
-                onStarter={(prompt) => {
-                  if (runtimeReady) {
-                    sendMessage(prompt);
-                  } else {
-                    openSettings('jmeter');
-                  }
-                }}
-                onBootstrap={() => {
-                  setBootstrapping(true);
-                  post({ type: 'runtimeBootstrap' });
-                }}
-                onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
-                onOpenRuntime={() => openSettings('jmeter')}
-              />
-            ) : (
-              <TranscriptView
-                entries={entries}
-                quickReplies={quickReplies}
-                onCopy={(text) => post({ type: 'copyText', text })}
-                onRetry={handleRetry}
-                onQuickReply={(message) => {
-                  if (quickRepliesSendImmediately) {
-                    sendMessage(message);
-                  } else {
-                    setExternalDraft({ id: Date.now(), text: message });
-                  }
-                }}
-                onDecideReview={handleDecideReview}
-                onUndoReview={handleUndoReview}
-                onAnswerQuestion={handleAnswerQuestion}
-                onDecideConfirm={handleDecideConfirm}
-                onSaveAsPrompt={(text) => {
-                  const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
-                  openSettings('prompts', { promptDraft: { name: firstLine, body: text } });
-                }}
-              />
-            )}
-          </div>
-
-          <Composer
-            busy={busy}
-            runtimeReady={runtimeReady}
-            mode={mode}
-            reviewMode={reviewMode}
-            selectedModel={selectedModel}
-            thinkingEnabled={thinkingEnabled}
-            thinkingEffort={thinkingEffort}
-            usage={usage}
-            attachments={attachments}
-            prompts={prompts}
-            suggestion={lastSuggestion}
-            externalDraft={externalDraft}
-            height={composerHeight}
-            onHeightChange={(height) => {
-              const next =
-                height === null ? null : clampComposerHeight(height, window.innerHeight);
-              hasSavedComposerHeightRef.current = true;
-              setComposerHeight(next);
-              activeBridge.setState?.({ composerHeight: next });
-              post({ type: 'setComposerHeight', height: next });
-            }}
-            queuedMessage={queuedMessage}
-            restoreDraft={restoreDraft}
-            onEditQueued={restoreQueuedMessage}
-            onRemoveQueued={() => {
-              queuedMessageRef.current = null;
-              setQueuedMessage(null);
-            }}
-            onModeChange={setMode}
-            onReviewModeChange={setReviewMode}
-            onOpenModelPicker={() => setModelPickerOpen(true)}
-            onUpdateReasoning={(enabled, effort) => {
-              setThinkingEnabled(enabled);
-              setThinkingEffort(effort);
-              post({ type: 'updateReasoning', enabled, effort });
-            }}
-            onPickAttachment={() => post({ type: 'pickAttachment' })}
-            onPasteImage={(fileName, mimeType, base64) =>
-              post({ type: 'pasteImage', fileName, mimeType, base64 })
-            }
-            onRemoveAttachment={(id) => {
-              setAttachments((prev) => prev.filter((a) => a.id !== id));
-              post({ type: 'removeAttachment', id });
-            }}
-            onSend={handleComposerSend}
-            onStop={() => {
-              restoreQueuedMessage();
-              post({ type: 'stopChat' });
-            }}
-          />
-        </main>
-
-        {peekOpen && (
-          <PlanPeekPanel
-            plan={plan}
-            selectedId={selectedElementId}
-            elementDetails={elementDetails}
-            smokeRunning={smokeRunning}
-            onSelectElement={handleSelectElement}
-            onRunSmoke={() => post({ type: 'runSmoke', threads: 1, loops: 1, timeoutSeconds: 60 })}
-            onSavePlan={() => post({ type: 'savePlan' })}
-            onOpenXml={() => post({ type: 'openRawXml' })}
-            onEditScript={(id, language) => post({ type: 'editGroovyScript', id, language })}
-            onClose={() => setPeekOpen(false)}
-          />
-        )}
-      </div>
-        </>
       )}
 
       {modelPickerOpen && (

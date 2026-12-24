@@ -181,6 +181,17 @@ select:focus-visible,
   background: var(--fw-bg);
 }
 
+.fw-chat-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fw-chat-view[hidden] {
+  display: none;
+}
+
 .fw-body {
   display: flex;
   position: relative;
@@ -1692,7 +1703,7 @@ body.vscode-high-contrast .fw-settings-nav-button[aria-current='page'] {
   max-width: 760px;
   justify-content: flex-end;
   gap: 8px;
-  margin: 0 auto;
+  margin: 0;
 }
 
 .fw-settings-runtime-warning {
@@ -1854,6 +1865,7 @@ body.vscode-high-contrast .fw-switch:focus-visible {
 }
 
 .fw-settings-view.is-narrow .fw-settings-nav {
+  display: flex;
   width: 100%;
   flex-direction: row;
   overflow-x: auto;
