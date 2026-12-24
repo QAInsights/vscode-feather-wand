@@ -44,7 +44,7 @@ import { TranscriptView } from './components/TranscriptView';
 import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
-import { clampComposerHeight, composerMaxHeight } from './lib/composerHeight';
+import { clampComposerHeight } from './lib/composerHeight';
 import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
@@ -562,7 +562,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   useEffect(() => {
     const onResize = () => {
       setComposerHeight((current) =>
-        current === null ? null : Math.min(current, composerMaxHeight(window.innerHeight)),
+        current === null ? null : clampComposerHeight(current, window.innerHeight),
       );
     };
     window.addEventListener('resize', onResize);
@@ -1246,7 +1246,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               height={composerHeight}
               onHeightChange={(height) => {
                 const next =
-                  height === null ? null : Math.min(height, composerMaxHeight(window.innerHeight));
+                  height === null ? null : clampComposerHeight(height, window.innerHeight);
                 hasSavedComposerHeightRef.current = true;
                 setComposerHeight(next);
                 activeBridge.setState?.({ composerHeight: next });

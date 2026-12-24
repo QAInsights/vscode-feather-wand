@@ -122,19 +122,6 @@ export const Composer: React.FC<ComposerProps> = ({
   const mentionQueryKey = mentionQuery ? `${mentionQuery.start}:${mentionQuery.query}` : null;
   const atPopoverHeight = Math.max(48, Math.floor(atPopoverMaxHeight / 16) * 16);
 
-  const getAvailableTextAreaHeight = React.useCallback(() => {
-    const composer = composerRef.current;
-    const wrapper = composer?.parentElement;
-    const center = composer?.closest<HTMLElement>('.fw-center');
-    const textarea = textareaRef.current;
-    if (!composer || !wrapper || !center || !textarea) return undefined;
-
-    const wrapperRect = wrapper.getBoundingClientRect();
-    const centerRect = center.getBoundingClientRect();
-    const fixedHeight = wrapperRect.height - textarea.getBoundingClientRect().height;
-    return Math.max(0, centerRect.bottom - wrapperRect.top - fixedHeight);
-  }, []);
-
   useEffect(() => {
     onDraftEmptyChange?.(draftEmpty);
   }, [draftEmpty, onDraftEmptyChange]);
@@ -182,33 +169,25 @@ export const Composer: React.FC<ComposerProps> = ({
       if (height === null) {
         textarea.style.height = 'auto';
         const empty = text.length === 0;
-        const availableHeight = getAvailableTextAreaHeight();
-        const maximum = Math.min(
-          COMPOSER_AUTO_MAX_HEIGHT,
-          composerMaxHeight(window.innerHeight, availableHeight),
-        );
-        const minimum = Math.min(COMPOSER_MIN_HEIGHT, maximum);
+        const maximum = Math.min(COMPOSER_AUTO_MAX_HEIGHT, composerMaxHeight(window.innerHeight));
         const next = empty
-          ? minimum
-          : Math.min(maximum, Math.max(minimum, textarea.scrollHeight));
+          ? COMPOSER_MIN_HEIGHT
+          : Math.min(maximum, Math.max(COMPOSER_MIN_HEIGHT, textarea.scrollHeight));
         textarea.style.height = `${next}px`;
         textarea.style.overflowY = !empty && textarea.scrollHeight > next ? 'auto' : 'hidden';
         setMeasuredHeight((current) => (current === next ? current : next));
         return;
       }
 
-      const availableHeight = getAvailableTextAreaHeight();
-      const next = clampComposerHeight(height, window.innerHeight, availableHeight);
-      if (next !== height) onHeightChange(next);
-      textarea.style.height = `${next}px`;
+      textarea.style.height = `${height}px`;
       textarea.style.overflowY = 'auto';
-      setMeasuredHeight((current) => (current === next ? current : next));
+      setMeasuredHeight((current) => (current === height ? current : height));
     };
 
     updateHeight();
     window.addEventListener('resize', updateHeight);
     return () => window.removeEventListener('resize', updateHeight);
-  }, [height, onHeightChange, text, getAvailableTextAreaHeight]);
+  }, [height, text]);
 
   const handleResizePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const textarea = textareaRef.current;
@@ -229,11 +208,7 @@ export const Composer: React.FC<ComposerProps> = ({
   const handleResizePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = resizeDragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const next = clampComposerHeight(
-      drag.startHeight + (drag.startY - event.clientY),
-      window.innerHeight,
-      getAvailableTextAreaHeight(),
-    );
+    const next = clampComposerHeight(drag.startHeight + (drag.startY - event.clientY), window.innerHeight);
     drag.height = next;
     setDragHeight(next);
     const textarea = textareaRef.current;
@@ -261,8 +236,7 @@ export const Composer: React.FC<ComposerProps> = ({
     }
 
     const current = height ?? textareaRef.current?.offsetHeight ?? measuredHeight;
-    const availableHeight = getAvailableTextAreaHeight();
-    const maximum = composerMaxHeight(window.innerHeight, availableHeight);
+    const maximum = composerMaxHeight(window.innerHeight);
     let next: number | null = null;
     switch (event.key) {
       case 'ArrowUp':
@@ -281,7 +255,7 @@ export const Composer: React.FC<ComposerProps> = ({
         return;
     }
     event.preventDefault();
-    onHeightChange(clampComposerHeight(next, window.innerHeight, availableHeight));
+    onHeightChange(clampComposerHeight(next, window.innerHeight));
   };
 
   const resetHeight = () => onHeightChange(null);
@@ -475,11 +449,6 @@ export const Composer: React.FC<ComposerProps> = ({
       )}
     </div>
   ) : null;
-  const effectiveMaxHeight = composerMaxHeight(
-    window.innerHeight,
-    getAvailableTextAreaHeight(),
-  );
-
   return (
     <div className="fw-composer-wrap">
       <div className="fw-composer" ref={composerRef}>
@@ -488,8 +457,8 @@ export const Composer: React.FC<ComposerProps> = ({
           role="separator"
           aria-orientation="horizontal"
           aria-label="Resize message box"
-          aria-valuemin={Math.min(COMPOSER_MIN_HEIGHT, effectiveMaxHeight)}
-          aria-valuemax={effectiveMaxHeight}
+          aria-valuemin={COMPOSER_MIN_HEIGHT}
+          aria-valuemax={composerMaxHeight(window.innerHeight)}
           aria-valuenow={dragHeight ?? height ?? measuredHeight}
           tabIndex={0}
           title="Drag to resize. Double-click to reset."

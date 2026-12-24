@@ -15,16 +15,6 @@ describe('composer height', () => {
     expect(clampComposerHeight(121.6, 800)).toBe(122);
   });
 
-  it('keeps the half-window cap while respecting available pane space', () => {
-    expect(composerMaxHeight(800, 160)).toBe(160);
-    expect(clampComposerHeight(180, 800, 160)).toBe(160);
-  });
-
-  it('allows the textarea height to shrink below its normal minimum when needed', () => {
-    expect(composerMaxHeight(800, 28)).toBe(28);
-    expect(clampComposerHeight(44, 800, 28)).toBe(28);
-  });
-
   it('keeps a tiny viewport usable at the minimum height', () => {
     expect(composerMaxHeight(20)).toBe(COMPOSER_MIN_HEIGHT);
     expect(clampComposerHeight(30, 20)).toBe(COMPOSER_MIN_HEIGHT);
