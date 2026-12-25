@@ -1217,6 +1217,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             progressMessage={isSettingUp && daemon.setup ? `${SETUP_LABELS[daemon.setup.step]}…` : ''}
             progressPercent={isSettingUp ? setupPercent(daemon.setup) : null}
             onBootstrap={() => post({ type: 'runtimeBootstrap' })}
+            onCancel={() => post({ type: 'cancelSetup' })}
             onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
             onSelectJar={() => post({ type: 'runtimeSelectJar' })}
           />
