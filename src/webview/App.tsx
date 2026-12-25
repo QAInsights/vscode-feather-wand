@@ -325,6 +325,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const sendPreparedRef = useRef<(text: string, expanded: string, options: PreparedMessageOptions) => void>(
     () => undefined,
   );
+  const sendFixRef = useRef<(text: string, prompt: string) => void>(() => undefined);
   const restoreDraftNonceRef = useRef(0);
 
   useEffect(() => {
@@ -606,12 +607,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         case 'sendFix':
           // Follow-ups belong in Chat mode too: an agent would edit the last version that loaded.
           setMode('chat');
-          sendPreparedRef.current(String(msg.text), String(msg.prompt), {
-            mode: 'chat',
-            reviewMode: reviewModeRef.current,
-            model: selectedModelIdRef.current,
-            isFix: true,
-          });
+          sendFixRef.current(String(msg.text), String(msg.prompt));
           break;
         case 'viewHidden':
           if (!peekPinnedRef.current) setPeekOpen(false);
@@ -909,7 +905,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
       const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text },
+        { id: uid(), role: 'user', text, ...(options.isFix ? { fixPrompt: expanded } : {}) },
         { id: uid(), role: 'assistant', text: '', streaming: true },
       ]);
       if (!options.isFix) setAttachments([]);
@@ -929,6 +925,15 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     [attachments, post],
   );
   sendPreparedRef.current = sendPrepared;
+
+  const sendFix = (text: string, prompt: string) =>
+    sendPrepared(text, prompt, {
+      mode: 'chat',
+      reviewMode: reviewModeRef.current,
+      model: selectedModelIdRef.current,
+      isFix: true,
+    });
+  sendFixRef.current = sendFix;
 
   const sendMessage = useCallback(
     (rawMessage: string) => {
@@ -964,7 +969,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const handleRetry = (assistantIndex: number) => {
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (entries[i].role === 'user') {
-        sendMessage(entries[i].text);
+        const { text, fixPrompt } = entries[i];
+        if (fixPrompt) sendFix(text, fixPrompt);
+        else sendMessage(text);
         return;
       }
     }
