@@ -695,8 +695,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           if (next.runtime) setRuntime(next.runtime);
           if (typeof next.elapsedMs === 'number') setElapsed(next.elapsedMs);
           if (next.phase !== 'idle' && next.phase !== 'ready') setSawStart(true);
-          if (next.phase === 'stopped') {
-            setBannerError('');
+          if (next.phase === 'stopped') setBannerError('');
+          if (next.phase !== 'ready') {
+            // Whatever was running ended with the previous daemon.
             setBusy(false);
             setSmokeRunning(false);
             setEntries((prev) =>
