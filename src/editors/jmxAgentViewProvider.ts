@@ -413,7 +413,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             }
             if (event.type === 'plan_changed') {
               const eventPlanPath = typeof event.data.planPath === 'string' ? event.data.planPath : null;
-              if (eventPlanPath && !isSamePlan(eventPlanPath)) {
+              // An unsaved plan has no path. It stands in for a broken file, which only its own panel should show.
+              if (eventPlanPath ? !isSamePlan(eventPlanPath) : !webviewPanel.active) {
                 return;
               }
               post({ type: 'sse', eventType: event.type, data: event.data });
