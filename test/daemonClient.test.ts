@@ -1,5 +1,6 @@
+import * as http from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { consumeSseBuffer } from '../src/daemon/daemonClient';
+import { consumeSseBuffer, DaemonClient } from '../src/daemon/daemonClient';
 
 describe('consumeSseBuffer', () => {
   it('parses LF-delimited SSE events', () => {
@@ -33,5 +34,20 @@ describe('consumeSseBuffer', () => {
       { type: 'chat_delta', data: { delta: ' world' } },
     ]);
     expect(second.rest).toBe('');
+  });
+});
+
+describe('DaemonClient', () => {
+  it('fails a request when the daemon dies partway through a response', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Length': 100 });
+      res.write('{"partial":');
+      setTimeout(() => res.destroy(), 20);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    const client = new DaemonClient({ url: `http://127.0.0.1:${port}`, token: 't' });
+    await expect(client.getPlan(false)).rejects.toThrow();
+    server.close();
   });
 });
