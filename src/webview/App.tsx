@@ -64,7 +64,7 @@ import type {
 } from './webviewTypes';
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'>;
+type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'> & { isFix?: boolean };
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -318,7 +318,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const reviewModeRef = useRef<ReviewMode>(reviewMode);
   reviewModeRef.current = reviewMode;
   const [jmxProblems, setJmxProblems] = useState<{ message: string; line: number; start: number }[]>([]);
-  const [fixingProblem, setFixingProblem] = useState(false);
   const selectedModelIdRef = useRef(selectedModelId);
   selectedModelIdRef.current = selectedModelId;
   const queuedMessageRef = useRef<QueuedMessage | null>(queuedMessage);
@@ -604,8 +603,13 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         case 'jmxProblems':
           setJmxProblems((msg.problems as { message: string; line: number; start: number }[]) ?? []);
           break;
-        case 'fixFinished':
-          setFixingProblem(false);
+        case 'sendFix':
+          sendPreparedRef.current(String(msg.text), String(msg.prompt), {
+            mode: 'chat',
+            reviewMode: reviewModeRef.current,
+            model: selectedModelIdRef.current,
+            isFix: true,
+          });
           break;
         case 'viewHidden':
           if (!peekPinnedRef.current) setPeekOpen(false);
@@ -894,19 +898,19 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   }, []);
 
   useEffect(() => {
-    if (modelsResponse) post({ type: 'setModel', model: selectedModelId });
-  }, [modelsResponse, selectedModelId, post]);
+    if (modelsResponse) post({ type: 'chatReady' });
+  }, [modelsResponse, post]);
 
   const sendPrepared = useCallback(
     (text: string, expanded: string, options: PreparedMessageOptions) => {
       if (!text.trim()) return;
-      const attachmentIds = attachments.map((a) => a.id);
+      const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
       setEntries((prev) => [
         ...prev,
         { id: uid(), role: 'user', text },
         { id: uid(), role: 'assistant', text: '', streaming: true },
       ]);
-      setAttachments([]);
+      if (!options.isFix) setAttachments([]);
       setBusy(true);
       setBannerError('');
       if (!peekPinnedRef.current) setPeekOpen(false);
@@ -916,6 +920,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         model: options.model,
         mode: options.mode,
         reviewMode: options.reviewMode,
+        isFix: options.isFix,
         attachmentIds,
       });
     },
@@ -1246,13 +1251,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 <button
                   type="button"
                   className="fw-btn fw-btn-sm"
-                  disabled={fixingProblem || busy}
+                  disabled={busy}
                   onClick={() => {
-                    setFixingProblem(true);
                     post({ type: 'fixProblem', start: jmxProblems[0].start });
                   }}
                 >
-                  {fixingProblem ? 'Fixing…' : 'Fix with AI'}
+                  Fix with AI
                 </button>
               </div>
             )}

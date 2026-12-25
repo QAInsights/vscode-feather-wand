@@ -174,10 +174,6 @@ export class DaemonClient {
     return this.request<PlanSearchResult>('GET', `/api/v1/plan/search?q=${encodeURIComponent(query)}`);
   }
 
-  repairJmx(model: string, text: string, problem: string) {
-    return this.request<{ text: string }>('POST', '/api/v1/plan/xml/repair', { model, text, problem });
-  }
-
   setElementEnabled(id: string, enabled: boolean) {
     return this.request<PlanSnapshot>('POST', '/api/v1/plan/element/enabled', { id, enabled });
   }

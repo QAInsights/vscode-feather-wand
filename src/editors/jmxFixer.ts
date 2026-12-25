@@ -1,21 +1,35 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { DaemonClient } from '../daemon/daemonClient';
+import type { JmxRange } from './jmxLocator';
 import {
   applyFix,
   describeProblem,
   excerptRange,
   findJmxProblems,
-  maskSecrets,
   fixLocally,
-  UnusableFixError,
+  maskSecrets,
   type JmxProblem,
+  type MaskedText,
 } from './jmxProblems';
+import { applyEdits, FOLLOW_UP_NOTE, hasEdit, repairPrompt } from './jmxRepair';
 
 export const FIX_SCHEME = 'feather-wand-fix';
 const SOURCE = 'Feather Wand';
 const CHECK_DELAY_MS = 400;
-const MAX_ATTEMPTS = 2;
+
+/** Sends messages to the Agent View chat of a plan and reports the replies. */
+export interface FixChat {
+  sendToChat: (document: vscode.TextDocument, message: { text: string; prompt: string }) => Promise<void>;
+  onDidReply: vscode.Event<{ document: vscode.TextDocument; text: string }>;
+}
+
+/** What a chat reply is applied to. Kept after the first reply so a follow-up can suggest another fix. */
+interface FixRequest {
+  original: string;
+  problem: JmxProblem;
+  range: JmxRange;
+  masked: MaskedText;
+}
 
 interface PendingFix {
   document: vscode.TextDocument;
@@ -34,13 +48,10 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly pending = new Map<string, PendingFix>();
   private readonly disposables: vscode.Disposable[];
+  private readonly requests = new Map<string, FixRequest>();
   private fixSeq = 0;
-  private running = false;
 
-  constructor(
-    private readonly getClient: () => Promise<DaemonClient>,
-    private readonly getModel: (uri: vscode.Uri) => string | undefined,
-  ) {
+  constructor(private readonly chat: FixChat) {
     this.disposables = [
       this.diagnostics,
       this.problemsChanged,
@@ -50,11 +61,12 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
         clearTimeout(this.timers.get(document.uri.toString()));
         this.timers.delete(document.uri.toString());
         this.diagnostics.delete(document.uri);
-        this.pending.delete(document.uri.toString());
+        this.requests.delete(document.uri.toString());
       }),
       vscode.languages.registerCodeActionsProvider({ pattern: '**/*.jmx' }, this, {
         providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
       }),
+      chat.onDidReply(({ document, text }) => this.handleReply(document, text)),
       vscode.workspace.registerTextDocumentContentProvider(FIX_SCHEME, this),
       vscode.commands.registerCommand('featherWand.fixWithAi', (uri?: vscode.Uri, start?: number) => this.fix(uri, start)),
       vscode.commands.registerCommand('featherWand.applyFix', (uri?: vscode.Uri) => this.settle(uri, true)),
@@ -74,6 +86,10 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       line: document.positionAt(start).line + 1,
       start,
     }));
+  }
+
+  followUpNote(document: vscode.TextDocument): string {
+    return this.requests.get(document.uri.toString())?.original === document.getText() ? FOLLOW_UP_NOTE : '';
   }
 
   provideTextDocumentContent(uri: vscode.Uri): string {
@@ -130,11 +146,6 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
   private async fix(uri?: vscode.Uri, start?: number) {
     const target = uri ?? vscode.window.activeTextEditor?.document.uri;
     if (!target) return;
-    if (this.running) {
-      vscode.window.showInformationMessage('Feather Wand is already working on a fix.');
-      return;
-    }
-    this.running = true;
     try {
       const document = await vscode.workspace.openTextDocument(target);
       const original = document.getText();
@@ -144,43 +155,55 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
         vscode.window.showInformationMessage('No problems found in this test plan.');
         return;
       }
-      const fixed = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: `Feather Wand: fixing "${problem.message}"` },
-        () => this.requestFix(document.uri, original, problem),
-      );
-      await this.review({ document, original, fixed }, problem);
+      const fixed = fixLocally(original, problem);
+      if (fixed !== undefined) {
+        await this.review({ document, original, fixed }, problem);
+        return;
+      }
+      const range = excerptRange(original, problem);
+      const masked = maskSecrets(original.slice(range.start, range.end));
+      await this.ask(document, { original, problem, range, masked });
     } catch (err) {
       vscode.window.showErrorMessage(`Fix with AI failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      this.running = false;
     }
   }
 
-  private async requestFix(uri: vscode.Uri, original: string, problem: JmxProblem): Promise<string> {
-    const local = fixLocally(original, problem);
-    if (local !== undefined) return local;
-    const range = excerptRange(original, problem);
-    const masked = maskSecrets(original.slice(range.start, range.end));
-    const client = await this.getClient();
-    const model = this.getModel(uri) || (await client.listModels()).defaultModel;
-    let rejected: string | undefined;
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        const { text } = await client.repairJmx(model, masked.text, maskSecrets(describeProblem(original, problem, rejected)).text);
-        return applyFix(original, range, masked.restore(text), problem);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        if (message.startsWith('Not found: POST')) {
-          throw new Error('This Feather Wand plugin version cannot repair JMX text. Update the plugin and try again.');
-        }
-        const unusable = err instanceof UnusableFixError || /did not return a (?:usable fix|fix: [\s\S]*FIND)/.test(message);
-        if (!unusable || attempt === MAX_ATTEMPTS) throw err;
-        rejected = message;
-      }
+  private async ask(document: vscode.TextDocument, request: FixRequest, rejected?: string) {
+    const { original, problem, masked } = request;
+    const line = document.positionAt(problem.start).line + 1;
+    const description = maskSecrets(describeProblem(original, problem, rejected)).text;
+    await this.chat.sendToChat(document, {
+      text: `Fix line ${line} of ${path.basename(document.uri.path)}: ${problem.message}`,
+      prompt: repairPrompt(masked.text, description),
+    });
+    this.requests.set(document.uri.toString(), request);
+  }
+
+  private async handleReply(document: vscode.TextDocument, reply: string) {
+    const request = this.requests.get(document.uri.toString());
+    if (!request || !hasEdit(reply)) return;
+    const { original, problem, range, masked } = request;
+    if (document.getText() !== original) {
+      this.requests.delete(document.uri.toString());
+      vscode.window.showWarningMessage('The test plan changed after this fix was requested. Run Fix with AI again.');
+      return;
+    }
+    try {
+      const fixed = applyFix(original, range, masked.restore(applyEdits(masked.text, reply)), problem);
+      await this.review({ document, original, fixed }, problem);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      const choice = await vscode.window.showWarningMessage(`Fix with AI: ${reason}`, 'Ask again');
+      if (!choice) return;
+      if (document.getText() !== original) await this.fix(document.uri);
+      else await this.ask(document, request, reason).catch((e: Error) => vscode.window.showErrorMessage(e.message));
     }
   }
 
   private async review(fix: PendingFix, problem: JmxProblem) {
+    for (const [previous, { document }] of this.pending) {
+      if (document === fix.document) await this.settle(vscode.Uri.parse(previous), false);
+    }
     const name = path.basename(fix.document.uri.path);
     const preview = vscode.Uri.from({ scheme: FIX_SCHEME, path: fix.document.uri.path, query: String(++this.fixSeq) });
     this.pending.set(preview.toString(), fix);

@@ -128,7 +128,7 @@ export function maskSecrets(source: string): MaskedText {
         return secrets[at - 1] ?? match;
       });
       if (seen.size !== secrets.length || secrets.some((_, at) => seen.get(at + 1) !== 1)) {
-        throw new UnusableFixError('The suggested fix changed a masked password or token, so it was discarded. Try again.');
+        throw new UnusableFixError('The suggested fix changed a masked password or token.');
       }
       return restored;
     },
@@ -166,10 +166,10 @@ export function applyFix(xml: string, range: JmxRange, fixed: string, problem: J
   const solved = isPlan && (problem.kind === 'syntax' ? !syntax || syntax.start >= fixedEnd : !syntax && after.length < before.length && isValueFixed);
   if (!solved) {
     const left = syntax ? ` After it: ${syntax.message}` : '';
-    throw new UnusableFixError(`The suggested fix did not solve the problem, so it was discarded.${left} Try again or use another model.`);
+    throw new UnusableFixError(`The suggested fix did not solve the problem.${left}`);
   }
   if (losesElements(xml, result, problem)) {
-    throw new UnusableFixError('The suggested fix removed other elements from the plan, so it was discarded.');
+    throw new UnusableFixError('The suggested fix removed other elements from the plan.');
   }
   return result;
 }
