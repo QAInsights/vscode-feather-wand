@@ -20,6 +20,13 @@ export interface AgentViewHostHooks {
   copyMcpConfig: () => Promise<void>;
 }
 
+export interface ChatReply {
+  document: vscode.TextDocument;
+  text: string;
+  /** False when the reply was stopped or failed. */
+  isComplete: boolean;
+}
+
 /** The parts of the JMX fixer the panel needs. */
 export interface JmxProblemSource {
   onDidChangeProblems: vscode.Event<vscode.TextDocument>;
@@ -66,7 +73,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   /** Peek state per plan, kept for this VS Code session only. */
   private readonly peekStates = new Map<string, unknown>();
   private problemSource: JmxProblemSource | undefined;
-  private readonly replied = new vscode.EventEmitter<{ document: vscode.TextDocument; text: string }>();
+  private readonly replied = new vscode.EventEmitter<ChatReply>();
   readonly onDidReply = this.replied.event;
   /** Open Agent Views by plan; `ready` once the chat can send. */
   private readonly planPanels = new Map<string, { panel: vscode.WebviewPanel; ready: boolean }>();
@@ -436,7 +443,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
             post({ type: 'sse', eventType: event.type, data: event.data });
             if (event.type === 'chat_completed') {
-              if (event.data.completed !== false) this.replied.fire({ document, text: String(event.data.text ?? '') });
+              this.replied.fire({
+                document,
+                text: String(event.data.text ?? ''),
+                isComplete: event.data.completed !== false,
+              });
               const refreshed = await connectedClient.listSessions().catch(() => null);
               if (refreshed) {
                 post({ type: 'sessionsUpdated', sessions: refreshed });

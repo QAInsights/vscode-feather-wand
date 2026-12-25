@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { ChatReply } from './jmxAgentViewProvider';
 import type { JmxRange } from './jmxLocator';
 import {
   applyFix,
@@ -20,8 +21,7 @@ const CHECK_DELAY_MS = 400;
 /** Sends messages to the Agent View chat of a plan and reports the replies. */
 export interface FixChat {
   sendToChat: (document: vscode.TextDocument, message: { text: string; prompt: string }) => Promise<void>;
-  /** Replies that were not stopped and did not fail. */
-  onDidReply: vscode.Event<{ document: vscode.TextDocument; text: string }>;
+  onDidReply: vscode.Event<ChatReply>;
 }
 
 /** What a chat reply is applied to. Kept after the first reply so a follow-up can suggest another fix. */
@@ -30,7 +30,7 @@ interface FixRequest {
   problem: JmxProblem;
   range: JmxRange;
   masked: MaskedText;
-  /** Until the first complete reply, which must contain an edit. Later ones may just answer a question. */
+  /** Until the first reply, which must contain an edit. Later ones may just answer a question. */
   isWaiting: boolean;
 }
 
@@ -69,7 +69,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       vscode.languages.registerCodeActionsProvider({ pattern: '**/*.jmx' }, this, {
         providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
       }),
-      chat.onDidReply(({ document, text }) => this.handleReply(document, text)),
+      chat.onDidReply((reply) => this.handleReply(reply)),
       vscode.workspace.registerTextDocumentContentProvider(FIX_SCHEME, this),
       vscode.commands.registerCommand('featherWand.fixWithAi', (uri?: vscode.Uri, start?: number) => this.fix(uri, start)),
       vscode.commands.registerCommand('featherWand.applyFix', (uri?: vscode.Uri) => this.settle(uri, true)),
@@ -182,10 +182,11 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
     this.requests.set(document.uri.toString(), { ...request, isWaiting: true });
   }
 
-  private async handleReply(document: vscode.TextDocument, reply: string) {
+  private async handleReply({ document, text, isComplete }: ChatReply) {
     const request = this.requests.get(document.uri.toString());
-    if (!request || (!request.isWaiting && !hasEdit(reply))) return;
+    if (!request || (!request.isWaiting && !hasEdit(text))) return;
     request.isWaiting = false;
+    if (!isComplete) return;
     const { original, problem, range, masked } = request;
     if (document.getText() !== original) {
       this.requests.delete(document.uri.toString());
@@ -193,7 +194,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       return;
     }
     try {
-      const fixed = applyFix(original, range, masked.restore(applyEdits(masked.text, reply)), problem);
+      const fixed = applyFix(original, range, masked.restore(applyEdits(masked.text, text)), problem);
       await this.review({ document, original, fixed }, problem);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
