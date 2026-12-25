@@ -292,9 +292,15 @@ export function cardText(card: PeekCard): string {
   }
 }
 
+/** The single-card copy button gives just the URL; "Copy all" includes everything the card shows. */
+function requestText(card: Extract<PeekCard, { kind: 'request' }>): string {
+  const request = [card.method, card.url].filter(Boolean).join(' ');
+  return card.defaults ? `${request}\nDefaults: ${card.defaults}` : request;
+}
+
 export function allCardsText(name: string, breadcrumb: string, cards: PeekCard[]): string {
   const blocks = cards
-    .map((card) => ({ title: card.title, text: cardText(card) }))
+    .map((card) => ({ title: card.title, text: card.kind === 'request' ? requestText(card) : cardText(card) }))
     .filter((block) => block.text.trim())
     .map(({ title, text }) => (text.includes('\n') ? `${title}:\n${text}` : `${title}: ${text}`));
   return [[name, breadcrumb].filter(Boolean).join('\n'), ...blocks].join('\n\n');

@@ -129,6 +129,7 @@ describe('plan peek inspector', () => {
     ]);
     const text = allCardsText('Login', 'Plan › Users', cards);
     expect(text).toContain('Login\nPlan › Users\n\nType: HTTP Request');
+    expect(text).toContain('Request:\nPOST https://example.com/login\nDefaults: https://example.com');
     expect(text).toContain('Variables: ${user} ← not defined in this plan');
   });
 
@@ -150,7 +151,7 @@ describe('plan peek inspector', () => {
 describe('mentionedElements', () => {
   const mention = (id: string) => ({ token: '@[Login]', id, type: 'HTTP Request' });
 
-  it('sends only as many same-named elements as the draft mentions, newest first to stay', () => {
+  it('sends only as many same-named elements as the draft mentions, preferring the latest', () => {
     const mentions = [mention('a'), mention('b')];
     expect(mentionedElements('check @[Login]', mentions).map((item) => item.id)).toEqual(['b']);
     expect(mentionedElements('@[Login] vs @[Login]', mentions).map((item) => item.id)).toEqual(['a', 'b']);
