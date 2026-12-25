@@ -116,6 +116,7 @@ describe('applyFix', () => {
     expect(() => fix(plan('abc'), (text) => text)).toThrow(/did not change/);
     expect(() => fix(plan('abc'), (text) => text.replace('abc', 'ten'))).toThrow(/did not solve/);
     expect(() => fix(plan('abc'), (text) => text.replace('>abc</stringProp>', '>5'))).toThrow(/did not solve/);
+    expect(() => fix(plan('5', '<unclosed>\n'), () => '<hashTree/>')).toThrow(/did not solve/);
     expect(() => fix(plan('5', '<unclosed>\n'), (text) => `${text} `)).toThrow(/did not solve/);
     expect(() => fix(plan('5', '<unclosed>\n'), (text) => text.replace('<unclosed>', '<other>'))).toThrow(/did not solve/);
   });
