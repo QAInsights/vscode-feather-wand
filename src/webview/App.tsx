@@ -64,7 +64,7 @@ import type {
 } from './webviewTypes';
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'>;
+type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'> & { isFix?: boolean };
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -317,6 +317,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   modeRef.current = mode;
   const reviewModeRef = useRef<ReviewMode>(reviewMode);
   reviewModeRef.current = reviewMode;
+  const [jmxProblems, setJmxProblems] = useState<{ message: string; line: number; start: number }[]>([]);
   const selectedModelIdRef = useRef(selectedModelId);
   selectedModelIdRef.current = selectedModelId;
   const queuedMessageRef = useRef<QueuedMessage | null>(queuedMessage);
@@ -324,6 +325,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const sendPreparedRef = useRef<(text: string, expanded: string, options: PreparedMessageOptions) => void>(
     () => undefined,
   );
+  const sendFixRef = useRef<(text: string, prompt: string) => void>(() => undefined);
   const restoreDraftNonceRef = useRef(0);
 
   useEffect(() => {
@@ -599,6 +601,14 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
+        case 'jmxProblems':
+          setJmxProblems((msg.problems as { message: string; line: number; start: number }[]) ?? []);
+          break;
+        case 'sendFix':
+          // Follow-ups belong in Chat mode too: an agent would edit the last version that loaded.
+          setMode('chat');
+          sendFixRef.current(String(msg.text), String(msg.prompt));
+          break;
         case 'viewHidden':
           if (!peekPinnedRef.current) setPeekOpen(false);
           break;
@@ -885,16 +895,20 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     return expanded;
   }, []);
 
+  useEffect(() => {
+    if (modelsResponse) post({ type: 'chatReady' });
+  }, [modelsResponse, post]);
+
   const sendPrepared = useCallback(
     (text: string, expanded: string, options: PreparedMessageOptions) => {
       if (!text.trim()) return;
-      const attachmentIds = attachments.map((a) => a.id);
+      const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text },
+        { id: uid(), role: 'user', text, ...(options.isFix ? { fixPrompt: expanded } : {}) },
         { id: uid(), role: 'assistant', text: '', streaming: true },
       ]);
-      setAttachments([]);
+      if (!options.isFix) setAttachments([]);
       setBusy(true);
       setBannerError('');
       if (!peekPinnedRef.current) setPeekOpen(false);
@@ -904,12 +918,22 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         model: options.model,
         mode: options.mode,
         reviewMode: options.reviewMode,
+        isFix: options.isFix,
         attachmentIds,
       });
     },
     [attachments, post],
   );
   sendPreparedRef.current = sendPrepared;
+
+  const sendFix = (text: string, prompt: string) =>
+    sendPrepared(text, prompt, {
+      mode: 'chat',
+      reviewMode: reviewModeRef.current,
+      model: selectedModelIdRef.current,
+      isFix: true,
+    });
+  sendFixRef.current = sendFix;
 
   const sendMessage = useCallback(
     (rawMessage: string) => {
@@ -945,7 +969,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const handleRetry = (assistantIndex: number) => {
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (entries[i].role === 'user') {
-        sendMessage(entries[i].text);
+        const { text, fixPrompt } = entries[i];
+        if (fixPrompt) sendFix(text, fixPrompt);
+        else sendMessage(text);
         return;
       }
     }
@@ -1221,6 +1247,25 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   onClick={() => setBannerError('')}
                 >
                   <CloseIcon size={12} />
+                </button>
+              </div>
+            )}
+
+            {jmxProblems.length > 0 && (
+              <div className="fw-banner fw-banner-error fw-banner-row" role="status">
+                <span>
+                  Line {jmxProblems[0].line}: {jmxProblems[0].message}
+                  {jmxProblems.length > 1 && ` (${jmxProblems.length - 1} more)`}
+                </span>
+                <button
+                  type="button"
+                  className="fw-btn fw-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    post({ type: 'fixProblem', start: jmxProblems[0].start });
+                  }}
+                >
+                  Fix with AI
                 </button>
               </div>
             )}

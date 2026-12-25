@@ -6,6 +6,7 @@ import type { DaemonClient } from '../daemon/daemonClient';
 import type { LoadedSession, PlanSnapshot, RuntimeStatus, SessionsResponse } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
 import { hasBalancedTags, locateElement } from './jmxLocator';
+import { findJmxProblems } from './jmxProblems';
 import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
 import { pickSessionToRestore } from './sessionRestore';
 
@@ -17,6 +18,21 @@ export interface AgentViewHostHooks {
   selectJMeterHome: () => Promise<RuntimeStatus>;
   selectDaemonJar: () => Promise<RuntimeStatus>;
   copyMcpConfig: () => Promise<void>;
+}
+
+export interface ChatReply {
+  document: vscode.TextDocument;
+  text: string;
+  /** False when the reply was stopped or failed. */
+  isComplete: boolean;
+}
+
+/** The parts of the JMX fixer the panel needs. */
+export interface JmxProblemSource {
+  onDidChangeProblems: vscode.Event<vscode.TextDocument>;
+  /** Added to a chat message while a suggested fix can still be changed. */
+  followUpNote: (document: vscode.TextDocument) => string;
+  problemsFor: (document: vscode.TextDocument) => { message: string; line: number; start: number }[];
 }
 
 interface WebviewMessage {
@@ -56,6 +72,12 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   private readonly reconnectCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
   /** Peek state per plan, kept for this VS Code session only. */
   private readonly peekStates = new Map<string, unknown>();
+  private problemSource: JmxProblemSource | undefined;
+  private readonly replied = new vscode.EventEmitter<ChatReply>();
+  readonly onDidReply = this.replied.event;
+  /** Open Agent Views by plan; `ready` once the chat can send. */
+  private readonly planPanels = new Map<string, { panel: vscode.WebviewPanel; ready: boolean }>();
+  private readonly queuedFixes = new Map<string, { text: string; prompt: string }>();
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
   private lastCorrelationScanPanelId: number | null = null;
@@ -67,6 +89,30 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     private readonly context: vscode.ExtensionContext,
     private readonly hooks: AgentViewHostHooks,
   ) {}
+
+  /** Sends a message in Chat mode from the plan's Agent View, opening the view when needed. */
+  async sendToChat(document: vscode.TextDocument, message: { text: string; prompt: string }): Promise<void> {
+    if (this.inFlightTurn) {
+      throw new Error('Wait for the current reply to finish, or stop it first.');
+    }
+    const key = document.uri.toString();
+    const open = this.planPanels.get(key);
+    if (open?.ready) {
+      open.panel.reveal(open.panel.viewColumn);
+      await open.panel.webview.postMessage({ type: 'sendFix', ...message });
+      return;
+    }
+    this.queuedFixes.set(key, message);
+    if (open) {
+      open.panel.reveal(open.panel.viewColumn);
+    } else {
+      await vscode.commands.executeCommand('vscode.openWith', document.uri, JmxAgentViewProvider.viewType, vscode.ViewColumn.Beside);
+    }
+  }
+
+  setProblemSource(source: JmxProblemSource) {
+    this.problemSource = source;
+  }
 
   broadcast(message: unknown) {
     for (const panel of this.activePanels) {
@@ -90,6 +136,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   ): Promise<void> {
     const panelId = ++this.panelSeq;
     this.activePanels.add(webviewPanel);
+    const planKey = document.uri.toString();
+    const planPanel = { panel: webviewPanel, ready: false };
+    this.planPanels.set(planKey, planPanel);
     webviewPanel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, 'media', 'feather-wand-32.png');
     webviewPanel.webview.options = {
       enableScripts: true,
@@ -224,11 +273,17 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       }
       try {
         post({ type: 'status', message: 'Starting Feather Wand headless daemon...' });
-        const connectedClient = await this.hooks.ensureDaemon(document.uri.fsPath);
+        const connectedClient = await this.hooks.ensureDaemon(
+          findJmxProblems(document.getText()).length === 0 ? document.uri.fsPath : undefined,
+        );
         if (gen !== connectGeneration) {
           return;
         }
-        const plan = await loadDocumentIntoDaemon(connectedClient);
+        const plan = await loadDocumentIntoDaemon(connectedClient).catch((err: unknown) => {
+          // Keep the chat usable for Fix with AI; the plan loads once its text is repaired.
+          if (findJmxProblems(document.getText()).length === 0) throw err;
+          return connectedClient.newPlan();
+        });
         if (gen !== connectGeneration) {
           return;
         }
@@ -388,6 +443,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
             post({ type: 'sse', eventType: event.type, data: event.data });
             if (event.type === 'chat_completed') {
+              this.replied.fire({
+                document,
+                text: String(event.data.text ?? ''),
+                isComplete: event.data.completed !== false,
+              });
               const refreshed = await connectedClient.listSessions().catch(() => null);
               if (refreshed) {
                 post({ type: 'sessionsUpdated', sessions: refreshed });
@@ -417,6 +477,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     };
 
     this.reconnectCallbacks.set(webviewPanel, connectAndLoad);
+
+    const postProblems = () => post({ type: 'jmxProblems', problems: this.problemSource?.problemsFor(document) ?? [] });
+    const problemListener = this.problemSource?.onDidChangeProblems((changed) => {
+      if (changed.uri.toString() === document.uri.toString()) postProblems();
+    });
 
     const docListener = vscode.workspace.onDidChangeTextDocument(async (event) => {
       if (event.document.uri.toString() !== document.uri.toString()) {
@@ -511,8 +576,19 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
                 this.context.globalState.get<number | null>(COMPOSER_HEIGHT_STATE_KEY) ?? null,
               peek: this.peekStates.get(document.uri.toString()) ?? null,
             });
+            postProblems();
             await connectAndLoad();
             break;
+          case 'fixProblem':
+            await vscode.commands.executeCommand('featherWand.fixWithAi', document.uri, Number(msg.start));
+            break;
+          case 'chatReady': {
+            planPanel.ready = true;
+            const queued = this.queuedFixes.get(planKey);
+            this.queuedFixes.delete(planKey);
+            if (queued) post({ type: 'sendFix', ...queued });
+            break;
+          }
           case 'recheckRuntime':
             await connectAndLoad();
             break;
@@ -706,10 +782,15 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             if (!activeClient) {
               break;
             }
-            await ensureDocumentActiveOnDaemon(activeClient);
+            const hasOpenFix = msg.mode === 'chat' && Boolean(this.problemSource?.followUpNote(document));
+            // A fix is about text JMeter may not be able to load, so it carries its own context.
+            await ensureDocumentActiveOnDaemon(activeClient).catch((err: unknown) => {
+              if (!msg.isFix && !hasOpenFix) throw err;
+            });
             await ensureSessionActiveOnDaemon(activeClient);
+            const note = msg.mode === 'chat' && !msg.isFix ? (this.problemSource?.followUpNote(document) ?? '') : '';
             const started = await activeClient.sendMessage({
-              message: String(msg.message ?? ''),
+              message: `${String(msg.message ?? '')}${note}`,
               model: String(msg.model ?? ''),
               mode: msg.mode === 'chat' ? 'chat' : 'agent',
               reviewMode: (msg.reviewMode as 'review' | 'auto-edits' | 'full-auto') ?? 'review',
@@ -1182,11 +1263,16 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
     webviewPanel.onDidDispose(() => {
       this.activePanels.delete(webviewPanel);
+      if (this.planPanels.get(planKey) === planPanel) {
+        this.planPanels.delete(planKey);
+        this.queuedFixes.delete(planKey);
+      }
       this.reconnectCallbacks.delete(webviewPanel);
       if (this.inFlightTurn?.panelId === panelId) {
         this.inFlightTurn = null;
       }
       unsubscribeSse?.();
+      problemListener?.dispose();
       docListener.dispose();
       saveListener.dispose();
       viewStateListener.dispose();

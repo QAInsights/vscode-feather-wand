@@ -110,6 +110,21 @@
     },
     "commands": [
       {
+        "command": "featherWand.fixWithAi",
+        "title": "Feather Wand: Fix JMX Problem with AI",
+        "enablement": "resourceExtname == .jmx"
+      },
+      {
+        "command": "featherWand.applyFix",
+        "title": "Feather Wand: Apply Suggested Fix",
+        "icon": "$(check)"
+      },
+      {
+        "command": "featherWand.discardFix",
+        "title": "Feather Wand: Discard Suggested Fix",
+        "icon": "$(discard)"
+      },
+      {
         "command": "featherWand.openAgentView",
         "title": "Feather Wand: Open Agent View",
         "icon": {
@@ -161,6 +176,16 @@
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "featherWand.applyFix",
+          "when": "resourceScheme == feather-wand-fix"
+        },
+        {
+          "command": "featherWand.discardFix",
+          "when": "resourceScheme == feather-wand-fix"
+        }
+      ],
       "file/newFile": [
         {
           "command": "featherWand.newTestPlan",
@@ -194,6 +219,16 @@
           "command": "featherWand.openRawXml",
           "when": "activeCustomEditorId == featherWand.agentView",
           "group": "navigation"
+        },
+        {
+          "command": "featherWand.applyFix",
+          "when": "resourceScheme == feather-wand-fix",
+          "group": "navigation@1"
+        },
+        {
+          "command": "featherWand.discardFix",
+          "when": "resourceScheme == feather-wand-fix",
+          "group": "navigation@2"
         }
       ],
       "view/title": [

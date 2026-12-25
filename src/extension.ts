@@ -6,6 +6,7 @@ import { DaemonProcess } from './daemon/daemonProcess';
 import type { RuntimeStatus } from './daemon/types';
 import { GROOVY_SCHEME, GroovyScriptProvider } from './editors/groovyScriptProvider';
 import { JmxAgentViewProvider } from './editors/jmxAgentViewProvider';
+import { JmxFixer } from './editors/jmxFixer';
 import { buildMcpConfigs, registerMcpProvider } from './mcp/mcpProvider';
 import { bootstrapFeatherWandJar, bootstrapJMeter } from './runtime/bootstrapper';
 import { inspectRuntime } from './runtime/runtimeManager';
@@ -276,7 +277,11 @@ export function activate(context: vscode.ExtensionContext) {
     copyMcpConfig,
   });
 
+  const jmxFixer = new JmxFixer(editorProvider);
+  editorProvider.setProblemSource(jmxFixer);
+
   context.subscriptions.push(
+    jmxFixer,
     vscode.window.registerCustomEditorProvider(JmxAgentViewProvider.viewType, editorProvider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),

@@ -56,6 +56,8 @@ describe('hasBalancedTags', () => {
     ['a missing closing tag', xml.replace('</ThreadGroup>', '')],
     ['a half-typed tag', xml.replace('<hashTree/>', '<hashTree <x/>')],
     ['a stray angle bracket', xml.replace('</stringProp>', '<</stringProp>')],
+    ['a bare ampersand in a name', xml.replace('A &amp; B', 'A & B')],
+    ['a bare ampersand in text', xml.replace('<hashTree/>', '<stringProp name="x">a&b</stringProp>')],
     ['no root', ''],
   ])('rejects %s', (_case, text) => {
     expect(hasBalancedTags(text)).toBe(false);

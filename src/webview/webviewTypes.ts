@@ -35,6 +35,8 @@ export interface TranscriptEntry {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  /** What was sent for a Fix with AI request, when it differs from the shown text. */
+  fixPrompt?: string;
   turnId?: string;
   streaming?: boolean;
   error?: string;
