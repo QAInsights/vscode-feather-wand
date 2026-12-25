@@ -39,11 +39,21 @@ export const FOLLOW_UP_NOTE = `
 
 const normalize = (text: string) => text.replace(/\r\n/g, '\n');
 
-export const hasEdit = (reply: string): boolean => normalize(reply).search(EDIT_START) >= 0;
+const TAGGED_EDIT = /^<FIND>\n?(.*?)\n?<\/FIND>\s*<REPLACE>\n?(.*?)\n?<\/REPLACE>[ \t]*$/gms;
+const UNCLOSED_TAGGED_EDIT = /^<FIND>(.+)\n<REPLACE>(.*)$/gm;
+
+/** Smaller models sometimes answer with <FIND> and <REPLACE> tags, and may leave them open. */
+const normalizeReply = (reply: string) => {
+  const toEdit = (_: string, find: string, replacement: string) =>
+    `<<<<<<< FIND\n${find}\n=======\n${replacement && `${replacement}\n`}>>>>>>> REPLACE`;
+  return normalize(reply).replace(TAGGED_EDIT, toEdit).replace(UNCLOSED_TAGGED_EDIT, toEdit);
+};
+
+export const hasEdit = (reply: string): boolean => normalizeReply(reply).search(EDIT_START) >= 0;
 
 /** Applies the reply's edits to the excerpt. Line endings come back as LF. */
 export function applyEdits(excerpt: string, reply: string): string {
-  const text = normalize(reply);
+  const text = normalizeReply(reply);
   const edits = [...text.matchAll(EDIT)];
   if (edits.length === 0 && !hasEdit(reply)) throw new UnusableFixError('The reply does not contain a fix.');
   if (edits.length === 0 || edits.length !== [...text.matchAll(EDIT_START)].length) {
