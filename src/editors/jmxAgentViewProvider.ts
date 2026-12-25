@@ -516,6 +516,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       if (!needsExplicitStart()) await connectAndLoad();
     });
     this.connectIfNeededCallbacks.set(webviewPanel, async () => {
+      if (this.daemonState.phase !== 'ready') return;
       if (isWebviewReady && !isConnecting && (!client || client !== this.hooks.getDaemonClient())) await connectAndLoad();
     });
 
@@ -604,7 +605,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         await ensureDocumentActiveOnDaemon(client);
         await ensureSessionActiveOnDaemon(client);
       } catch {
-        await connectAndLoad();
+        if (!needsExplicitStart()) await connectAndLoad();
       }
     });
 
