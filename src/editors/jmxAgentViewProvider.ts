@@ -6,6 +6,7 @@ import type { DaemonClient } from '../daemon/daemonClient';
 import type { LoadedSession, PlanSnapshot, RuntimeStatus, SessionsResponse } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
 import { hasBalancedTags, locateElement } from './jmxLocator';
+import { findJmxProblems } from './jmxProblems';
 import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
 import { pickSessionToRestore } from './sessionRestore';
 
@@ -266,14 +267,14 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       try {
         post({ type: 'status', message: 'Starting Feather Wand headless daemon...' });
         const connectedClient = await this.hooks.ensureDaemon(
-          hasBalancedTags(document.getText()) ? document.uri.fsPath : undefined,
+          findJmxProblems(document.getText()).length === 0 ? document.uri.fsPath : undefined,
         );
         if (gen !== connectGeneration) {
           return;
         }
         const plan = await loadDocumentIntoDaemon(connectedClient).catch((err: unknown) => {
           // Keep the chat usable for Fix with AI; the plan loads once its text is repaired.
-          if (hasBalancedTags(document.getText())) throw err;
+          if (findJmxProblems(document.getText()).length === 0) throw err;
           return connectedClient.newPlan();
         });
         if (gen !== connectGeneration) {
