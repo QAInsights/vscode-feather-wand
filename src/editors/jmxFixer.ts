@@ -38,6 +38,7 @@ interface PendingFix {
   document: vscode.TextDocument;
   original: string;
   fixed: string;
+  problem: JmxProblem;
 }
 
 const isJmx = (document: vscode.TextDocument) =>
@@ -160,7 +161,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       }
       const fixed = fixLocally(original, problem);
       if (fixed !== undefined) {
-        await this.review({ document, original, fixed }, problem);
+        await this.review({ document, original, fixed, problem });
         return;
       }
       const range = excerptRange(original, problem);
@@ -195,7 +196,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
     }
     try {
       const fixed = applyFix(original, range, masked.restore(applyEdits(masked.text, text)), problem);
-      await this.review({ document, original, fixed }, problem);
+      await this.review({ document, original, fixed, problem });
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       const choice = await vscode.window.showWarningMessage(`Fix with AI: ${reason}`, 'Ask again');
@@ -205,24 +206,30 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
     }
   }
 
-  private async review(fix: PendingFix, problem: JmxProblem) {
+  private async review(fix: PendingFix) {
     for (const [previous, { document }] of this.pending) {
       if (document === fix.document) await this.settle(vscode.Uri.parse(previous), false);
     }
-    const name = path.basename(fix.document.uri.path);
     const preview = vscode.Uri.from({ scheme: FIX_SCHEME, path: fix.document.uri.path, query: String(++this.fixSeq) });
     this.pending.set(preview.toString(), fix);
-    const line = fix.document.positionAt(problem.start).line;
-    await vscode.commands.executeCommand('vscode.diff', fix.document.uri, preview, `${name}: suggested fix`, {
+    await this.offer(preview, fix);
+  }
+
+  private async offer(preview: vscode.Uri, { document, problem }: PendingFix) {
+    const name = path.basename(document.uri.path);
+    const line = document.positionAt(problem.start).line;
+    await vscode.commands.executeCommand('vscode.diff', document.uri, preview, `${name}: suggested fix`, {
       preview: false,
       selection: new vscode.Range(line, 0, line, 0),
     });
     void vscode.window
       .showInformationMessage(`Apply the suggested fix to ${name}? Nothing changes until you do.`, 'Apply', 'Discard')
       .then((choice) => {
-        // A notification can outlive its suggestion, so it acts on the one now shown for this plan.
-        const current = [...this.pending].find(([, { document }]) => document === fix.document)?.[0];
-        return choice && current ? this.settle(vscode.Uri.parse(current), choice === 'Apply') : undefined;
+        if (!choice) return;
+        if (this.pending.has(preview.toString())) return this.settle(preview, choice === 'Apply');
+        // This notification outlived its suggestion. Show the newer one, which the user has not approved.
+        const newer = [...this.pending].find(([, fix]) => fix.document === document);
+        return newer && choice === 'Apply' ? this.offer(vscode.Uri.parse(newer[0]), newer[1]) : undefined;
       });
   }
 
