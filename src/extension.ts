@@ -175,6 +175,8 @@ export function activate(context: vscode.ExtensionContext) {
         return;
       }
       await resetDaemonAndReconnect();
+      // Without an open Agent View nothing else restarts it, and the MCP server would stay offline.
+      await ensureDaemon();
       vscode.window.showInformationMessage(`Feather Wand now uses ${path.basename(jar)}.`);
     } catch (err) {
       vscode.window.showErrorMessage(`Plugin update failed: ${err instanceof Error ? err.message : String(err)}`);
