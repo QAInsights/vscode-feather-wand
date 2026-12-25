@@ -8,6 +8,8 @@ const MARKUP =
 
 const ATTRIBUTES = /^(?:\s+[\w.:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*\/?$/;
 
+const BARE_AMPERSAND = /&(?!(?:#\d+|#x[\da-f]+|[a-z][\w.-]*);)/i;
+
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 function decodeXml(value: string): string {
@@ -80,6 +82,11 @@ export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
       const lineEnd = text.indexOf('\n', bracket);
       return problem({ start: from + bracket, end: lineEnd < 0 ? to : from + lineEnd }, 'This tag is incomplete.');
     }
+    const ampersand = open.length > 0 ? text.search(BARE_AMPERSAND) : -1;
+    if (ampersand >= 0) {
+      const start = from + ampersand;
+      return problem({ start, end: start + 1 }, 'This "&" must be written as &amp;.');
+    }
     const outside = open.length === 0 ? text.replace(/^\uFEFF/, ' ').search(/\S/) : -1;
     if (outside < 0) return undefined;
     return problem({ start: from + outside, end: from + text.trimEnd().length }, `This text is ${OUTSIDE_PLAN}`);
@@ -105,6 +112,7 @@ export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
     } else {
       if (rootClosed) return problem(range, `<${tag}> is ${OUTSIDE_PLAN}`);
       if (!ATTRIBUTES.test(attributes)) return problem(range, `<${tag}> has a malformed attribute.`);
+      if (BARE_AMPERSAND.test(attributes)) return problem(range, `<${tag}> has a "&" that must be written as &amp;.`);
       if (!attributes.endsWith('/')) open.push({ ...range, tag });
     }
     rootClosed = open.length === 0;
