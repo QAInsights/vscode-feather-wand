@@ -38,6 +38,24 @@ describe('consumeSseBuffer', () => {
 });
 
 describe('DaemonClient', () => {
+  it('returns each plan it opens when several open at once', async () => {
+    let loaded = '';
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk) => (body += chunk));
+      req.on('end', () => {
+        loaded = (JSON.parse(body) as { path: string }).path;
+        setTimeout(() => res.end(JSON.stringify({ planPath: loaded })), 20);
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    const client = new DaemonClient({ url: `http://127.0.0.1:${port}`, token: 't' });
+    const plans = await Promise.all([client.openPlan('/a.jmx'), client.openPlan('/b.jmx')]);
+    expect(plans.map((plan) => plan.planPath)).toEqual(['/a.jmx', '/b.jmx']);
+    server.close();
+  });
+
   it('fails a request when the daemon dies partway through a response', async () => {
     const server = http.createServer((_req, res) => {
       res.writeHead(200, { 'Content-Length': 100 });

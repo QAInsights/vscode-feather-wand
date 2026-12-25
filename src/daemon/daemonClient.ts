@@ -25,6 +25,7 @@ export interface SseEvent {
 export class DaemonClient {
   private readonly baseUrl: string;
   private readonly token: string;
+  private planLoads: Promise<unknown> = Promise.resolve();
 
   constructor(handshake: Pick<DaemonHandshake, 'url' | 'token'>) {
     this.baseUrl = handshake.url.replace(/\/+$/, '');
@@ -37,6 +38,16 @@ export class DaemonClient {
 
   get authToken(): string {
     return this.token;
+  }
+
+  /**
+   * The daemon holds one plan and answers a load with whatever is loaded by then, so overlapping
+   * loads could return each other's plan.
+   */
+  private loadPlan(load: () => Promise<PlanSnapshot>): Promise<PlanSnapshot> {
+    const result = this.planLoads.then(load);
+    this.planLoads = result.catch(() => undefined);
+    return result;
   }
 
   async request<T>(method: string, route: string, body?: unknown): Promise<T> {
@@ -152,11 +163,11 @@ export class DaemonClient {
   }
 
   openPlan(filePath: string) {
-    return this.request<PlanSnapshot>('POST', '/api/v1/plan/open', { path: filePath });
+    return this.loadPlan(() => this.request<PlanSnapshot>('POST', '/api/v1/plan/open', { path: filePath }));
   }
 
   reloadPlan(xml: string, filePath?: string, dirty = true) {
-    return this.request<PlanSnapshot>('POST', '/api/v1/plan/reload', { xml, path: filePath, dirty });
+    return this.loadPlan(() => this.request<PlanSnapshot>('POST', '/api/v1/plan/reload', { xml, path: filePath, dirty }));
   }
 
   savePlan(filePath?: string) {
@@ -164,7 +175,7 @@ export class DaemonClient {
   }
 
   newPlan() {
-    return this.request<PlanSnapshot>('POST', '/api/v1/plan/new', {});
+    return this.loadPlan(() => this.request<PlanSnapshot>('POST', '/api/v1/plan/new', {}));
   }
 
   getElement(id: string) {
