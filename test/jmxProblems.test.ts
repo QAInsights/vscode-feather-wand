@@ -112,6 +112,15 @@ describe('applyFix', () => {
     expect(fix(xml, (text) => text.replace(/\r\n/g, '\n').replace('abc', '5'))).toBe(plan().replace(/\n/g, '\r\n'));
   });
 
+  it('rejects a fix that removes other elements', () => {
+    const xml = plan('5', '      <unclosed>\n').replace('<hashTree/>', '<hashTree>\n<HTTPSamplerProxy testname="Browse"/>\n<hashTree/>\n</hashTree>');
+    const repaired = fix(xml, (text) => text.replace('      <unclosed>\n', ''));
+    expect(repaired).toContain('Browse');
+    expect(() => fix(xml, (text) => text.replace('      <unclosed>\n', '').replace('<HTTPSamplerProxy testname="Browse"/>\n<hashTree/>\n', ''))).toThrow(
+      /removed other elements/,
+    );
+  });
+
   it('rejects a fix to a different value than the chosen one', () => {
     const xml = plan('abc', '      <intProp name="other">x</intProp>\n');
     expect(() => fix(xml, (text) => text.replace('>x<', '>1<'))).toThrow(/did not solve/);

@@ -135,11 +135,27 @@ export function maskSecrets(source: string): MaskedText {
   };
 }
 
+const elementNames = (xml: string) =>
+  [...xml.matchAll(/\btestname\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((match) => match[1] ?? match[2]);
+
+/** Named elements that are in the plan before a fix but not after it, leaving out the broken tag itself. */
+function losesElements(xml: string, result: string, problem: JmxProblem): boolean {
+  const left = elementNames(result);
+  return elementNames(xml.slice(0, problem.start) + xml.slice(problem.end)).some((name) => {
+    const at = left.indexOf(name);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
+}
+
 /** Puts a corrected excerpt back, and rejects it when the problem it was meant to fix is still there. */
 export function applyFix(xml: string, range: JmxRange, fixed: string, problem: JmxProblem): string {
   const eol = xml.includes('\r\n') ? '\r\n' : '\n';
   const result = xml.slice(0, range.start) + fixed.replace(/\r?\n/g, eol) + xml.slice(range.end);
   if (result === xml) throw new UnusableFixError('The model did not change anything.');
+  if (losesElements(xml, result, problem)) {
+    throw new UnusableFixError('The suggested fix removed other elements from the plan, so it was discarded.');
+  }
   const before = findJmxProblems(xml);
   const after = findJmxProblems(result);
   const [syntax] = after.filter((item) => item.kind === 'syntax');
