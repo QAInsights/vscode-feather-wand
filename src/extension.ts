@@ -187,10 +187,11 @@ export function activate(context: vscode.ExtensionContext) {
   const resetDaemonAndReconnect = async (): Promise<RuntimeStatus> => {
     startGeneration += 1;
     setupController?.abort();
-    await daemonProcess.stop();
-    await daemonStartPromise?.catch(() => undefined);
+    // Cleared first, so panels do not report the closing event stream as an error.
     daemonClient = undefined;
     setDaemonState({ phase: 'idle' });
+    await daemonProcess.stop();
+    await daemonStartPromise?.catch(() => undefined);
     const status = await getRuntimeStatus();
     if (editorProvider) {
       await editorProvider.reconnectAll();
