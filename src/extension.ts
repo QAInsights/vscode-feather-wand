@@ -136,12 +136,15 @@ export function activate(context: vscode.ExtensionContext) {
     return status;
   };
 
-  const updatePlugin = async () => {
+  const updatePlugin = async (version: string) => {
     try {
-      const health = await daemonClient?.health();
-      if (health?.busy || health?.running) {
+      const isWorking = async () => {
+        const health = await daemonClient?.health();
+        return Boolean(health?.busy || health?.running);
+      };
+      if (await isWorking()) {
         vscode.window.showWarningMessage('Feather Wand is still working. Stop it or wait for it to finish, then choose Update again.');
-        void offerPluginUpdate(health.version);
+        void offerPluginUpdate(version);
         return;
       }
       const cfg = vscode.workspace.getConfiguration('featherWand');
@@ -167,6 +170,10 @@ export function activate(context: vscode.ExtensionContext) {
       if ((await getRuntimeStatus()).daemonJar !== jar) {
         await cfg.update('daemonJarPath', jar, vscode.ConfigurationTarget.Global);
       }
+      if (await isWorking()) {
+        vscode.window.showInformationMessage(`${path.basename(jar)} is ready. Reload the window to use it when the current work finishes.`);
+        return;
+      }
       await resetDaemonAndReconnect();
       vscode.window.showInformationMessage(`Feather Wand now uses ${path.basename(jar)}.`);
     } catch (err) {
@@ -180,7 +187,7 @@ export function activate(context: vscode.ExtensionContext) {
       'Update plugin',
       'Not now',
     );
-    if (choice === 'Update plugin') await updatePlugin();
+    if (choice === 'Update plugin') await updatePlugin(version);
   };
 
   const selectJMeterHome = async (): Promise<RuntimeStatus> => {
