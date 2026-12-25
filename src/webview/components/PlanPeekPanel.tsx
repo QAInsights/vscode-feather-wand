@@ -234,11 +234,16 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
     const { width, height } = popover.getBoundingClientRect();
     popover.style.left = `${Math.max(4, Math.min(menu.x, window.innerWidth - width - 4))}px`;
     popover.style.top = `${Math.max(4, Math.min(menu.y, window.innerHeight - height - 4))}px`;
-    const onToggle = (event: Event) => {
-      if ((event as ToggleEvent).newState === 'closed') setMenu(null);
+    // Not popover="auto": where the menu opens on mouse down, its light dismiss closes it on mouse up.
+    const dismiss = (event: Event) => {
+      if (event.type === 'blur' || !popover.contains(event.target as Node)) setMenu(null);
     };
-    popover.addEventListener('toggle', onToggle);
-    return () => popover.removeEventListener('toggle', onToggle);
+    document.addEventListener('pointerdown', dismiss, true);
+    window.addEventListener('blur', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      window.removeEventListener('blur', dismiss);
+    };
   }, [menu]);
 
   const focusTree = () => {
@@ -719,7 +724,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
       {menuItems && (
         <div
           ref={menuRef}
-          {...{ popover: 'auto' }}
+          {...{ popover: 'manual' }}
           className="fw-menu fw-peek-menu"
           role="menu"
           aria-label={`Actions for ${menuEntry.node.name}`}
