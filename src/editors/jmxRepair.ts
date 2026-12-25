@@ -40,7 +40,7 @@ export const FOLLOW_UP_NOTE = `
 const normalize = (text: string) => text.replace(/\r\n/g, '\n');
 
 const TAGGED_EDIT = /^<FIND>\n?(.*?)\n?<\/FIND>\s*<REPLACE>\n?(.*?)\n?<\/REPLACE>[ \t]*$/gms;
-const UNCLOSED_TAGGED_EDIT = /^<FIND>(.+)\n<REPLACE>(.*)$/gm;
+const UNCLOSED_TAGGED_EDIT = /^<FIND>(.+)\n<REPLACE>(.+)$/gm;
 
 /** Smaller models sometimes answer with <FIND> and <REPLACE> tags, and may leave them open. */
 const normalizeReply = (reply: string) => {

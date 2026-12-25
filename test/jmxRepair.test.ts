@@ -19,6 +19,10 @@ describe('applyEdits', () => {
     expect(applyEdits(text, '<FIND>\n<a>\n  <b>\n</FIND>\n<REPLACE>\n<a>\n  <B>\n</REPLACE>')).toContain('<B><c/></x>');
   });
 
+  it('does not turn an unclosed replacement on the next line into a deletion', () => {
+    expect(() => applyEdits(text, '<FIND></x>\n<REPLACE>\n</b>')).toThrow(/does not contain a fix/);
+  });
+
   it('inserts replacement text literally', () => {
     expect(applyEdits(text, edit('</x>', '$&${x}</b>'))).toContain('$&${x}</b>');
   });
