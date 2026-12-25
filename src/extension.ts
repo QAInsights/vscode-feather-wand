@@ -9,7 +9,7 @@ import { JmxAgentViewProvider } from './editors/jmxAgentViewProvider';
 import { JmxFixer } from './editors/jmxFixer';
 import { buildMcpConfigs, registerMcpProvider } from './mcp/mcpProvider';
 import { bootstrapFeatherWandJar, bootstrapJMeter } from './runtime/bootstrapper';
-import { inspectRuntime } from './runtime/runtimeManager';
+import { inspectRuntime, isOlderPlugin, RECOMMENDED_PLUGIN_VERSION } from './runtime/runtimeManager';
 import { normalizeJmxFilename, suggestDefaultJmxName } from './utils/newTestPlan';
 import { FeatherWandSidebarProvider } from './views/sidebarProvider';
 
@@ -65,6 +65,7 @@ export function activate(context: vscode.ExtensionContext) {
   let daemonClient: DaemonClient | undefined;
   let daemonStartPromise: Promise<DaemonClient> | undefined;
   let editorProvider: JmxAgentViewProvider | undefined;
+  let isUpdateOffered = false;
 
   const sidebar = new FeatherWandSidebarProvider(context.extensionUri);
   const sidebarView = vscode.window.createTreeView('featherWand.sidebar', { treeDataProvider: sidebar });
@@ -133,6 +134,62 @@ export function activate(context: vscode.ExtensionContext) {
       await editorProvider.reconnectAll();
     }
     return status;
+  };
+
+  const updatePlugin = async (version: string) => {
+    try {
+      const isWorking = async () => {
+        const health = await daemonClient?.health();
+        return Boolean(health?.busy || health?.running);
+      };
+      if (await isWorking()) {
+        vscode.window.showWarningMessage('Feather Wand is still working. Stop it or wait for it to finish, then choose Update again.');
+        void offerPluginUpdate(version);
+        return;
+      }
+      const cfg = vscode.workspace.getConfiguration('featherWand');
+      const releaseRepo = getGlobalString(cfg, 'releaseRepo', 'QAInsights/jmeter-ai') || 'QAInsights/jmeter-ai';
+      const jar = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'Feather Wand: Updating the plugin',
+          cancellable: true,
+        },
+        (progress, token) => {
+          const controller = new AbortController();
+          token.onCancellationRequested(() => controller.abort());
+          return bootstrapFeatherWandJar(releaseRepo, (message) => progress.report({ message }), controller.signal);
+        },
+      );
+      if (isOlderPlugin(jar, RECOMMENDED_PLUGIN_VERSION)) {
+        vscode.window.showWarningMessage(
+          `Feather Wand plugin ${RECOMMENDED_PLUGIN_VERSION} is not available from ${releaseRepo} yet. Try again later.`,
+        );
+        return;
+      }
+      if ((await getRuntimeStatus()).daemonJar !== jar) {
+        await cfg.update('daemonJarPath', jar, vscode.ConfigurationTarget.Global);
+      }
+      if (await isWorking()) {
+        vscode.window.showInformationMessage(`${path.basename(jar)} is ready. Reload the window to use it when the current work finishes.`);
+        return;
+      }
+      await resetDaemonAndReconnect();
+      // Without an open Agent View nothing else restarts it, and the MCP server would stay offline.
+      await ensureDaemon();
+      vscode.window.showInformationMessage(`Feather Wand now uses ${path.basename(jar)}.`);
+    } catch (err) {
+      vscode.window.showErrorMessage(`Plugin update failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const offerPluginUpdate = async (version: string) => {
+    const choice = await vscode.window.showInformationMessage(
+      `Some Plan Peek features need Feather Wand plugin ${RECOMMENDED_PLUGIN_VERSION} or newer. You have ${version}. Updating changes the copy VS Code uses, not the one in JMeter.`,
+      'Update plugin',
+      'Not now',
+    );
+    if (choice === 'Update plugin') await updatePlugin(version);
   };
 
   const selectJMeterHome = async (): Promise<RuntimeStatus> => {
@@ -207,6 +264,10 @@ export function activate(context: vscode.ExtensionContext) {
       sidebar.update(runtime, handshake.mcpUrl);
       mcpProvider.notifyChanged();
       output.appendLine(`[daemon] ready at ${handshake.url} (MCP: ${handshake.mcpUrl})`);
+      if (!isUpdateOffered && isOlderPlugin(handshake.version, RECOMMENDED_PLUGIN_VERSION)) {
+        isUpdateOffered = true;
+        void offerPluginUpdate(handshake.version);
+      }
       return daemonClient;
     })().finally(() => {
       daemonStartPromise = undefined;

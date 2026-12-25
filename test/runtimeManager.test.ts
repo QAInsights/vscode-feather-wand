@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DAEMON_MAIN_CLASS_ENTRY, isDaemonCapableJar } from '../src/runtime/jarInspector';
 import {
   findFeatherWandJarInDir,
+  isOlderPlugin,
   isValidJMeterHome,
   resolveDaemonJar,
   resolveJMeterHome,
@@ -90,6 +91,27 @@ describe('runtimeManager', () => {
     makeMinimalJar(expected, ['META-INF/MANIFEST.MF', DAEMON_MAIN_CLASS_ENTRY]);
     expect(isDaemonCapableJar(expected)).toBe(true);
     expect(findFeatherWandJarInDir(dir)).toBe(expected);
+  });
+
+  it('compares plugin versions by number and skips custom builds', () => {
+    expect(isOlderPlugin('4.1.0', '4.1.1')).toBe(true);
+    expect(isOlderPlugin('/a/jmeter-agent-4.0.9.jar', '/9.9.9/jmeter-agent-4.0.10.jar')).toBe(true);
+    expect(isOlderPlugin('4.1.1', '4.1.1')).toBe(false);
+    expect(isOlderPlugin('5.0.0', '4.1.1')).toBe(false);
+    expect(isOlderPlugin('unknown', '4.1.1')).toBe(false);
+  });
+
+  it('picks the highest version in a directory, and an updated copy over an older one in lib/ext', () => {
+    const managed = makeTempDir('fw-managed-');
+    const jmeterHome = makeFakeJMeter(makeTempDir('fw-jm-'));
+    const inExt = path.join(jmeterHome, 'lib', 'ext', 'jmeter-agent-4.0.10.jar');
+    makeMinimalJar(inExt, [DAEMON_MAIN_CLASS_ENTRY]);
+    makeMinimalJar(path.join(managed, 'jmeter-agent-4.0.9.jar'), [DAEMON_MAIN_CLASS_ENTRY]);
+    expect(resolveDaemonJar(jmeterHome, '', managed)).toEqual({ path: inExt, source: 'jmeter-ext' });
+
+    const updated = path.join(managed, 'jmeter-agent-4.0.11.jar');
+    makeMinimalJar(updated, [DAEMON_MAIN_CLASS_ENTRY]);
+    expect(resolveDaemonJar(jmeterHome, '', managed)).toEqual({ path: updated, source: 'bootstrapped' });
   });
 
   it('resolves JMeter home precedence: setting > env', () => {
