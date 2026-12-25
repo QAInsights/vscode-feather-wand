@@ -401,9 +401,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     sendPreparedRef.current(message.text, message.expanded, message);
   }, []);
 
-  const restoreQueuedMessage = useCallback(() => {
+  const restoreQueuedMessage = useCallback((isEdit = false) => {
     const message = queuedMessageRef.current;
-    if (!message || statusRef.current === 'starting') return;
+    if (!message || (statusRef.current === 'starting' && !isEdit)) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
     setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
@@ -1485,7 +1485,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               }}
               queuedMessage={queuedMessage}
               restoreDraft={restoreDraft}
-              onEditQueued={restoreQueuedMessage}
+              onEditQueued={() => restoreQueuedMessage(true)}
               onRemoveQueued={() => {
                 queuedMessageRef.current = null;
                 setQueuedMessage(null);
