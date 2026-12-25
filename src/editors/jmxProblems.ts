@@ -83,18 +83,17 @@ export function excerptRange(xml: string, problem: JmxProblem): JmxRange {
 }
 
 const SENSITIVE = String.raw`(?:pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credentials?|authorization|cookie|session[_-]?id)`;
+const NAMED = (name: string) => String.raw`\bname\s*=\s*(?:"[^"]*${name}[^"]*"|'[^']*${name}[^']*')`;
+const VALUE_TAG = String.raw`<stringProp\b[^>]*${NAMED(String.raw`(?:Header|Argument)\.value`)}[^>]*>`;
 const SECRET_PATTERNS = [
   // <stringProp name="...password">value</stringProp>
-  new RegExp(String.raw`(<\w+Prop\s+name\s*=\s*"[^"]*${SENSITIVE}[^"]*"\s*>)([^<]+)`, 'gi'),
+  new RegExp(String.raw`(<\w+Prop\b[^>]*${NAMED(SENSITIVE)}[^>]*>)([^<]+)`, 'gi'),
   // A name property followed by its value property: headers, arguments and user variables.
   new RegExp(
-    String.raw`(<stringProp\s+name\s*=\s*"(?:Header|Argument)\.name"\s*>[^<]*${SENSITIVE}[^<]*<\/stringProp>\s*<stringProp\s+name\s*=\s*"(?:Header|Argument)\.value"\s*>)([^<]+)`,
+    String.raw`(<stringProp\b[^>]*${NAMED(String.raw`(?:Header|Argument)\.name`)}[^>]*>[^<]*${SENSITIVE}[^<]*<\/stringProp\s*>\s*${VALUE_TAG})([^<]+)`,
     'gi',
   ),
-  new RegExp(
-    String.raw`(<elementProp\s+name\s*=\s*"[^"]*${SENSITIVE}[^"]*"[^>]*>(?:(?!<\/elementProp>)[\s\S])*?<stringProp\s+name\s*=\s*"(?:Header|Argument)\.value"\s*>)([^<]+)`,
-    'gi',
-  ),
+  new RegExp(String.raw`(<elementProp\b[^>]*${NAMED(SENSITIVE)}[^>]*>(?:(?!<\/elementProp)[\s\S])*?${VALUE_TAG})([^<]+)`, 'gi'),
   // Fields inside request bodies and URLs.
   new RegExp(String.raw`((?:"|&quot;)[\w-]*${SENSITIVE}[\w-]*(?:"|&quot;)\s*:\s*(?:"|&quot;))((?:(?!"|&quot;)[^<\n])+)`, 'gi'),
   new RegExp(String.raw`([?&;][\w-]*${SENSITIVE}[\w-]*=)([^&<"\s]+)`, 'gi'),

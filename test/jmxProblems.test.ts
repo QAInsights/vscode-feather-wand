@@ -86,6 +86,13 @@ describe('maskSecrets', () => {
     expect(restore(text)).toBe(source);
   });
 
+  it('hides header values whatever quotes the XML uses', () => {
+    const header = `<elementProp name='' elementType='Header'>
+<stringProp name='Header.name'>X-Api-Key</stringProp>
+<stringProp name='Header.value'>k-98765</stringProp>`;
+    expect(maskSecrets(header).text).not.toContain('k-98765');
+  });
+
   it('rejects a fix that drops or repeats a placeholder', () => {
     const { text, restore } = maskSecrets(source);
     expect(() => restore(text.replace('__FW_SECRET_1__', ''))).toThrow(/masked password/);
