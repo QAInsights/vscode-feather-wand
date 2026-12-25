@@ -47,7 +47,7 @@ import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
 import { clampComposerHeight } from './lib/composerHeight';
-import { mentionToken, peekRoots } from './lib/planPeek';
+import { mentionedElements, mentionToken, peekRoots, type ElementMention } from './lib/planPeek';
 import { usePeekActivity } from './lib/usePeekActivity';
 import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
@@ -143,7 +143,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     text: string;
     inline?: boolean;
   } | null>(null);
-  const mentionsRef = useRef(new Map<string, Map<string, string>>());
+  const mentionsRef = useRef<ElementMention[]>([]);
   const [composerEmpty, setComposerEmpty] = useState(true);
 
   const [mode, setMode] = useState<ChatMode>('chat');
@@ -875,11 +875,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (text.includes('@testplan') && planRef.current) {
       expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
     }
-    for (const [token, elements] of mentionsRef.current) {
-      if (!text.includes(token)) continue;
-      for (const [id, type] of elements) {
-        expanded = `${expanded}\n\n[Mentioned element: ${token.slice(2, -1)} (${type}), id=${id}]`;
-      }
+    for (const { token, id, type } of mentionedElements(text, mentionsRef.current)) {
+      expanded = `${expanded}\n\n[Mentioned element: ${token.slice(2, -1)} (${type}), id=${id}]`;
     }
     return expanded;
   }, []);
@@ -961,9 +958,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
   const handleMentionElement = (node: PlanNode) => {
     const token = mentionToken(node.name || node.typeLabel || node.type);
-    const elements = mentionsRef.current.get(token) ?? new Map<string, string>();
-    elements.set(node.id, node.typeLabel ?? node.type);
-    mentionsRef.current.set(token, elements);
+    mentionsRef.current.push({ token, id: node.id, type: node.typeLabel ?? node.type });
     if (isNarrow && !peekPinned) setPeekOpen(false);
     setExternalDraft({ id: Date.now(), text: `${token} `, inline: true });
   };

@@ -302,3 +302,19 @@ export function allCardsText(name: string, breadcrumb: string, cards: PeekCard[]
 
 /** Text that refers to an element in the composer; expanded with its id when the message is sent. */
 export const mentionToken = (name: string) => `@[${name}]`;
+
+export interface ElementMention {
+  token: string;
+  id: string;
+  type: string;
+}
+
+/** Elements a draft refers to. When several share a name, the most recently mentioned ones apply. */
+export function mentionedElements(text: string, mentions: ElementMention[]): ElementMention[] {
+  return [...new Set(mentions.map((mention) => mention.token))].flatMap((token) => {
+    const uses = text.split(token).length - 1;
+    if (uses === 0) return [];
+    const latest = mentions.filter((mention) => mention.token === token).slice(-uses);
+    return latest.filter((mention, at) => latest.findIndex((other) => other.id === mention.id) === at);
+  });
+}

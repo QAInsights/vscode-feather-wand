@@ -8,6 +8,7 @@ import {
   findMatches,
   indexPlan,
   inspectorCards,
+  mentionedElements,
   peekRoots,
   planCensus,
   rowsWithAncestors,
@@ -143,6 +144,17 @@ describe('plan peek inspector', () => {
       details({ properties: [{ name: 'HTTPSampler.path', value: '/login', structured: false }] }),
     );
     expect(cards[cards.length - 1]).toMatchObject({ kind: 'entries', title: 'Properties (1)', collapsed: true });
+  });
+});
+
+describe('mentionedElements', () => {
+  const mention = (id: string) => ({ token: '@[Login]', id, type: 'HTTP Request' });
+
+  it('sends only as many same-named elements as the draft mentions, newest first to stay', () => {
+    const mentions = [mention('a'), mention('b')];
+    expect(mentionedElements('check @[Login]', mentions).map((item) => item.id)).toEqual(['b']);
+    expect(mentionedElements('@[Login] vs @[Login]', mentions).map((item) => item.id)).toEqual(['a', 'b']);
+    expect(mentionedElements('no mention', mentions)).toEqual([]);
   });
 });
 
