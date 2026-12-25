@@ -476,6 +476,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     });
 
     const viewStateListener = webviewPanel.onDidChangeViewState(async (e) => {
+      if (!e.webviewPanel.visible) {
+        post({ type: 'viewHidden' });
+      }
       if (!e.webviewPanel.active) {
         return;
       }

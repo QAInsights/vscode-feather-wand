@@ -599,6 +599,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
+        case 'viewHidden':
+          if (!peekPinnedRef.current) setPeekOpen(false);
+          break;
         case 'uiState': {
           const savedHeight = msg.composerHeight;
           if (
