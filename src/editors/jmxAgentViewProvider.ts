@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import type { DaemonClient } from '../daemon/daemonClient';
 import type { LoadedSession, PlanSnapshot, RuntimeStatus, SessionsResponse } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
+import { locateElement } from './jmxLocator';
 import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
 import { pickSessionToRestore } from './sessionRestore';
 
@@ -53,6 +54,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
   private readonly activePanels = new Set<vscode.WebviewPanel>();
   private readonly reconnectCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
+  /** Peek state per plan, kept for this VS Code session only. */
+  private readonly peekStates = new Map<string, unknown>();
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
   private lastCorrelationScanPanelId: number | null = null;
@@ -501,6 +504,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               type: 'uiState',
               composerHeight:
                 this.context.globalState.get<number | null>(COMPOSER_HEIGHT_STATE_KEY) ?? null,
+              peek: this.peekStates.get(document.uri.toString()) ?? null,
             });
             await connectAndLoad();
             break;
@@ -515,6 +519,49 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               await this.context.globalState.update(COMPOSER_HEIGHT_STATE_KEY, msg.height);
             }
             break;
+          case 'setPeekState':
+            this.peekStates.set(document.uri.toString(), msg.state);
+            break;
+          case 'searchPlan': {
+            const query = String(msg.query ?? '');
+            // Search refines what the panel already shows, so a failure keeps the local matches.
+            const result = await client?.searchPlan(query).catch(() => null);
+            if (result) post({ type: 'planSearchResult', result });
+            break;
+          }
+          case 'toggleElement': {
+            const activeClient = await ensureConnectedClient();
+            if (!activeClient) break;
+            await ensureDocumentActiveOnDaemon(activeClient);
+            const enabled = Boolean(msg.enabled);
+            const plan = await activeClient.setElementEnabled(String(msg.id ?? ''), enabled);
+            post({ type: 'planUpdated', plan });
+            vscode.window.setStatusBarMessage(
+              `Feather Wand: ${enabled ? 'Enabled' : 'Disabled'} ${String(msg.name || 'element')}.`,
+              3000,
+            );
+            break;
+          }
+          case 'editElement': {
+            const elementPath = Array.isArray(msg.path) ? msg.path.map(Number) : [];
+            const range = locateElement(document.getText(), elementPath, String(msg.name ?? ''));
+            const openEditor = vscode.window.visibleTextEditors.find(
+              (editor) => editor.document.uri.toString() === document.uri.toString(),
+            );
+            const editor = await vscode.window.showTextDocument(document, {
+              viewColumn: openEditor?.viewColumn ?? vscode.ViewColumn.Beside,
+              preview: false,
+            });
+            if (range) {
+              const start = document.positionAt(range.start);
+              const selection = new vscode.Selection(start, document.positionAt(range.end));
+              editor.selection = selection;
+              editor.revealRange(selection, vscode.TextEditorRevealType.InCenter);
+            } else {
+              vscode.window.setStatusBarMessage('Feather Wand: Element not found in the JMX text.', 4000);
+            }
+            break;
+          }
           case 'openRawXml':
             await vscode.commands.executeCommand('vscode.openWith', document.uri, 'default');
             break;
@@ -587,8 +634,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               break;
             }
             await ensureDocumentActiveOnDaemon(activeClient);
-            const details = await activeClient.getElement(elementId);
-            post({ type: 'elementDetails', details });
+            // The element can disappear between the click and this request while the agent edits the plan.
+            const details = await activeClient.getElement(elementId).catch(() => null);
+            if (details) post({ type: 'elementDetails', details });
             break;
           }
           case 'editGroovyScript': {

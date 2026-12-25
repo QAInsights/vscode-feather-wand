@@ -32,7 +32,8 @@ interface ComposerProps {
   prompts: PromptItem[];
   suggestion: string;
   onDraftEmptyChange?: (empty: boolean) => void;
-  externalDraft?: { id: number; text: string } | null;
+  /** Text to add to the draft; `inline` keeps it on the current line and focuses the composer. */
+  externalDraft?: { id: number; text: string; inline?: boolean } | null;
   height: number | null;
   onHeightChange: (height: number | null) => void;
   queuedMessage?: QueuedMessage | null;
@@ -153,10 +154,16 @@ export const Composer: React.FC<ComposerProps> = ({
   React.useEffect(() => {
     if (externalDraft && externalDraft.text) {
       const nextText = text.trim()
-        ? `${text.trimEnd()}\n${externalDraft.text}`
+        ? `${text.trimEnd()}${externalDraft.inline ? ' ' : '\n'}${externalDraft.text}`
         : externalDraft.text;
       setText(nextText);
       setCaret(nextText.length);
+      if (externalDraft.inline) {
+        window.requestAnimationFrame(() => {
+          textareaRef.current?.focus();
+          textareaRef.current?.setSelectionRange(nextText.length, nextText.length);
+        });
+      }
     }
   }, [externalDraft]);
 

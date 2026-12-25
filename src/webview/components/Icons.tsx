@@ -252,6 +252,27 @@ export const ChevronUpIcon: React.FC<IconProps> = ({ size = 12, className }) => 
   </svg>
 );
 
+export const ExpandAllIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="m7 15 5 5 5-5" />
+    <path d="m7 9 5-5 5 5" />
+  </svg>
+);
+
+export const CollapseAllIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <path d="m7 20 5-5 5 5" />
+    <path d="m7 4 5 5 5-5" />
+  </svg>
+);
+
+export const MentionIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...base(size, className)}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+  </svg>
+);
+
 export const PlugIcon: React.FC<IconProps> = ({ size = 14, className }) => (
   <svg {...base(size, className)}>
     <path d="M12 22v-5" />

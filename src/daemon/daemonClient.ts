@@ -4,6 +4,7 @@ import type {
   ElementDetails,
   LoadedSession,
   ModelsResponse,
+  PlanSearchResult,
   PlanSnapshot,
   PromptItem,
   ProvidersResponse,
@@ -167,6 +168,14 @@ export class DaemonClient {
 
   getElement(id: string) {
     return this.request<ElementDetails>('GET', `/api/v1/plan/element?id=${encodeURIComponent(id)}`);
+  }
+
+  searchPlan(query: string) {
+    return this.request<PlanSearchResult>('GET', `/api/v1/plan/search?q=${encodeURIComponent(query)}`);
+  }
+
+  setElementEnabled(id: string, enabled: boolean) {
+    return this.request<PlanSnapshot>('POST', '/api/v1/plan/element/enabled', { id, enabled });
   }
 
   setElementScript(id: string, script: string) {
