@@ -278,7 +278,7 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   const agentViews = editorProvider;
-  const jmxFixer = new JmxFixer(() => ensureDaemon(), () => agentViews.selectedModel);
+  const jmxFixer = new JmxFixer(() => ensureDaemon(), (uri) => agentViews.modelFor(uri));
   agentViews.setProblemSource(jmxFixer);
 
   context.subscriptions.push(

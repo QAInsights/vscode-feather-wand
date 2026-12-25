@@ -39,7 +39,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
 
   constructor(
     private readonly getClient: () => Promise<DaemonClient>,
-    private readonly getModel: () => string | undefined,
+    private readonly getModel: (uri: vscode.Uri) => string | undefined,
   ) {
     this.disposables = [
       this.diagnostics,
@@ -146,7 +146,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       }
       const fixed = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: `Feather Wand: fixing "${problem.message}"` },
-        () => this.requestFix(original, problem),
+        () => this.requestFix(document.uri, original, problem),
       );
       await this.review({ document, original, fixed }, problem);
     } catch (err) {
@@ -156,13 +156,13 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
     }
   }
 
-  private async requestFix(original: string, problem: JmxProblem): Promise<string> {
+  private async requestFix(uri: vscode.Uri, original: string, problem: JmxProblem): Promise<string> {
     const trimmed = removeTrailingText(original, problem);
     if (trimmed !== undefined) return trimmed;
     const range = excerptRange(original, problem);
     const masked = maskSecrets(original.slice(range.start, range.end));
     const client = await this.getClient();
-    const model = this.getModel() ?? (await client.listModels()).defaultModel;
+    const model = this.getModel(uri) || (await client.listModels()).defaultModel;
     let rejected: string | undefined;
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -173,7 +173,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
         if (message.startsWith('Not found: POST')) {
           throw new Error('This Feather Wand plugin version cannot repair JMX text. Update the plugin and try again.');
         }
-        const unusable = err instanceof UnusableFixError || message.includes('did not return a fix: ```');
+        const unusable = err instanceof UnusableFixError || /did not return a fix: [\s\S]*```/.test(message);
         if (!unusable || attempt === MAX_ATTEMPTS) throw err;
         rejected = message;
       }

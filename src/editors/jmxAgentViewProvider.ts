@@ -63,8 +63,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   /** Peek state per plan, kept for this VS Code session only. */
   private readonly peekStates = new Map<string, unknown>();
   private problemSource: JmxProblemSource | undefined;
-  /** Model last chosen in an Agent View. */
-  selectedModel: string | undefined;
+  /** Model selected in each plan's Agent View. */
+  private readonly selectedModels = new Map<string, string>();
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
   private lastCorrelationScanPanelId: number | null = null;
@@ -76,6 +76,10 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     private readonly context: vscode.ExtensionContext,
     private readonly hooks: AgentViewHostHooks,
   ) {}
+
+  modelFor(uri: vscode.Uri): string | undefined {
+    return this.selectedModels.get(uri.toString());
+  }
 
   setProblemSource(source: JmxProblemSource) {
     this.problemSource = source;
@@ -537,7 +541,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             post({ type: 'fixFinished' });
             break;
           case 'setModel':
-            this.selectedModel = String(msg.model ?? '') || undefined;
+            this.selectedModels.set(document.uri.toString(), String(msg.model ?? ''));
             break;
           case 'recheckRuntime':
             await connectAndLoad();
