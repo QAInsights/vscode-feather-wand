@@ -19,6 +19,12 @@ export interface AgentViewHostHooks {
   copyMcpConfig: () => Promise<void>;
 }
 
+/** The parts of the JMX fixer the panel needs. */
+export interface JmxProblemSource {
+  onDidChangeProblems: vscode.Event<vscode.TextDocument>;
+  problemsFor: (document: vscode.TextDocument) => { message: string; line: number; start: number }[];
+}
+
 interface WebviewMessage {
   type: string;
   [key: string]: unknown;
@@ -56,6 +62,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   private readonly reconnectCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
   /** Peek state per plan, kept for this VS Code session only. */
   private readonly peekStates = new Map<string, unknown>();
+  private problemSource: JmxProblemSource | undefined;
+  /** Model last chosen in an Agent View. */
+  selectedModel: string | undefined;
   private panelSeq = 0;
   private inFlightTurn: { turnId: string; sessionId: string; panelId: number } | null = null;
   private lastCorrelationScanPanelId: number | null = null;
@@ -67,6 +76,10 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     private readonly context: vscode.ExtensionContext,
     private readonly hooks: AgentViewHostHooks,
   ) {}
+
+  setProblemSource(source: JmxProblemSource) {
+    this.problemSource = source;
+  }
 
   broadcast(message: unknown) {
     for (const panel of this.activePanels) {
@@ -418,6 +431,11 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
     this.reconnectCallbacks.set(webviewPanel, connectAndLoad);
 
+    const postProblems = () => post({ type: 'jmxProblems', problems: this.problemSource?.problemsFor(document) ?? [] });
+    const problemListener = this.problemSource?.onDidChangeProblems((changed) => {
+      if (changed.uri.toString() === document.uri.toString()) postProblems();
+    });
+
     const docListener = vscode.workspace.onDidChangeTextDocument(async (event) => {
       if (event.document.uri.toString() !== document.uri.toString()) {
         return;
@@ -511,7 +529,15 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
                 this.context.globalState.get<number | null>(COMPOSER_HEIGHT_STATE_KEY) ?? null,
               peek: this.peekStates.get(document.uri.toString()) ?? null,
             });
+            postProblems();
             await connectAndLoad();
+            break;
+          case 'fixProblem':
+            await vscode.commands.executeCommand('featherWand.fixWithAi', document.uri, Number(msg.start));
+            post({ type: 'fixFinished' });
+            break;
+          case 'setModel':
+            this.selectedModel = String(msg.model ?? '') || undefined;
             break;
           case 'recheckRuntime':
             await connectAndLoad();
@@ -1187,6 +1213,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         this.inFlightTurn = null;
       }
       unsubscribeSse?.();
+      problemListener?.dispose();
       docListener.dispose();
       saveListener.dispose();
       viewStateListener.dispose();

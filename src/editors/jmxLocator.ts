@@ -51,30 +51,69 @@ export function locateElement(xml: string, path: number[], name: string): JmxRan
   return undefined;
 }
 
+export const OUTSIDE_PLAN = 'outside the test plan.';
+
+export interface JmxSyntaxProblem extends JmxRange {
+  message: string;
+  /** Where the problem was noticed, which can be well after the tag that caused it. */
+  noticedAt: number;
+}
+
 /**
- * Whether every tag is complete, matched and inside one root element. JMeter loads some JMX that fails
- * this without an error and drops the odd parts, so they would be lost when the plan is written back.
+ * The first incomplete, unmatched or misplaced tag. JMeter loads some JMX that has one without an error
+ * and drops the odd parts, so they would be lost when the plan is written back.
  */
-export function hasBalancedTags(xml: string): boolean {
-  const open: string[] = [];
+export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
+  const open: (JmxRange & { tag: string })[] = [];
   let rootClosed = false;
   let end = 0;
-  const isText = (text: string) => !text.includes('<') && (open.length > 0 || text.replace(/^\uFEFF/, '').trim() === '');
+  const problem = (range: JmxRange, message: string, noticedAt = range.end): JmxSyntaxProblem => ({
+    start: range.start,
+    end: range.end,
+    message,
+    noticedAt,
+  });
+  const textProblem = (from: number, to: number) => {
+    const text = xml.slice(from, to);
+    const bracket = text.indexOf('<');
+    if (bracket >= 0) {
+      const lineEnd = text.indexOf('\n', bracket);
+      return problem({ start: from + bracket, end: lineEnd < 0 ? to : from + lineEnd }, 'This tag is incomplete.');
+    }
+    const outside = open.length === 0 ? text.replace(/^\uFEFF/, ' ').search(/\S/) : -1;
+    if (outside < 0) return undefined;
+    return problem({ start: from + outside, end: from + text.trimEnd().length }, `This text is ${OUTSIDE_PLAN}`);
+  };
   for (const match of xml.matchAll(MARKUP)) {
-    if (!isText(xml.slice(end, match.index))) return false;
+    const before = textProblem(end, match.index);
+    if (before) return before;
     end = match.index + match[0].length;
+    const range = { start: match.index, end };
     const [markup, closing, tag, attributes] = match;
     if (!tag) {
-      if (markup.startsWith('<![CDATA[') && open.length === 0) return false;
+      if (markup.startsWith('<![CDATA[') && open.length === 0) return problem(range, `This text is ${OUTSIDE_PLAN}`);
       continue;
     }
     if (closing) {
-      if (attributes.trim() !== '' || open.pop() !== tag) return false;
+      const parent = open.pop();
+      if (parent?.tag !== tag) {
+        return parent && open.some((entry) => entry.tag === tag)
+          ? problem(parent, `<${parent.tag}> is never closed.`, end)
+          : problem(range, `</${tag}> has no matching opening tag.`);
+      }
+      if (attributes.trim() !== '') return problem(range, `</${tag}> is malformed.`);
     } else {
-      if (rootClosed || !ATTRIBUTES.test(attributes)) return false;
-      if (!attributes.endsWith('/')) open.push(tag);
+      if (rootClosed) return problem(range, `<${tag}> is ${OUTSIDE_PLAN}`);
+      if (!ATTRIBUTES.test(attributes)) return problem(range, `<${tag}> has a malformed attribute.`);
+      if (!attributes.endsWith('/')) open.push({ ...range, tag });
     }
     rootClosed = open.length === 0;
   }
-  return rootClosed && isText(xml.slice(end));
+  const after = textProblem(end, xml.length);
+  if (after) return after;
+  const unclosed = open.pop();
+  if (unclosed) return problem(unclosed, `<${unclosed.tag}> is never closed.`, xml.length);
+  return rootClosed ? undefined : problem({ start: 0, end: 0 }, 'The test plan is empty.');
 }
+
+export const hasBalancedTags = (xml: string): boolean => findSyntaxProblem(xml) === undefined;

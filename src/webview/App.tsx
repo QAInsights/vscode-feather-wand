@@ -317,6 +317,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   modeRef.current = mode;
   const reviewModeRef = useRef<ReviewMode>(reviewMode);
   reviewModeRef.current = reviewMode;
+  const [jmxProblems, setJmxProblems] = useState<{ message: string; line: number; start: number }[]>([]);
+  const [fixingProblem, setFixingProblem] = useState(false);
   const selectedModelIdRef = useRef(selectedModelId);
   selectedModelIdRef.current = selectedModelId;
   const queuedMessageRef = useRef<QueuedMessage | null>(queuedMessage);
@@ -599,6 +601,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
+        case 'jmxProblems':
+          setJmxProblems((msg.problems as { message: string; line: number; start: number }[]) ?? []);
+          break;
+        case 'fixFinished':
+          setFixingProblem(false);
+          break;
         case 'viewHidden':
           if (!peekPinnedRef.current) setPeekOpen(false);
           break;
@@ -884,6 +892,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     }
     return expanded;
   }, []);
+
+  useEffect(() => {
+    if (modelsResponse) post({ type: 'setModel', model: selectedModelId });
+  }, [modelsResponse, selectedModelId, post]);
 
   const sendPrepared = useCallback(
     (text: string, expanded: string, options: PreparedMessageOptions) => {
@@ -1221,6 +1233,26 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   onClick={() => setBannerError('')}
                 >
                   <CloseIcon size={12} />
+                </button>
+              </div>
+            )}
+
+            {jmxProblems.length > 0 && (
+              <div className="fw-banner fw-banner-error fw-banner-row" role="status">
+                <span>
+                  Line {jmxProblems[0].line}: {jmxProblems[0].message}
+                  {jmxProblems.length > 1 && ` (${jmxProblems.length - 1} more)`}
+                </span>
+                <button
+                  type="button"
+                  className="fw-btn fw-btn-sm"
+                  disabled={fixingProblem || busy}
+                  onClick={() => {
+                    setFixingProblem(true);
+                    post({ type: 'fixProblem', start: jmxProblems[0].start });
+                  }}
+                >
+                  {fixingProblem ? 'Fixing…' : 'Fix with AI'}
                 </button>
               </div>
             )}
