@@ -1,23 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- **JMeter status:** an indicator in the Agent View and the status bar shows whether JMeter is ready, starting or needs attention, with its versions, a restart button and the log.
-- **Startup steps:** the Agent View shows each step while JMeter starts or downloads, and says what went wrong and what to do when a step fails.
-- **Early messages:** a message sent while JMeter is starting waits and is sent when JMeter is ready.
-- **Choose Java:** pick a Java installation from the Agent View when the one found is too old.
-
-### Changed
-
-- The starting message no longer appears when JMeter is already running.
-- If JMeter stops unexpectedly, it stays stopped until you restart it.
-
-### Fixed
-
-- A daemon that exited late could mark a newly started one as stopped.
-
 ## 0.2.0
 
 ### Added
@@ -27,7 +9,16 @@
 - **Element actions:** right-click an element to edit it in the XML, mention it in chat, enable or disable it, or copy its URL or path.
 - **Layout:** resize the panel and the inspector, and pin the panel open. The element the agent is working on is highlighted.
 - **Fix with AI:** broken tags and invalid values in `.jmx` files are underlined. A fix goes through the Feather Wand chat and opens as a diff, and nothing changes until you apply it. Likely passwords and tokens are masked before anything is sent.
+- **JMeter status:** an indicator in the Agent View and the status bar shows whether JMeter is ready, starting or needs attention, with its versions, a restart button and the log.
+- **Startup steps:** the Agent View shows each step while JMeter starts or downloads. If a step fails, it says what went wrong and what to do.
+- **Early messages:** a message sent while JMeter is starting waits and is sent when JMeter is ready.
+- **Choose Java:** pick a Java installation from the Agent View when the one found is too old.
 - **Update plugin:** a prompt offers the latest Feather Wand plugin when the installed one is too old.
+
+### Changed
+
+- The starting message no longer appears when JMeter is already running.
+- If JMeter stops unexpectedly, it stays stopped until you restart it.
 
 ### Requirements
 
