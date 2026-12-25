@@ -8,12 +8,25 @@ import { detectJava } from './javaDetector';
 export const JMETER_VERSION = '5.6.3';
 export const RUNTIME_ROOT = path.join(os.homedir(), '.jmeter-ai', 'runtime');
 export const BOOTSTRAPPED_JMETER_HOME = path.join(RUNTIME_ROOT, `apache-jmeter-${JMETER_VERSION}`);
+/** The oldest plugin with every daemon endpoint this extension uses. */
+export const RECOMMENDED_PLUGIN_VERSION = '4.1.1';
 export const BOOTSTRAPPED_JAR_DIR = path.join(RUNTIME_ROOT, 'feather-wand');
 
 export interface RuntimePreferences {
   jmeterHome?: string;
   daemonJarPath?: string;
   javaPath?: string;
+}
+
+const pluginVersion = (text: string) => /(\d+)\.(\d+)\.(\d+)/.exec(text)?.slice(1).map(Number);
+
+/** Compares the x.y.z parts of two versions or JAR paths. False when either has none, such as a custom build. */
+export function isOlderPlugin(version: string, than: string): boolean {
+  const left = pluginVersion(path.basename(version));
+  const right = pluginVersion(path.basename(than));
+  if (!left || !right) return false;
+  const at = left.findIndex((part, i) => part !== right[i]);
+  return at >= 0 && left[at] < right[at];
 }
 
 export function isValidJMeterHome(dir: string): boolean {
@@ -39,7 +52,7 @@ export function findFeatherWandJarInDir(dir: string): string | null {
         !name.endsWith('-sources.jar') &&
         !name.endsWith('-javadoc.jar') &&
         !name.startsWith('original-'))
-      .sort()
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
       .reverse();
     for (const name of matches) {
       const candidate = path.join(dir, name);
@@ -65,7 +78,7 @@ function findAnyFeatherWandJarInDir(dir: string): string | null {
         !name.endsWith('-sources.jar') &&
         !name.endsWith('-javadoc.jar') &&
         !name.startsWith('original-'))
-      .sort()
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
       .reverse();
     return matches.length > 0 ? path.join(dir, matches[0]) : null;
   } catch {
@@ -96,6 +109,7 @@ export function resolveJMeterHome(
 export function resolveDaemonJar(
   jmeterHome: string | null,
   configuredJar?: string,
+  managedDir: string = BOOTSTRAPPED_JAR_DIR,
 ): { path: string | null; source: RuntimeStatus['jarSource']; incompatiblePath?: string } {
   let incompatiblePath: string | undefined;
   const trimmedConfigured = configuredJar?.trim();
@@ -106,19 +120,19 @@ export function resolveDaemonJar(
     }
     incompatiblePath = resolved;
   }
+  const bootstrapped = findFeatherWandJarInDir(managedDir);
   if (jmeterHome) {
     const extDir = path.join(jmeterHome, 'lib', 'ext');
     const inExt = findFeatherWandJarInDir(extDir);
-    if (inExt) {
+    if (inExt && !(bootstrapped && isOlderPlugin(inExt, bootstrapped))) {
       return { path: inExt, source: 'jmeter-ext' };
     }
     incompatiblePath ??= findAnyFeatherWandJarInDir(extDir) ?? undefined;
   }
-  const bootstrapped = findFeatherWandJarInDir(BOOTSTRAPPED_JAR_DIR);
   if (bootstrapped) {
     return { path: bootstrapped, source: 'bootstrapped' };
   }
-  incompatiblePath ??= findAnyFeatherWandJarInDir(BOOTSTRAPPED_JAR_DIR) ?? undefined;
+  incompatiblePath ??= findAnyFeatherWandJarInDir(managedDir) ?? undefined;
   return { path: null, source: 'missing', incompatiblePath };
 }
 

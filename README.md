@@ -18,6 +18,7 @@ Feather Wand Agent View brings AI-assisted Apache JMeter test-plan authoring, de
 - **Dual runtime support:**
   - Use an existing local Apache JMeter 5.6.3+ directory (`featherWand.jmeterHome` or `JMETER_HOME`).
   - Or click **Bootstrap JMeter 5.6.3** to download and SHA-512-verify Apache JMeter 5.6.3 and the latest `jmeter-agent-*.jar` into `~/.jmeter-ai/runtime`.
+  - When the plugin is too old for this extension, **Update plugin** downloads the latest release there. The copy in JMeter's `lib/ext` is left as it is.
 - **Built-in headless MCP server:** exposes Feather Wand's JMeter tools over loopback Streamable HTTP (`/mcp`) with Bearer token auth, auto-registered with VS Code's MCP provider API plus one-click copy configs for VS Code, Cursor, and Claude Code.
 - **Theme-reactive H3 design system:** automatically adapts to Dark, Light, and High-Contrast VS Code themes with vector SVG icons only, tabular mono metrics, and `prefers-reduced-motion` support.
 - **Recording:** capture browser traffic with Manual Proxy or AI Browser and turn it into JMeter samplers.
@@ -35,7 +36,7 @@ Feather Wand Agent View brings AI-assisted Apache JMeter test-plan authoring, de
 | Setting | Default | Description |
 | --- | --- | --- |
 | `featherWand.jmeterHome` | `""` | Path to an existing Apache JMeter 5.6.3+ directory. Empty uses `JMETER_HOME` or `~/.jmeter-ai/runtime/apache-jmeter-5.6.3`. |
-| `featherWand.daemonJarPath` | `""` | Optional path to a local `jmeter-agent-*.jar`. Empty checks `$JMETER_HOME/lib/ext` or `~/.jmeter-ai/runtime/feather-wand`. |
+| `featherWand.daemonJarPath` | `""` | Optional path to a local `jmeter-agent-*.jar`. Empty uses the newer of `$JMETER_HOME/lib/ext` and `~/.jmeter-ai/runtime/feather-wand`. |
 | `featherWand.javaPath` | `""` | Optional path to a Java 17+ executable. |
 | `featherWand.autoBootstrap` | `false` | Automatically download and SHA-512-verify JMeter 5.6.3 and the Feather Wand JAR when missing. |
 | `featherWand.defaultReviewMode` | `"review"` | Default Agent Mode approval policy (`review`, `auto-edits`, or `full-auto`). |
