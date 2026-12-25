@@ -164,7 +164,7 @@ export function activate(context: vscode.ExtensionContext) {
         );
         return;
       }
-      if ((await getRuntimeStatus()).jarSource === 'setting') {
+      if ((await getRuntimeStatus()).daemonJar !== jar) {
         await cfg.update('daemonJarPath', jar, vscode.ConfigurationTarget.Global);
       }
       await resetDaemonAndReconnect();
