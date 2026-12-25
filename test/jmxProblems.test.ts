@@ -147,13 +147,15 @@ describe('fixLocally', () => {
 
   it('deletes a stray tag that is used nowhere else', () => {
     expect(trim(plan('5', '      <unclosed>\n'))).toBe(plan());
-    expect(trim(plan().replace('<hashTree/>', '<hashTree/></oops>'))).toBe(plan());
+    expect(trim(plan().replace('<hashTree/>', '<hashTree/><oops>'))).toBe(plan());
   });
 
   it('leaves other problems to the model', () => {
     expect(trim(plan('abc'))).toBeUndefined();
     expect(trim(plan('5', '<stringProp name="x">\n'))).toBeUndefined();
     expect(trim(plan('5', '<hashTree>\n'))).toBeUndefined();
+    expect(trim(plan('5', '</HTTPSamplerProxy>\n'))).toBeUndefined();
+    expect(trim(plan('5', '<time>true\n'))).toBeUndefined();
     expect(trim(`${plan()}${plan()}`)).toBeUndefined();
   });
 });

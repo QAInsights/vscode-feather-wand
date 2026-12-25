@@ -183,8 +183,9 @@ export function fixLocally(xml: string, problem: JmxProblem): string | undefined
     const result = `${before.trimEnd()}${xml.includes('\r\n') ? '\r\n' : '\n'}`;
     return findSyntaxProblem(result) ? undefined : result;
   }
-  const tag = /^<\/?([\w.:-]+)\s*>$/.exec(xml.slice(problem.start, problem.end))?.[1];
-  if (!tag || xml.split(tag).length !== 2) return undefined;
+  // Not for a closing tag, whose opening tag may be what was lost, or a tag with text, which has lost its end.
+  const tag = /^<([\w.:-]+)\s*>$/.exec(xml.slice(problem.start, problem.end))?.[1];
+  if (!tag || xml.split(tag).length !== 2 || !/^\s*</.test(xml.slice(problem.end))) return undefined;
   const lineStart = before.lastIndexOf('\n') + 1;
   const after = /^[ \t]*(?:\r?\n)/.exec(xml.slice(problem.end))?.[0];
   const ownLine = after !== undefined && before.slice(lineStart).trim() === '';
@@ -197,7 +198,7 @@ export function describeProblem(xml: string, problem: JmxProblem, rejected?: str
   const line = xml.slice(0, problem.start).split('\n').length;
   const text = xml.slice(problem.start, Math.min(problem.end, problem.start + 300));
   const outside = problem.message.endsWith(OUTSIDE_PLAN);
-  const isRemovable = problem.kind === 'syntax' && !findSyntaxProblem(withoutProblem(xml, problem));
+  const isRemovable = problem.kind === 'syntax' && !text.startsWith('</') && !findSyntaxProblem(withoutProblem(xml, problem));
   const advice = outside
     ? 'The plan is everything from <jmeterTestPlan> to </jmeterTestPlan>. Delete whatever is outside it, except the XML declaration.'
     : problem.kind === 'syntax'
