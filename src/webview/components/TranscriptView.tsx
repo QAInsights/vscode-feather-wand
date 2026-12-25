@@ -16,6 +16,8 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CopyIcon,
+  EditIcon,
+  FeatherWandIcon,
   QuickReplySymbol,
   RefreshIcon,
   UndoIcon,
@@ -30,6 +32,7 @@ import {
   smokeResultLine,
   sortSmokeSamplers,
 } from '../lib/smokeLatency';
+import { fullTime, relativeTime } from '../lib/messageMeta';
 import { describeTool, isDangerousTool, propertyLabel, toolVerb } from '../lib/toolLabels';
 import { isWaitingOnUser, visibleSuggestions } from '../lib/transcript';
 
@@ -49,8 +52,50 @@ interface TranscriptViewProps {
     cancelled: boolean,
   ) => void;
   onDecideConfirm: (confirmId: string, allow: boolean) => void;
+  onEdit: (text: string) => void;
   onSaveAsPrompt?: (text: string) => void;
 }
+
+const MessageHeader: React.FC<{ entry: TranscriptEntry; now: number }> = ({ entry, now }) => (
+  <div className="fw-msg-header">
+    <span className="fw-msg-sender">
+      {entry.role === 'assistant' && <FeatherWandIcon size={16} />}
+      {entry.role === 'user' ? 'You' : 'Feather Wand'}
+    </span>
+    {entry.source && <span className="fw-msg-meta">{entry.source}</span>}
+    {entry.createdAt && (
+      <time
+        className="fw-msg-meta"
+        dateTime={new Date(entry.createdAt).toISOString()}
+        title={fullTime(entry.createdAt)}
+      >
+        {relativeTime(entry.createdAt, now)}
+      </time>
+    )}
+  </div>
+);
+
+const CopyMessageButton: React.FC<{ text: string; onCopy: (text: string) => void }> = ({ text, onCopy }) => {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className="fw-btn fw-btn-ghost fw-btn-sm"
+      onClick={() => {
+        onCopy(text);
+        setCopied(true);
+      }}
+    >
+      {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
+      <span>{copied ? 'Copied' : 'Copy'}</span>
+    </button>
+  );
+};
 
 const fmtMs = (val?: number) => (val === undefined || Number.isNaN(val) ? '-' : `${Math.round(val)} ms`);
 
@@ -439,13 +484,20 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
   onUndoReview,
   onAnswerQuestion,
   onDecideConfirm,
+  onEdit,
   onSaveAsPrompt,
 }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [openThoughts, setOpenThoughts] = useState<Set<string>>(() => new Set());
   const [openTools, setOpenTools] = useState<Set<string>>(() => new Set());
   const [openToolOutputs, setOpenToolOutputs] = useState<Set<string>>(() => new Set());
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [entries.length]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
@@ -474,16 +526,33 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
         if (entry.role === 'user') {
           return (
             <div key={entry.id} className="fw-msg-user-wrap">
-              <div className="fw-msg-user">{entry.text}</div>
-              {onSaveAsPrompt && (
-                <button
-                  type="button"
-                  className="fw-btn fw-btn-ghost fw-btn-sm fw-msg-save-prompt"
-                  onClick={() => onSaveAsPrompt(entry.text)}
-                >
-                  <span>Save prompt</span>
-                </button>
-              )}
+              <div className="fw-msg-user">
+                <MessageHeader entry={entry} now={now} />
+                <div className="fw-msg-user-text">{entry.text}</div>
+              </div>
+              <div className="fw-msg-actions">
+                {!entry.fixPrompt && (
+                  <button
+                    type="button"
+                    className="fw-btn fw-btn-ghost fw-btn-sm"
+                    title="Load this prompt back into the message box"
+                    onClick={() => onEdit(entry.text)}
+                  >
+                    <EditIcon size={12} />
+                    <span>Edit</span>
+                  </button>
+                )}
+                {onSaveAsPrompt && (
+                  <button
+                    type="button"
+                    className="fw-btn fw-btn-ghost fw-btn-sm"
+                    onClick={() => onSaveAsPrompt(entry.text)}
+                  >
+                    <span>Save prompt</span>
+                  </button>
+                )}
+                <CopyMessageButton text={entry.text} onCopy={onCopy} />
+              </div>
             </div>
           );
         }
@@ -500,6 +569,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 
         return (
           <div key={entry.id} className="fw-msg-assistant">
+            <MessageHeader entry={entry} now={now} />
             {entry.reasoning && (
               <div className="fw-drawer">
                 <button
@@ -603,20 +673,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
 
             {!entry.streaming && (entry.text || entry.error) && (
               <div className="fw-msg-actions">
-                {entry.text && (
-                  <button
-                    type="button"
-                    className="fw-btn fw-btn-ghost fw-btn-sm"
-                    onClick={() => {
-                      onCopy(entry.text);
-                      setCopiedId(entry.id);
-                      window.setTimeout(() => setCopiedId(null), 1500);
-                    }}
-                  >
-                    {copiedId === entry.id ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
-                    <span>{copiedId === entry.id ? 'Copied' : 'Copy'}</span>
-                  </button>
-                )}
+                {entry.text && <CopyMessageButton text={entry.text} onCopy={onCopy} />}
                 <button
                   type="button"
                   className="fw-btn fw-btn-ghost fw-btn-sm"

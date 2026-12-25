@@ -35,6 +35,9 @@ export interface TranscriptEntry {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  createdAt?: number;
+  /** Model and mode that produced a reply. Unknown for replies loaded from history. */
+  source?: string;
   /** What was sent for a Fix with AI request, when it differs from the shown text. */
   fixPrompt?: string;
   turnId?: string;

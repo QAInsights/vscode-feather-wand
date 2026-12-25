@@ -7,6 +7,7 @@ import type {
   ElementDetails,
   FeatherWandSettings,
   LoadedSession,
+  ModelInfo,
   ModelsResponse,
   PlanNode,
   PlanSearchResult,
@@ -56,6 +57,7 @@ import { connectionStatus, startupView, type Connection, type StartupAction } fr
 import { useElapsed } from './lib/useElapsed';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
+import { replySource } from './lib/messageMeta';
 import { splitNextSuggestions } from './lib/transcript';
 import { buildElementNames } from './lib/toolLabels';
 import { preflightSeverityLabel, preflightSummaryLabel } from './lib/preflight';
@@ -146,6 +148,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     id: number;
     text: string;
     inline?: boolean;
+    focus?: boolean;
   } | null>(null);
   const mentionsRef = useRef<ElementMention[]>([]);
   const [composerEmpty, setComposerEmpty] = useState(true);
@@ -332,6 +335,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   selectedModelIdRef.current = selectedModelId;
   const queuedMessageRef = useRef<QueuedMessage | null>(queuedMessage);
   queuedMessageRef.current = queuedMessage;
+  const modelsRef = useRef<ModelInfo[]>([]);
+  modelsRef.current = modelsResponse?.models ?? [];
   const sendPreparedRef = useRef<(text: string, expanded: string, options: PreparedMessageOptions) => void>(
     () => undefined,
   );
@@ -385,6 +390,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           role: 'assistant',
           turnId,
           text: '',
+          createdAt: Date.now(),
+          source: replySource(selectedModelIdRef.current, modelsRef.current, modeRef.current),
           streaming: true,
         };
         return [...prev, updater(created)];
@@ -562,7 +569,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           } else {
             setEntries((prev) => [
               ...prev,
-              { id: uid(), role: 'assistant', text: '', smokeRun: run, streaming: false },
+              { id: uid(), role: 'assistant', text: '', createdAt: Date.now(), smokeRun: run, streaming: false },
             ]);
           }
           break;
@@ -769,6 +776,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               return {
                 id: uid(),
                 role: t.role,
+                createdAt: t.timestamp || undefined,
                 text: parsed?.text ?? t.text,
                 ...(parsed && parsed.suggestions.length > 0 ? { suggestions: parsed.suggestions } : {}),
                 streaming: false,
@@ -804,6 +812,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 id: uid(),
                 role: 'assistant',
                 text: `Smoke test completed: **${result.passed}/${result.totalSamples}** passed in ${result.elapsedMs} ms.`,
+                createdAt: Date.now(),
                 streaming: false,
               },
             ]);
@@ -936,10 +945,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     (text: string, expanded: string, options: PreparedMessageOptions) => {
       if (!text.trim()) return;
       const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
+      const createdAt = Date.now();
+      const source = replySource(options.model, modelsRef.current, options.mode);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text, ...(options.isFix ? { fixPrompt: expanded } : {}) },
-        { id: uid(), role: 'assistant', text: '', streaming: true },
+        { id: uid(), role: 'user', text, createdAt, ...(options.isFix ? { fixPrompt: expanded } : {}) },
+        { id: uid(), role: 'assistant', text: '', createdAt, source, streaming: true },
       ]);
       if (!options.isFix) setAttachments([]);
       setBusy(true);
@@ -1452,6 +1463,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   onUndoReview={handleUndoReview}
                   onAnswerQuestion={handleAnswerQuestion}
                   onDecideConfirm={handleDecideConfirm}
+                  onEdit={(text) => setExternalDraft({ id: Date.now(), text, focus: true })}
                   onSaveAsPrompt={(text) => {
                     const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
                     openSettings('prompts', { promptDraft: { name: firstLine, body: text } });

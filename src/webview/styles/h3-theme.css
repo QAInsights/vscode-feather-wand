@@ -1113,18 +1113,45 @@ textarea.fw-input {
   }
 }
 
-/* Messages — native VS Code Chat full-width prompt blocks */
+/* Messages — same bubble and headers as the JMeter plugin's chat */
 .fw-msg-user {
-  align-self: stretch;
-  max-width: 100%;
+  min-width: min(120px, 100%);
+  max-width: 85%;
   padding: 8px 12px;
-  border-radius: var(--fw-radius-md);
-  background: var(--fw-bg-elevated);
-  border: 1px solid var(--fw-border);
-  border-left: 2px solid var(--fw-focus);
+  border: 1px solid color-mix(in srgb, var(--fw-link) 22%, var(--fw-border));
+  border-radius: 18px;
+  background: var(--fw-accent-soft);
   color: var(--fw-fg);
+}
+
+.fw-msg-user-text {
+  margin-top: 4px;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.fw-msg-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  font-size: var(--fw-text-sm);
+  color: var(--fw-fg-muted);
+}
+
+.fw-msg-sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.fw-msg-assistant .fw-msg-sender {
+  color: var(--fw-link);
+}
+
+.fw-msg-meta::before {
+  content: '· ';
 }
 
 .fw-msg-assistant {
@@ -1150,11 +1177,6 @@ textarea.fw-input {
   flex-direction: column;
   align-items: flex-end;
   gap: 3px;
-}
-
-.fw-msg-save-prompt {
-  font-size: var(--fw-text-sm);
-  opacity: 0.75;
 }
 
 .fw-message-error {
@@ -3619,6 +3641,10 @@ body.vscode-high-contrast .fw-switch:focus-visible {
 .fw-model-row.selected {
   background: var(--fw-bg-active);
   border-color: var(--fw-border);
+}
+
+body.vscode-high-contrast .fw-msg-user {
+  border-color: var(--vscode-contrastBorder, var(--fw-fg));
 }
 
 body.vscode-high-contrast .fw-btn {
