@@ -19,6 +19,7 @@ describe('applyEdits', () => {
   it('rejects cut-off, unknown and ambiguous edits', () => {
     expect(() => applyEdits(text, '<<<<<<< FIND\n</x>\n=======\n</')).toThrow(/incomplete/);
     expect(() => applyEdits(text, `${edit('<a>', '<A>')}\n<<<<<<< FIND\n</a>`)).toThrow(/incomplete/);
+    expect(() => applyEdits(text, 'I cannot help.')).toThrow(/does not contain a fix/);
     expect(() => applyEdits(text, edit('<z/>', ''))).toThrow(/not found/);
     expect(() => applyEdits('<b/><b/>', edit('<b/>', ''))).toThrow(/more than once/);
   });

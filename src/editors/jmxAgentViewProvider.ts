@@ -436,7 +436,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
             post({ type: 'sse', eventType: event.type, data: event.data });
             if (event.type === 'chat_completed') {
-              this.replied.fire({ document, text: String(event.data.text ?? '') });
+              if (event.data.completed !== false) this.replied.fire({ document, text: String(event.data.text ?? '') });
               const refreshed = await connectedClient.listSessions().catch(() => null);
               if (refreshed) {
                 post({ type: 'sessionsUpdated', sessions: refreshed });

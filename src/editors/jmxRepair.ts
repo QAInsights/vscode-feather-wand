@@ -45,6 +45,7 @@ export const hasEdit = (reply: string): boolean => normalize(reply).search(EDIT_
 export function applyEdits(excerpt: string, reply: string): string {
   const text = normalize(reply);
   const edits = [...text.matchAll(EDIT)];
+  if (edits.length === 0 && !hasEdit(reply)) throw new UnusableFixError('The reply does not contain a fix.');
   if (edits.length === 0 || edits.length !== [...text.matchAll(EDIT_START)].length) {
     throw new UnusableFixError('The suggested fix is incomplete.');
   }

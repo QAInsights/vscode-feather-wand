@@ -20,6 +20,7 @@ const CHECK_DELAY_MS = 400;
 /** Sends messages to the Agent View chat of a plan and reports the replies. */
 export interface FixChat {
   sendToChat: (document: vscode.TextDocument, message: { text: string; prompt: string }) => Promise<void>;
+  /** Replies that were not stopped and did not fail. */
   onDidReply: vscode.Event<{ document: vscode.TextDocument; text: string }>;
 }
 
@@ -29,6 +30,8 @@ interface FixRequest {
   problem: JmxProblem;
   range: JmxRange;
   masked: MaskedText;
+  /** Until the first complete reply, which must contain an edit. Later ones may just answer a question. */
+  isWaiting: boolean;
 }
 
 interface PendingFix {
@@ -162,7 +165,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       }
       const range = excerptRange(original, problem);
       const masked = maskSecrets(original.slice(range.start, range.end));
-      await this.ask(document, { original, problem, range, masked });
+      await this.ask(document, { original, problem, range, masked, isWaiting: true });
     } catch (err) {
       vscode.window.showErrorMessage(`Fix with AI failed: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -176,12 +179,13 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
       text: `Fix line ${line} of ${path.basename(document.uri.path)}: ${problem.message}`,
       prompt: repairPrompt(masked.text, description),
     });
-    this.requests.set(document.uri.toString(), request);
+    this.requests.set(document.uri.toString(), { ...request, isWaiting: true });
   }
 
   private async handleReply(document: vscode.TextDocument, reply: string) {
     const request = this.requests.get(document.uri.toString());
-    if (!request || !hasEdit(reply)) return;
+    if (!request || (!request.isWaiting && !hasEdit(reply))) return;
+    request.isWaiting = false;
     const { original, problem, range, masked } = request;
     if (document.getText() !== original) {
       this.requests.delete(document.uri.toString());
