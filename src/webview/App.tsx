@@ -1095,7 +1095,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     );
   };
 
-  const runtimeReady = runtime?.ready ?? false;
+  const runtimeReady = status === 'ready';
   runtimeReadyRef.current = runtimeReady;
 
   useEffect(() => {
@@ -1550,7 +1550,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         <SettingsView
           section={settingsSection}
           isNarrow={isNarrow}
-          runtimeReady={runtimeReady && !isStopped && daemon?.phase !== 'failed'}
+          runtimeReady={runtimeReady}
           statusMessage={statusMessage}
           bannerError={bannerError}
           onSectionChange={openSettings}
