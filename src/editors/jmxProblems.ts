@@ -179,7 +179,9 @@ export function fixLocally(xml: string, problem: JmxProblem): string | undefined
   if (problem.kind !== 'syntax') return undefined;
   const before = xml.slice(0, problem.start);
   if (problem.message.endsWith(AMPERSAND)) {
-    return before + escapeBareAmpersands(xml.slice(problem.start, problem.end)) + xml.slice(problem.end);
+    const next = xml.indexOf('<', problem.end);
+    const end = xml[problem.start] === '<' || next < 0 ? problem.end : next;
+    return before + escapeBareAmpersands(xml.slice(problem.start, end)) + xml.slice(end);
   }
   if (problem.message.endsWith(OUTSIDE_PLAN)) {
     if (!/<\/jmeterTestPlan\s*>/.test(before) || xml.includes('</jmeterTestPlan', problem.start)) return undefined;

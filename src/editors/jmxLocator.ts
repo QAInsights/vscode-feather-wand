@@ -125,6 +125,8 @@ export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
   return rootClosed ? undefined : problem({ start: 0, end: 0 }, 'The test plan is empty.');
 }
 
-export const escapeBareAmpersands = (text: string): string => text.replace(new RegExp(BARE_AMPERSAND, 'gi'), '&amp;');
+/** Escapes each "&" that starts no entity, and first completes entities that only lost their semicolon. */
+export const escapeBareAmpersands = (text: string): string =>
+  text.replace(/&(amp|lt|gt|quot|apos)(?![\w;=])/g, '&$1;').replace(new RegExp(BARE_AMPERSAND, 'gi'), '&amp;');
 
 export const hasBalancedTags = (xml: string): boolean => findSyntaxProblem(xml) === undefined;

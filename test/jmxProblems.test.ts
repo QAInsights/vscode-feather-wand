@@ -156,6 +156,11 @@ describe('fixLocally', () => {
     expect(trim(plan().replace('"Users"', '"A & B"'))).toBe(plan().replace('"Users"', '"A &amp; B"'));
   });
 
+  it('completes an entity that lost its semicolon', () => {
+    const script = (value: string) => plan('5', `      <stringProp name="script">${value}</stringProp>\n`);
+    expect(trim(script('a &amp&amp; b'))).toBe(script('a &amp;&amp; b'));
+  });
+
   it('leaves other problems to the model', () => {
     expect(trim(plan('abc'))).toBeUndefined();
     expect(trim(plan('5', '<stringProp name="x">\n'))).toBeUndefined();
