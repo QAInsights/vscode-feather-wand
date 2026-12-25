@@ -604,6 +604,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           setJmxProblems((msg.problems as { message: string; line: number; start: number }[]) ?? []);
           break;
         case 'sendFix':
+          // Follow-ups belong in Chat mode too: an agent would edit the last version that loaded.
+          setMode('chat');
           sendPreparedRef.current(String(msg.text), String(msg.prompt), {
             mode: 'chat',
             reviewMode: reviewModeRef.current,
