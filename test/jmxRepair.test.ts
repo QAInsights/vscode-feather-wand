@@ -15,6 +15,8 @@ describe('applyEdits', () => {
   it('accepts the tagged form that smaller models use', () => {
     const fixed = '<a>\n  <b><c/></b>\n</a>\n';
     expect(applyEdits(text, 'Fixed typo.\n\n<FIND></x>\n<REPLACE></b>')).toBe(fixed);
+    expect(applyEdits(text, '<next>Run it?</next>\nFIND: </x>\nREPLACE: </b>')).toBe(fixed);
+    expect(applyEdits(text, 'Misspelled.\n\nFIND: `</x>`\nREPLACE: `</b>`')).toBe(fixed);
     expect(applyEdits(text, '<FIND></x></FIND>\n<REPLACE></b></REPLACE>')).toBe(fixed);
     expect(applyEdits(text, '<FIND>\n<a>\n  <b>\n</FIND>\n<REPLACE>\n<a>\n  <B>\n</REPLACE>')).toContain('<B><c/></x>');
   });
