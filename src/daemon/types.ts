@@ -13,6 +13,22 @@ export type ElementCategory =
 
 export type ChangeKind = 'ADDED' | 'REMOVED' | 'CHANGED' | 'MOVED';
 
+export interface PropertyChange {
+  name: string;
+  before: string | null;
+  after: string | null;
+}
+
+/** A pending review change shown on a plan row before it is applied. */
+export interface PlanNodeChange {
+  kinds: ChangeKind[];
+  beforePath: string;
+  afterPath: string;
+  movedTo?: string;
+  javaParametersPending: boolean;
+  properties: PropertyChange[];
+}
+
 export interface PlanNode {
   id: string;
   name: string;
@@ -25,6 +41,10 @@ export interface PlanNode {
   isScript: boolean;
   scriptLanguage?: string;
   changeKind?: ChangeKind;
+  /** Friendly element type; absent on daemons before the Peek details release. */
+  typeLabel?: string;
+  warning?: boolean;
+  change?: PlanNodeChange;
   children: PlanNode[];
 }
 
@@ -34,6 +54,8 @@ export interface PlanSnapshot {
   dirty: boolean;
   version: number;
   pendingChanges: number;
+  /** Elements that use an undefined variable; absent on daemons without Peek details. */
+  undefinedVariables?: number;
   root: PlanNode;
   xml?: string;
 }
@@ -42,12 +64,35 @@ export interface ElementVariable {
   name: string;
   source: string;
   confidence: 'CONFIRMED' | 'POSSIBLE' | 'UNDEFINED';
+  sourceId?: string;
 }
 
 export interface ElementProperty {
   name: string;
   value: string;
   structured: boolean;
+}
+
+export interface InspectionEntry {
+  label: string;
+  value: string;
+  targetId?: string;
+}
+
+export interface ElementInspection {
+  inheritedDefaults: string | null;
+  body: string | null;
+  headers: InspectionEntry[];
+  parameters: InspectionEntry[];
+  sections: { title: string; entries: InspectionEntry[] }[];
+  codeBlocks: { label: string; language: string; code: string }[];
+  extractors: { variable: string; expression: string }[];
+  definedVariables: string[];
+}
+
+export interface PlanSearchResult {
+  query: string;
+  ids: string[];
 }
 
 export interface ElementDetails {
@@ -65,6 +110,8 @@ export interface ElementDetails {
   scriptLanguage?: string;
   script?: string;
   properties: ElementProperty[];
+  typeLabel?: string;
+  inspection?: ElementInspection;
 }
 
 export interface ModelInfo {
@@ -146,12 +193,6 @@ export interface LoadedSession {
   turns: SessionTurn[];
 }
 
-export interface ReviewPropertyChange {
-  name: string;
-  before: string | null;
-  after: string | null;
-}
-
 export interface ReviewNodeChange {
   id: string;
   name: string;
@@ -160,7 +201,7 @@ export interface ReviewNodeChange {
   kinds: ChangeKind[];
   beforePath: string;
   afterPath: string;
-  properties: ReviewPropertyChange[];
+  properties: PropertyChange[];
 }
 
 export interface ReviewGroup {

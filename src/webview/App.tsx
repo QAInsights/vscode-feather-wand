@@ -8,6 +8,8 @@ import type {
   FeatherWandSettings,
   LoadedSession,
   ModelsResponse,
+  PlanNode,
+  PlanSearchResult,
   PlanSnapshot,
   PromptItem,
   ProvidersResponse,
@@ -28,7 +30,7 @@ import { Composer } from './components/Composer';
 import { CorrelationModal } from './components/CorrelationModal';
 import { HeaderBar } from './components/HeaderBar';
 import { ModelPickerModal } from './components/ModelPickerModal';
-import { PlanPeekPanel } from './components/PlanPeekPanel';
+import { PlanPeekPanel, type PeekLayout } from './components/PlanPeekPanel';
 import { RecordModal } from './components/RecordModal';
 import { SessionSidebar } from './components/SessionSidebar';
 import { ConnectorsSettings } from './components/settings/ConnectorsSettings';
@@ -45,6 +47,8 @@ import { WelcomeView } from './components/WelcomeView';
 import { WorkloadDesignerModal } from './components/WorkloadDesignerModal';
 import { CloseIcon } from './components/Icons';
 import { clampComposerHeight } from './lib/composerHeight';
+import { mentionedElements, mentionToken, peekRoots, type ElementMention } from './lib/planPeek';
+import { usePeekActivity } from './lib/usePeekActivity';
 import type { ProviderTestResult } from './lib/providerTestMessage';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
@@ -100,6 +104,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   });
   const [sidebarOpen, setSidebarOpen] = useState(!isNarrow);
   const [peekOpen, setPeekOpen] = useState(!isNarrow);
+  // Until the user chooses, the docked panel stays open and the narrow overlay closes after sending.
+  const [peekPinChoice, setPeekPinChoice] = useState<boolean | null>(null);
+  const peekPinned = peekPinChoice ?? !isNarrow;
+  const [peekLayout, setPeekLayout] = useState<PeekLayout>({ width: null, detailsHeight: null });
+  const [searchResult, setSearchResult] = useState<PlanSearchResult | null>(null);
+  const { activeId: activityId, start: startActivity, finish: finishActivity } = usePeekActivity();
   const providerTestProviderIdRef = useRef<string | null>(null);
 
   const [version, setVersion] = useState('');
@@ -128,7 +138,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   const [quickRepliesData, setQuickRepliesData] = useState<QuickRepliesResponse | null>(null);
   const [quickRepliesSendImmediately, setQuickRepliesSendImmediately] = useState(true);
   const [prompts, setPrompts] = useState<PromptItem[]>([]);
-  const [externalDraft, setExternalDraft] = useState<{ id: number; text: string } | null>(null);
+  const [externalDraft, setExternalDraft] = useState<{
+    id: number;
+    text: string;
+    inline?: boolean;
+  } | null>(null);
+  const mentionsRef = useRef<ElementMention[]>([]);
   const [composerEmpty, setComposerEmpty] = useState(true);
 
   const [mode, setMode] = useState<ChatMode>('chat');
@@ -275,6 +290,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     planNameHistoryRef.current.clear();
   }
   planNameScopeRef.current = planNameScope;
+  const planNamesRef = useRef(planNames);
+  planNamesRef.current = planNames;
   planNames.forEach((name, id) => planNameHistoryRef.current.set(id, name));
   const resolveElementName = useCallback(
     (id: string) => planNameHistoryRef.current.get(id),
@@ -290,6 +307,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     return '';
   }, [entries]);
 
+  const peekPinnedRef = useRef(peekPinned);
+  peekPinnedRef.current = peekPinned;
   const elementDetailsRef = useRef<ElementDetails | null>(null);
   elementDetailsRef.current = elementDetails;
   const planRef = useRef<PlanSnapshot | null>(null);
@@ -444,6 +463,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           const id = String(data.id ?? uid());
           const name = String(data.name ?? 'tool');
           const args = (data.arguments as Record<string, unknown>) ?? undefined;
+          const targetId = typeof args?.element_id === 'string' ? args.element_id : '';
+          const fallbackId = peekRoots(planRef.current)[0]?.id;
+          const activityTarget = planNamesRef.current.has(targetId) ? targetId : fallbackId;
+          if (activityTarget) startActivity(activityTarget);
           updateTurn(turnId, (e) => ({
             ...e,
             tools: [...(e.tools ?? []), { id, name, arguments: args, status: 'running' }],
@@ -546,6 +569,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             setUsage(data.usage as UsageSnapshot);
           }
           setBusy(false);
+          finishActivity();
           flushQueuedMessage();
           updateTurn(turnId, (e) => ({
             ...e,
@@ -575,6 +599,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     const unsubscribe = activeBridge.subscribe((msg: HostMessage) => {
       if (!msg || !msg.type) return;
       switch (msg.type) {
+        case 'viewHidden':
+          if (!peekPinnedRef.current) setPeekOpen(false);
+          break;
         case 'uiState': {
           const savedHeight = msg.composerHeight;
           if (
@@ -587,6 +614,13 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 : null,
             );
             hasSavedComposerHeightRef.current = true;
+          }
+          const peek = msg.peek as (PeekLayout & { open: boolean; pinned: boolean | null }) | null;
+          if (peek) {
+            setPeekLayout({ width: peek.width, detailsHeight: peek.detailsHeight });
+            setPeekPinChoice(peek.pinned);
+            // Like the desktop plugin, only a pinned Peek reopens with the view.
+            setPeekOpen(peek.open && (peek.pinned ?? peekPinnedRef.current));
           }
           break;
         }
@@ -657,6 +691,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         case 'elementDetails':
           setElementDetails(msg.details as ElementDetails);
+          break;
+        case 'planSearchResult':
+          setSearchResult(msg.result as PlanSearchResult);
           break;
         case 'modelsUpdated': {
           const updated = msg.models as ModelsResponse;
@@ -842,6 +879,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (text.includes('@testplan') && planRef.current) {
       expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
     }
+    for (const { token, id, type } of mentionedElements(text, mentionsRef.current)) {
+      expanded = `${expanded}\n\n[Mentioned element: ${token.slice(2, -1)} (${type}), id=${id}]`;
+    }
     return expanded;
   }, []);
 
@@ -857,6 +897,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
       setAttachments([]);
       setBusy(true);
       setBannerError('');
+      if (!peekPinnedRef.current) setPeekOpen(false);
       post({
         type: 'sendMessage',
         message: expanded,
@@ -910,12 +951,31 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     }
   };
 
-  const handleSelectElement = (id: string) => {
-    setSelectedElementId(id);
-    if (!id.startsWith('staged:')) {
-      post({ type: 'selectElement', id });
-    }
+  const selectedIsLive =
+    selectedElementId !== null && !selectedElementId.startsWith('staged:') && planNames.has(selectedElementId);
+  const planVersion = plan?.version;
+  useEffect(() => {
+    if (selectedIsLive) post({ type: 'selectElement', id: selectedElementId });
+  }, [selectedElementId, selectedIsLive, planVersion, post]);
+
+  const handleSearchPlan = useCallback((query: string) => post({ type: 'searchPlan', query }), [post]);
+
+  const handleMentionElement = (node: PlanNode) => {
+    const token = mentionToken(node.name || node.typeLabel || node.type);
+    mentionsRef.current.push({ token, id: node.id, type: node.typeLabel ?? node.type });
+    if (isNarrow && !peekPinned) setPeekOpen(false);
+    setExternalDraft({ id: Date.now(), text: `${token} `, inline: true });
   };
+
+  const peekStateRef = useRef<string>();
+  useEffect(() => {
+    const state = { open: peekOpen, pinned: peekPinChoice, ...peekLayout };
+    const key = JSON.stringify(state);
+    if (peekStateRef.current !== undefined && peekStateRef.current !== key) {
+      post({ type: 'setPeekState', state });
+    }
+    peekStateRef.current = key;
+  }, [peekOpen, peekPinChoice, peekLayout, post]);
 
   const handleDecideReview = (
     proposalId: string,
@@ -1141,7 +1201,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             onMouseDown={() => {
               if (isNarrow) {
                 setSidebarOpen(false);
-                setPeekOpen(false);
+                if (!peekPinned) setPeekOpen(false);
               }
             }}
           >
@@ -1334,9 +1394,27 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               plan={plan}
               selectedId={selectedElementId}
               elementDetails={elementDetails}
-              onSelectElement={handleSelectElement}
+              searchResult={searchResult}
+              activityId={activityId}
+              pinned={peekPinned}
+              layout={peekLayout}
+              onSelectElement={setSelectedElementId}
+              onSearch={handleSearchPlan}
+              onEditElement={(node, path) =>
+                post(
+                  node.isScript
+                    ? { type: 'editGroovyScript', id: node.id, language: node.scriptLanguage }
+                    : { type: 'editElement', name: node.name, path },
+                )
+              }
+              onToggleElement={(node) =>
+                post({ type: 'toggleElement', id: node.id, name: node.name, enabled: !node.enabled })
+              }
+              onMention={handleMentionElement}
+              onCopy={(text) => post({ type: 'copyText', text })}
               onSavePlan={() => post({ type: 'savePlan' })}
-              onEditScript={(id, language) => post({ type: 'editGroovyScript', id, language })}
+              onPinnedChange={setPeekPinChoice}
+              onLayoutChange={setPeekLayout}
               onClose={() => setPeekOpen(false)}
             />
           )}
