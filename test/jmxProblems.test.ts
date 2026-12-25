@@ -112,6 +112,12 @@ describe('applyFix', () => {
     expect(fix(xml, (text) => text.replace(/\r\n/g, '\n').replace('abc', '5'))).toBe(plan().replace(/\n/g, '\r\n'));
   });
 
+  it('rejects a fix to a different value than the chosen one', () => {
+    const xml = plan('abc', '      <intProp name="other">x</intProp>\n');
+    expect(() => fix(xml, (text) => text.replace('>x<', '>1<'))).toThrow(/did not solve/);
+    expect(findJmxProblems(fix(xml, (text) => text.replace('abc', '5')))).toHaveLength(1);
+  });
+
   it('rejects a fix that changes nothing, misses the problem or breaks the XML', () => {
     expect(() => fix(plan('abc'), (text) => text)).toThrow(/did not change/);
     expect(() => fix(plan('abc'), (text) => text.replace('abc', 'ten'))).toThrow(/did not solve/);

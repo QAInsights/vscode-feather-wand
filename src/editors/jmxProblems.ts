@@ -145,8 +145,10 @@ export function applyFix(xml: string, range: JmxRange, fixed: string, problem: J
   const [syntax] = after.filter((item) => item.kind === 'syntax');
   // A second typo further down is a separate problem; one inside the corrected text means the fix failed.
   const fixedEnd = result.length - (xml.length - range.end);
+  const isValueFixed =
+    result.startsWith(xml.slice(0, problem.start)) && !after.some((item) => item.start === problem.start);
   const isPlan = /<jmeterTestPlan[\s>]/.test(result) && /<\/jmeterTestPlan\s*>/.test(result);
-  const solved = isPlan && (problem.kind === 'syntax' ? !syntax || syntax.start >= fixedEnd : !syntax && after.length < before.length);
+  const solved = isPlan && (problem.kind === 'syntax' ? !syntax || syntax.start >= fixedEnd : !syntax && after.length < before.length && isValueFixed);
   if (!solved) {
     throw new UnusableFixError('The suggested fix did not solve the problem, so it was discarded. Try again or use another model.');
   }
