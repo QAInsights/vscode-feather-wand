@@ -616,7 +616,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           if (peek) {
             setPeekLayout({ width: peek.width, detailsHeight: peek.detailsHeight });
             setPeekPinChoice(peek.pinned);
-            if (peek.pinned !== null) setPeekOpen(peek.open && peek.pinned);
+            // Like the desktop plugin, only a pinned Peek reopens with the view.
+            setPeekOpen(peek.open && (peek.pinned ?? peekPinnedRef.current));
           }
           break;
         }
