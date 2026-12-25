@@ -53,6 +53,7 @@ export function locateElement(xml: string, path: number[], name: string): JmxRan
   return undefined;
 }
 
+export const AMPERSAND = 'must be written as &amp;.';
 export const OUTSIDE_PLAN = 'outside the test plan.';
 
 export interface JmxSyntaxProblem extends JmxRange {
@@ -85,7 +86,7 @@ export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
     const ampersand = open.length > 0 ? text.search(BARE_AMPERSAND) : -1;
     if (ampersand >= 0) {
       const start = from + ampersand;
-      return problem({ start, end: start + 1 }, 'This "&" must be written as &amp;.');
+      return problem({ start, end: start + 1 }, `This "&" ${AMPERSAND}`);
     }
     const outside = open.length === 0 ? text.replace(/^\uFEFF/, ' ').search(/\S/) : -1;
     if (outside < 0) return undefined;
@@ -112,7 +113,7 @@ export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
     } else {
       if (rootClosed) return problem(range, `<${tag}> is ${OUTSIDE_PLAN}`);
       if (!ATTRIBUTES.test(attributes)) return problem(range, `<${tag}> has a malformed attribute.`);
-      if (BARE_AMPERSAND.test(attributes)) return problem(range, `<${tag}> has a "&" that must be written as &amp;.`);
+      if (BARE_AMPERSAND.test(attributes)) return problem(range, `<${tag}> has a "&" that ${AMPERSAND}`);
       if (!attributes.endsWith('/')) open.push({ ...range, tag });
     }
     rootClosed = open.length === 0;
@@ -123,5 +124,7 @@ export function findSyntaxProblem(xml: string): JmxSyntaxProblem | undefined {
   if (unclosed) return problem(unclosed, `<${unclosed.tag}> is never closed.`, xml.length);
   return rootClosed ? undefined : problem({ start: 0, end: 0 }, 'The test plan is empty.');
 }
+
+export const escapeBareAmpersands = (text: string): string => text.replace(new RegExp(BARE_AMPERSAND, 'gi'), '&amp;');
 
 export const hasBalancedTags = (xml: string): boolean => findSyntaxProblem(xml) === undefined;

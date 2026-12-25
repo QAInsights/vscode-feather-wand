@@ -1,4 +1,4 @@
-import { findSyntaxProblem, OUTSIDE_PLAN, type JmxRange } from './jmxLocator';
+import { AMPERSAND, escapeBareAmpersands, findSyntaxProblem, OUTSIDE_PLAN, type JmxRange } from './jmxLocator';
 
 /** The model answered, but its answer cannot be used. */
 export class UnusableFixError extends Error {}
@@ -174,10 +174,13 @@ export function applyFix(xml: string, range: JmxRange, fixed: string, problem: J
   return result;
 }
 
-/** Fixes that need no model: leftovers after a complete plan, and a stray tag used nowhere else in the file. */
+/** Fixes that need no model: an unescaped "&", leftovers after a complete plan, and a stray tag used nowhere else in the file. */
 export function fixLocally(xml: string, problem: JmxProblem): string | undefined {
   if (problem.kind !== 'syntax') return undefined;
   const before = xml.slice(0, problem.start);
+  if (problem.message.endsWith(AMPERSAND)) {
+    return before + escapeBareAmpersands(xml.slice(problem.start, problem.end)) + xml.slice(problem.end);
+  }
   if (problem.message.endsWith(OUTSIDE_PLAN)) {
     if (!/<\/jmeterTestPlan\s*>/.test(before) || xml.includes('</jmeterTestPlan', problem.start)) return undefined;
     const result = `${before.trimEnd()}${xml.includes('\r\n') ? '\r\n' : '\n'}`;

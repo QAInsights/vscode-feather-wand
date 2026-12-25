@@ -150,6 +150,12 @@ describe('fixLocally', () => {
     expect(trim(plan().replace('<hashTree/>', '<hashTree/><oops>'))).toBe(plan());
   });
 
+  it('escapes an ampersand, also inside a password', () => {
+    const password = (value: string) => plan('5', `      <stringProp name="Proxy.password">${value}</stringProp>\n`);
+    expect(trim(password('a&b'))).toBe(password('a&amp;b'));
+    expect(trim(plan().replace('"Users"', '"A & B"'))).toBe(plan().replace('"Users"', '"A &amp; B"'));
+  });
+
   it('leaves other problems to the model', () => {
     expect(trim(plan('abc'))).toBeUndefined();
     expect(trim(plan('5', '<stringProp name="x">\n'))).toBeUndefined();
