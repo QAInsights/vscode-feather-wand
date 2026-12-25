@@ -3533,7 +3533,7 @@ body.vscode-high-contrast .fw-model-pin {
     right: 0;
     bottom: 0;
     z-index: 2;
-    width: min(320px, 90%);
+    width: min(var(--fw-peek-width, 320px), 90%);
     min-width: 0;
     max-width: none;
     border-left: 1px solid var(--fw-border);

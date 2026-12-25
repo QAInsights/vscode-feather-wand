@@ -389,7 +389,10 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
         orientation="vertical"
         className="fw-peek-resize"
         min={MIN_WIDTH}
-        max={() => Math.min(MAX_WIDTH, window.innerWidth / 2)}
+        max={() => {
+          const isOverlay = panelRef.current !== null && getComputedStyle(panelRef.current).position === 'absolute';
+          return Math.min(MAX_WIDTH, window.innerWidth * (isOverlay ? 0.9 : 0.5));
+        }}
         measure={() => panelRef.current?.offsetWidth ?? MIN_WIDTH}
         value={layout.width}
         onResize={(width) => onLayoutChange({ ...layout, width })}
