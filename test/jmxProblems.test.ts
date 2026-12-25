@@ -93,6 +93,13 @@ describe('maskSecrets', () => {
     expect(maskSecrets(header).text).not.toContain('k-98765');
   });
 
+  it('hides values wrapped in CDATA', () => {
+    const wrapped = '<stringProp name="Proxy.password"><![CDATA[a<b&c]]></stringProp>\n<stringProp name="Header.name">Authorization</stringProp>\n<stringProp name="Header.value">\n<![CDATA[Token k-55555]]></stringProp>';
+    const { text, restore } = maskSecrets(wrapped);
+    expect(text).not.toMatch(/a<b&c|k-55555/);
+    expect(restore(text)).toBe(wrapped);
+  });
+
   it('rejects a fix that drops or repeats a placeholder', () => {
     const { text, restore } = maskSecrets(source);
     expect(() => restore(text.replace('__FW_SECRET_1__', ''))).toThrow(/masked password/);
