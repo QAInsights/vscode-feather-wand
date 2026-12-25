@@ -435,7 +435,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       if (!shouldSyncDocumentToDaemon(text, lastSyncedHash)) {
         return;
       }
-      lastSyncedHash = hashJmx(text);
+      const textHash = hashJmx(text);
+      lastSyncedHash = textHash;
       try {
         const activeClient = client;
         const plan = await reloadTracker.track(() =>
@@ -444,6 +445,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         post({ type: 'planUpdated', plan });
       } catch {
         // user may be mid-edit in raw XML view
+        if (lastSyncedHash === textHash) lastSyncedHash = null;
       }
     });
 
@@ -533,6 +535,10 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             const activeClient = await ensureConnectedClient();
             if (!activeClient) break;
             await ensureDocumentActiveOnDaemon(activeClient);
+            if (hashJmx(document.getText()) !== lastSyncedHash) {
+              // The change below rewrites the whole document, so text the daemon has not loaded would be lost.
+              post({ type: 'planUpdated', plan: await loadDocumentIntoDaemon(activeClient) });
+            }
             const enabled = Boolean(msg.enabled);
             const plan = await activeClient.setElementEnabled(String(msg.id ?? ''), enabled);
             post({ type: 'planUpdated', plan });
