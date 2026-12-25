@@ -219,7 +219,11 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
     });
     void vscode.window
       .showInformationMessage(`Apply the suggested fix to ${name}? Nothing changes until you do.`, 'Apply', 'Discard')
-      .then((choice) => (choice ? this.settle(preview, choice === 'Apply') : undefined));
+      .then((choice) => {
+        // A notification can outlive its suggestion, so it acts on the one now shown for this plan.
+        const current = [...this.pending].find(([, { document }]) => document === fix.document)?.[0];
+        return choice && current ? this.settle(vscode.Uri.parse(current), choice === 'Apply') : undefined;
+      });
   }
 
   private async settle(uri: vscode.Uri | undefined, apply: boolean) {
