@@ -78,6 +78,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   /** Connects panels that are open but not connected, without disturbing the others. */
   private readonly connectIfNeededCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
   private daemonState: DaemonState = { phase: 'idle' };
+  private connectQueue: Promise<void> = Promise.resolve();
   /** Peek state per plan, kept for this VS Code session only. */
   private readonly peekStates = new Map<string, unknown>();
   private problemSource: JmxProblemSource | undefined;
@@ -140,8 +141,20 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       for (const planPanel of this.planPanels.values()) planPanel.ready = false;
     }
     if (state.phase === 'ready') {
-      for (const connect of this.connectIfNeededCallbacks.values()) void connect();
+      void this.connectInTurn(this.connectIfNeededCallbacks);
     }
+  }
+
+  /**
+   * The daemon holds one plan at a time, so panels that load together would show each other's plan.
+   * The active panel goes last and leaves its plan loaded.
+   */
+  private connectInTurn(callbacks: Map<vscode.WebviewPanel, () => Promise<void>>): Promise<void> {
+    const panels = [...callbacks.keys()].sort((a, b) => Number(a.active) - Number(b.active));
+    for (const panel of panels) {
+      this.connectQueue = this.connectQueue.then(() => callbacks.get(panel)?.()).catch(() => undefined);
+    }
+    return this.connectQueue;
   }
 
   private forgetRunningWork() {
@@ -155,7 +168,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
   /** Reconnects all open Agent View panels after a daemon restart or runtime change. */
   async reconnectAll(): Promise<void> {
     this.forgetRunningWork();
-    await Promise.allSettled(Array.from(this.reconnectCallbacks.values(), (fn) => fn()));
+    this.broadcast({ type: 'connection', step: 'daemon' });
+    await this.connectInTurn(this.reconnectCallbacks);
   }
 
   async resolveCustomTextEditor(
