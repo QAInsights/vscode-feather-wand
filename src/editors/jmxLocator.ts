@@ -39,7 +39,7 @@ export function locateElement(xml: string, path: number[], name: string): JmxRan
       if (!hashTree) parent.count += 1;
       childPath = [...parent.path, parent.count - 1];
       if (!hashTree && childPath.join('/') === target) {
-        const testName = /\stestname=(?:"([^"]*)"|'([^']*)')/.exec(match[3]);
+        const testName = /\stestname\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(match[3]);
         if (decodeXml(testName?.[1] ?? testName?.[2] ?? '') !== name) return undefined;
         return { start: match.index, end: match.index + match[0].length };
       }

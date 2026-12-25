@@ -9,7 +9,7 @@ const xml = `<?xml version="1.0"?>
       <elementProp name="vars" testname="Nested"/>
     </TestPlan>
     <hashTree>
-      <Arguments testname="Vars"/>
+      <Arguments testname = "Vars"/>
       <hashTree/>
       <ThreadGroup testname="A &amp; B"></ThreadGroup>
       <hashTree>
@@ -30,7 +30,7 @@ const at = (path: number[], name: string) => {
 describe('locateElement', () => {
   it('follows the child index at each level', () => {
     expect(at([0], 'Plan')).toBe('<TestPlan testname="Plan">');
-    expect(at([0, 0], 'Vars')).toBe('<Arguments testname="Vars"/>');
+    expect(at([0, 0], 'Vars')).toBe('<Arguments testname = "Vars"/>');
     expect(at([0, 1], 'A & B')).toBe('<ThreadGroup testname="A &amp; B">');
     expect(at([0, 1, 1], 'Login > in')).toBe('<HTTPSamplerProxy testname="Login > in"/>');
   });
