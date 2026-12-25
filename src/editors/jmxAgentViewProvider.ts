@@ -6,7 +6,7 @@ import type { DaemonClient } from '../daemon/daemonClient';
 import type { LoadedSession, PlanSnapshot, RuntimeStatus, SessionsResponse } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
 import { locateElement } from './jmxLocator';
-import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
+import { DocumentReloadTracker, hasContentAfterPlan, hashJmx, shouldSyncDocumentToDaemon } from './jmxSync';
 import { pickSessionToRestore } from './sessionRestore';
 
 export interface AgentViewHostHooks {
@@ -534,6 +534,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
           case 'toggleElement': {
             const activeClient = await ensureConnectedClient();
             if (!activeClient) break;
+            if (hasContentAfterPlan(document.getText())) {
+              throw new Error('The JMX has text after </jmeterTestPlan>. Remove it before changing elements here.');
+            }
             await ensureDocumentActiveOnDaemon(activeClient);
             if (hashJmx(document.getText()) !== lastSyncedHash) {
               // The change below rewrites the whole document, so text the daemon has not loaded would be lost.
