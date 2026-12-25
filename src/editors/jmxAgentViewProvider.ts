@@ -511,7 +511,10 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       return client;
     };
 
-    this.reconnectCallbacks.set(webviewPanel, connectAndLoad);
+    this.reconnectCallbacks.set(webviewPanel, async () => {
+      // JMeter may have stopped again while an earlier panel was reconnecting.
+      if (!needsExplicitStart()) await connectAndLoad();
+    });
     this.connectIfNeededCallbacks.set(webviewPanel, async () => {
       if (isWebviewReady && !isConnecting && (!client || client !== this.hooks.getDaemonClient())) await connectAndLoad();
     });
