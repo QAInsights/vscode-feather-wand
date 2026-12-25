@@ -9,6 +9,7 @@ interface JMeterSettingsProps {
   progressMessage: string;
   progressPercent: number | null;
   onBootstrap: () => void;
+  onCancel: () => void;
   onSelectJMeterHome: () => void;
   onSelectJar: () => void;
 }
@@ -48,6 +49,7 @@ export const JMeterSettings: React.FC<JMeterSettingsProps> = ({
   progressMessage,
   progressPercent,
   onBootstrap,
+  onCancel,
   onSelectJMeterHome,
   onSelectJar,
 }) => {
@@ -106,6 +108,11 @@ export const JMeterSettings: React.FC<JMeterSettingsProps> = ({
           <button type="button" className="fw-btn fw-btn-primary" disabled={bootstrapping} onClick={onBootstrap}>
             <DownloadIcon size={13} />
             <span>{bootstrapping ? 'Downloading…' : 'Download JMeter 5.6.3 and the plugin'}</span>
+          </button>
+        )}
+        {bootstrapping && (
+          <button type="button" className="fw-btn" onClick={onCancel}>
+            Cancel
           </button>
         )}
         <button type="button" className="fw-btn" onClick={onSelectJMeterHome}>

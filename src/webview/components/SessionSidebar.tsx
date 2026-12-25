@@ -14,6 +14,8 @@ import {
 
 interface SessionSidebarProps {
   sessions: SessionsResponse | null;
+  /** Shown until the chats have loaded. */
+  emptyText: string;
   onLoadSession: (id: string) => void;
   onSessionAction: (id: string, action: string, value?: string) => void;
   onExportSession: (id: string, format: 'md' | 'html') => void;
@@ -32,6 +34,7 @@ function formatRelative(ts: number): string {
 
 export const SessionSidebar: React.FC<SessionSidebarProps> = ({
   sessions,
+  emptyText,
   onLoadSession,
   onSessionAction,
   onExportSession,
@@ -186,7 +189,7 @@ export const SessionSidebar: React.FC<SessionSidebarProps> = ({
       <div className="fw-session-list" onScroll={() => openMenu && setOpenMenu(null)}>
         {grouped.length === 0 ? (
           <div className="fw-empty">
-            {query ? 'No matching chats.' : tab === 'trash' ? 'Trash is empty.' : tab === 'done' ? 'No archived chats.' : 'No chats yet.'}
+            {!sessions ? emptyText : query ? 'No matching chats.' : tab === 'trash' ? 'Trash is empty.' : tab === 'done' ? 'No archived chats.' : 'No chats yet.'}
           </div>
         ) : (
           grouped.map(([group, items]) => (

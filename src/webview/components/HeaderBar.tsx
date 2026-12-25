@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useMenuKeyboard } from '../lib/useMenuKeyboard';
+import type { DaemonState } from '../../daemon/daemonState';
+import type { RuntimeStatus } from '../../daemon/types';
+import type { StartupAction } from '../lib/startupView';
+import { JMeterStatus } from './JMeterStatus';
 import {
   FeatherWandIcon,
   GearIcon,
@@ -19,6 +23,10 @@ interface HeaderBarProps {
   recordingActive: boolean;
   recordingSamples: number;
   runtimeReady: boolean;
+  daemon: DaemonState | null;
+  runtime: RuntimeStatus | null;
+  onStartupAction: (action: StartupAction) => void;
+  onOpenJMeterSettings: () => void;
   canExportChat: boolean;
   preflightRunning: boolean;
   onToggleSidebar: () => void;
@@ -43,6 +51,10 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   recordingActive,
   recordingSamples,
   runtimeReady,
+  daemon,
+  runtime,
+  onStartupAction,
+  onOpenJMeterSettings,
   canExportChat,
   preflightRunning,
   onToggleSidebar,
@@ -112,6 +124,15 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </div>
 
       <div className="fw-header-group">
+        {daemon && (
+          <JMeterStatus
+            daemon={daemon}
+            runtime={runtime}
+            version={version}
+            onAction={onStartupAction}
+            onOpenSettings={onOpenJMeterSettings}
+          />
+        )}
         <div className="fw-header-tools" role="toolbar" aria-label="Primary actions">
           <button
             type="button"

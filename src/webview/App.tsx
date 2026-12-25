@@ -50,6 +50,10 @@ import { clampComposerHeight } from './lib/composerHeight';
 import { mentionedElements, mentionToken, peekRoots, type ElementMention } from './lib/planPeek';
 import { usePeekActivity } from './lib/usePeekActivity';
 import type { ProviderTestResult } from './lib/providerTestMessage';
+import { setupPercent, SETUP_LABELS, type DaemonState } from '../daemon/daemonState';
+import { StartupBanner } from './components/StartupBanner';
+import { connectionStatus, startupView, type Connection, type StartupAction } from './lib/startupView';
+import { useElapsed } from './lib/useElapsed';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
 import { splitNextSuggestions } from './lib/transcript';
@@ -190,9 +194,15 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
   const [spendStatus, setSpendStatus] = useState<SpendStatus | null>(null);
 
-  const [bootstrapping, setBootstrapping] = useState(false);
-  const [bootstrapMsg, setBootstrapMsg] = useState('');
-  const [bootstrapPct, setBootstrapPct] = useState<number | null>(null);
+  const [daemon, setDaemon] = useState<DaemonState | null>(null);
+  const [connection, setConnection] = useState<Connection>({ step: 'daemon' });
+  const [fileName, setFileName] = useState('the test plan');
+  // Steps show only when this view has seen JMeter start, not each time a plan opens.
+  const [sawStart, setSawStart] = useState(false);
+  const status = daemon ? connectionStatus(daemon, connection) : 'starting';
+  const { elapsedMs, setElapsed } = useElapsed(status === 'starting');
+  const statusRef = useRef(status);
+  statusRef.current = status;
 
   const post = useCallback(
     (msg: HostMessage) => {
@@ -391,9 +401,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     sendPreparedRef.current(message.text, message.expanded, message);
   }, []);
 
-  const restoreQueuedMessage = useCallback(() => {
+  const restoreQueuedMessage = useCallback((isEdit = false) => {
     const message = queuedMessageRef.current;
-    if (!message) return;
+    if (!message || (statusRef.current === 'starting' && !isEdit)) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
     setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
@@ -613,6 +623,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           if (!peekPinnedRef.current) setPeekOpen(false);
           break;
         case 'uiState': {
+          if (typeof msg.fileName === 'string') setFileName(msg.fileName);
           const savedHeight = msg.composerHeight;
           if (
             !hasSavedComposerHeightRef.current &&
@@ -635,6 +646,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           break;
         }
         case 'init': {
+          // Hosts that do not report daemon state are connected once they send this.
+          setDaemon((prev) => {
+            if (!prev) setConnection({ step: 'connected' });
+            return prev ?? { phase: 'ready' };
+          });
           const initModels = msg.models as ModelsResponse;
           setStatusMessage('');
           setBannerError('');
@@ -671,27 +687,44 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         case 'runtimeStatus': {
           const nextRuntime = msg.runtime as RuntimeStatus;
           setRuntime(nextRuntime);
-          if (nextRuntime.ready) {
-            setBootstrapping(false);
-            setBootstrapPct(null);
-            setBootstrapMsg('');
+          break;
+        }
+        case 'daemonState': {
+          const next = msg.state as DaemonState;
+          setDaemon(next);
+          if (next.runtime) setRuntime(next.runtime);
+          if (typeof next.elapsedMs === 'number') setElapsed(next.elapsedMs);
+          if (next.phase !== 'idle' && next.phase !== 'ready') setSawStart(true);
+          if (next.phase === 'stopped') setBannerError('');
+          if (next.phase !== 'ready') {
+            // Whatever was running ended with the previous daemon.
+            setBusy(false);
+            setSmokeRunning(false);
+            setEntries((prev) =>
+              prev.map((entry) =>
+                entry.streaming
+                  ? { ...entry, streaming: false, error: 'JMeter stopped before this reply finished.' }
+                  : entry,
+              ),
+            );
           }
           break;
         }
-        case 'openRuntimeSetup':
-          setRuntime(msg.runtime as RuntimeStatus);
-          openSettings('jmeter');
+        case 'connection': {
+          const step = msg.step as Connection['step'];
+          setConnection((prev) => ({
+            step,
+            error: typeof msg.error === 'string' ? msg.error : undefined,
+            failedAt: step === 'failed' ? (prev.step === 'data' ? 'data' : 'plan') : undefined,
+          }));
+          if (step === 'connected') setSawStart(false);
           break;
+        }
         case 'openProviderSetup':
           openSettings('providers');
           break;
         case 'status':
           setStatusMessage(String(msg.message ?? ''));
-          break;
-        case 'bootstrapProgress':
-          setBootstrapping(true);
-          setBootstrapMsg(String(msg.message ?? ''));
-          setBootstrapPct(typeof msg.percent === 'number' ? msg.percent : null);
           break;
         case 'sse':
           handleSse(String(msg.eventType ?? ''), (msg.data as Record<string, unknown>) ?? {});
@@ -862,7 +895,6 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         case 'daemonError':
         case 'toastError':
           setStatusMessage('');
-          setBootstrapping(false);
           setBusy(false);
           restoreQueuedMessage();
           setWorkloadCalculating(false);
@@ -878,7 +910,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
     post({ type: 'ready' });
     return unsubscribe;
-  }, [activeBridge, flushQueuedMessage, handleSse, openSettings, post, restoreQueuedMessage]);
+  }, [activeBridge, flushQueuedMessage, handleSse, openSettings, post, restoreQueuedMessage, setElapsed]);
 
   const expandMessage = useCallback((text: string) => {
     let expanded = text;
@@ -896,8 +928,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   }, []);
 
   useEffect(() => {
-    if (modelsResponse) post({ type: 'chatReady' });
-  }, [modelsResponse, post]);
+    if (status === 'ready') post({ type: 'chatReady' });
+    else if (status === 'blocked') restoreQueuedMessage();
+  }, [status, post, restoreQueuedMessage]);
 
   const sendPrepared = useCallback(
     (text: string, expanded: string, options: PreparedMessageOptions) => {
@@ -949,7 +982,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   );
 
   const handleComposerSend = (message: string) => {
-    if (!busy) {
+    if (status === 'blocked') {
+      setExternalDraft({ id: Date.now(), text: message });
+      return;
+    }
+    if (status === 'ready' && !busy) {
       sendMessage(message);
       return;
     }
@@ -966,12 +1003,21 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     setQueuedMessage(next);
   };
 
+  useEffect(() => {
+    const message = queuedMessageRef.current;
+    if (status !== 'ready' || busy || !message) return;
+    queuedMessageRef.current = null;
+    setQueuedMessage(null);
+    // Queued before the models and plan were known. The mode is the one shown when it was written.
+    sendPrepared(message.text, expandMessage(message.text), { ...message, model: selectedModelIdRef.current });
+  }, [status, busy, expandMessage, sendPrepared]);
+
   const handleRetry = (assistantIndex: number) => {
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (entries[i].role === 'user') {
         const { text, fixPrompt } = entries[i];
-        if (fixPrompt) sendFix(text, fixPrompt);
-        else sendMessage(text);
+        if (fixPrompt && status === 'ready') sendFix(text, fixPrompt);
+        else if (!fixPrompt) handleComposerSend(text);
         return;
       }
     }
@@ -1049,7 +1095,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     );
   };
 
-  const runtimeReady = runtime?.ready ?? false;
+  const runtimeReady = status === 'ready';
   runtimeReadyRef.current = runtimeReady;
 
   useEffect(() => {
@@ -1059,6 +1105,30 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     const sectionNeedsRuntime = SETTINGS_SECTIONS.find((entry) => entry.id === settingsSection)!.needsRuntime;
     if (sectionNeedsRuntime) loadSettingsSection(settingsSection);
   }, [runtimeReady, settingsSection, loadSettingsSection]);
+
+  const handleStartupAction = (action: StartupAction) => {
+    const messages: Record<Exclude<StartupAction, 'copy'>, string> = {
+      retry: 'recheckRuntime',
+      restart: 'restartDaemon',
+      install: 'runtimeBootstrap',
+      cancel: 'cancelSetup',
+      chooseJava: 'runtimeSelectJava',
+      chooseJMeter: 'runtimeSelectJMeterHome',
+      log: 'showLog',
+    };
+    if (action === 'copy') {
+      post({ type: 'copyText', text: daemon?.failure?.detail ?? connection.error ?? '' });
+    } else {
+      post({ type: messages[action] });
+    }
+  };
+
+  const isStopped = daemon?.phase === 'stopped';
+  const showStartup =
+    daemon !== null && !isStopped && status !== 'ready' && (sawStart || connection.step === 'failed');
+  const startup = showStartup ? startupView(daemon, connection, fileName, elapsedMs) : null;
+  const isSettingUp = daemon?.phase === 'setup';
+  const isWaitingForUser = status === 'blocked' || isSettingUp;
 
   const settingsContent = (() => {
     switch (settingsSection) {
@@ -1143,13 +1213,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
         return (
           <JMeterSettings
             runtime={runtime}
-            bootstrapping={bootstrapping}
-            progressMessage={bootstrapMsg}
-            progressPercent={bootstrapPct}
-            onBootstrap={() => {
-              setBootstrapping(true);
-              post({ type: 'runtimeBootstrap' });
-            }}
+            bootstrapping={isSettingUp}
+            progressMessage={isSettingUp && daemon.setup ? `${SETUP_LABELS[daemon.setup.step]}…` : ''}
+            progressPercent={isSettingUp ? setupPercent(daemon.setup) : null}
+            onBootstrap={() => post({ type: 'runtimeBootstrap' })}
+            onCancel={() => post({ type: 'cancelSetup' })}
             onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
             onSelectJar={() => post({ type: 'runtimeSelectJar' })}
           />
@@ -1169,7 +1237,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           smokeRunning={smokeRunning}
           recordingActive={Boolean(recordStatus?.active)}
           recordingSamples={recordStatus?.sampleCount ?? 0}
-          runtimeReady={runtimeReady}
+          runtimeReady={status === 'ready'}
+          daemon={daemon}
+          runtime={runtime}
+          onStartupAction={handleStartupAction}
+          onOpenJMeterSettings={() => openSettings('jmeter')}
           canExportChat={entries.length > 0}
           preflightRunning={preflightRunning}
           onToggleSidebar={() => {
@@ -1213,6 +1285,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           {sidebarOpen && (
             <SessionSidebar
               sessions={sessions}
+              emptyText={isWaitingForUser ? 'Chats appear when JMeter is ready.' : 'Loading chats…'}
               onLoadSession={(id) => {
                 if (isNarrow) setSidebarOpen(false);
                 post({ type: 'loadSession', id });
@@ -1235,6 +1308,25 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               <div className="fw-banner fw-banner-info">
                 <span>{statusMessage}</span>
               </div>
+            )}
+
+            {isStopped && (
+              <StartupBanner
+                title="JMeter stopped unexpectedly."
+                description="Your open test plan is unchanged."
+                action="Restart JMeter"
+                onRetry={() => handleStartupAction('restart')}
+                onLog={() => handleStartupAction('log')}
+              />
+            )}
+            {startup && entries.length > 0 && status === 'blocked' && (
+              <StartupBanner
+                title={`${startup.title}.`}
+                description={startup.description}
+                action={startup.actions[0].label}
+                onRetry={() => handleStartupAction(startup.actions[0].id)}
+                onLog={() => handleStartupAction('log')}
+              />
             )}
 
             {bannerError && (
@@ -1336,22 +1428,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
             <div className="fw-transcript">
               {entries.length === 0 ? (
                 <WelcomeView
-                  runtime={runtime}
-                  modelDisplayName={selectedModel?.displayName ?? 'Feather Wand Free'}
-                  bootstrapping={bootstrapping}
-                  onStarter={(prompt) => {
-                    if (runtimeReady) {
-                      sendMessage(prompt);
-                    } else {
-                      openSettings('jmeter');
-                    }
-                  }}
-                  onBootstrap={() => {
-                    setBootstrapping(true);
-                    post({ type: 'runtimeBootstrap' });
-                  }}
-                  onSelectJMeterHome={() => post({ type: 'runtimeSelectJMeterHome' })}
-                  onOpenRuntime={() => openSettings('jmeter')}
+                  startup={startup}
+                  elapsedMs={elapsedMs}
+                  onStarter={handleComposerSend}
+                  onStartupAction={handleStartupAction}
                 />
               ) : (
                 <TranscriptView
@@ -1363,7 +1443,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   onRetry={handleRetry}
                   onQuickReply={(message) => {
                     if (quickRepliesSendImmediately) {
-                      sendMessage(message);
+                      handleComposerSend(message);
                     } else {
                       setExternalDraft({ id: Date.now(), text: message });
                     }
@@ -1382,7 +1462,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
             <Composer
               busy={busy}
-              runtimeReady={runtimeReady}
+              runtimeReady={status === 'ready'}
+              canQueue={status === 'starting'}
               mode={mode}
               reviewMode={reviewMode}
               selectedModel={selectedModel}
@@ -1405,7 +1486,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               }}
               queuedMessage={queuedMessage}
               restoreDraft={restoreDraft}
-              onEditQueued={restoreQueuedMessage}
+              onEditQueued={() => restoreQueuedMessage(true)}
               onRemoveQueued={() => {
                 queuedMessageRef.current = null;
                 setQueuedMessage(null);
@@ -1436,6 +1517,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
 
           {peekOpen && (
             <PlanPeekPanel
+              emptyText={isWaitingForUser ? 'Opens when JMeter is ready.' : `Opening ${fileName}…`}
               plan={plan}
               selectedId={selectedElementId}
               elementDetails={elementDetails}
@@ -1473,7 +1555,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           statusMessage={statusMessage}
           bannerError={bannerError}
           onSectionChange={openSettings}
-          onRecheckRuntime={() => post({ type: 'recheckRuntime' })}
+          onRecheckRuntime={() => handleStartupAction(isStopped || daemon?.phase === 'failed' ? 'restart' : 'retry')}
           onBack={closeSettings}
           onDismissError={() => setBannerError('')}
         >

@@ -5,6 +5,7 @@ import * as https from 'node:https';
 import * as http from 'node:http';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import type { SetupProgress } from '../daemon/daemonState';
 import { isDaemonCapableJar } from './jarInspector';
 import {
   BOOTSTRAPPED_JAR_DIR,
@@ -19,14 +20,14 @@ export const JMETER_ARCHIVE_URL = `https://archive.apache.org/dist/jmeter/binari
 export const JMETER_ARCHIVE_SHA512 =
   '5978a1a35edb5a7d428e270564ff49d2b1b257a65e17a759d259a9283fc17093e522fe46f474a043864aea6910683486340706d745fcdf3db1505fd71e689083';
 
-export type ProgressCallback = (message: string, percent?: number) => void;
+export type ProgressCallback = (message: string, percent?: number, setup?: SetupProgress) => void;
 
 export interface DownloadOptions {
   url: string;
   destPath: string;
   expectedSha512?: string;
   expectedSha256?: string;
-  onProgress?: ProgressCallback;
+  onProgress?: (receivedBytes: number, totalBytes: number) => void;
   signal?: AbortSignal;
 }
 
@@ -67,13 +68,16 @@ export async function downloadAndVerify(options: DownloadOptions): Promise<{ sha
           }
           const total = Number.parseInt(res.headers['content-length'] ?? '0', 10) || 0;
           let received = 0;
+          let lastPercent = 0;
           const out = fs.createWriteStream(tmpPath);
           res.on('data', (chunk: Buffer) => {
             received += chunk.length;
             hash256.update(chunk);
             hash512.update(chunk);
-            if (total > 0 && options.onProgress) {
-              options.onProgress(`Downloading (${Math.round((received / total) * 100)}%)`, Math.round((received / total) * 100));
+            const percent = total > 0 ? Math.round((received / total) * 100) : 0;
+            if (percent > lastPercent) {
+              lastPercent = percent;
+              options.onProgress?.(received, total);
             }
           });
           res.pipe(out);
@@ -109,6 +113,13 @@ export async function downloadAndVerify(options: DownloadOptions): Promise<{ sha
   }
 }
 
+const downloadProgress =
+  (step: SetupProgress['step'], onProgress?: ProgressCallback): DownloadOptions['onProgress'] =>
+  (receivedBytes, totalBytes) => {
+    const percent = Math.round((receivedBytes / totalBytes) * 100);
+    onProgress?.(`Downloading (${percent}%)`, percent, { step, receivedBytes, totalBytes });
+  };
+
 export async function bootstrapJMeter(
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
@@ -121,16 +132,23 @@ export async function bootstrapJMeter(
   }
   await fs.promises.mkdir(path.dirname(targetDir), { recursive: true });
   const archivePath = path.join(path.dirname(targetDir), `apache-jmeter-${JMETER_VERSION}.tgz`);
-  onProgress?.(`Downloading Apache JMeter ${JMETER_VERSION}...`, 5);
-  await downloadAndVerify({ url: archiveUrl, destPath: archivePath, expectedSha512, onProgress, signal });
+  onProgress?.(`Downloading Apache JMeter ${JMETER_VERSION}...`, 5, { step: 'jmeter' });
+  await downloadAndVerify({
+    url: archiveUrl,
+    destPath: archivePath,
+    expectedSha512,
+    onProgress: downloadProgress('jmeter', onProgress),
+    signal,
+  });
 
-  onProgress?.('Extracting Apache JMeter...', 90);
+  onProgress?.('Extracting Apache JMeter...', 90, { step: 'unpack' });
   const stagingDir = `${targetDir}.staging-${Date.now()}`;
   await fs.promises.rm(stagingDir, { recursive: true, force: true });
   await fs.promises.mkdir(stagingDir, { recursive: true });
   try {
     await execFileAsync('tar', ['-xz', '--strip-components=1', '-f', archivePath, '-C', stagingDir], {
       timeout: 120000,
+      signal,
     });
     if (!isValidJMeterHome(stagingDir)) {
       throw new Error('Extracted JMeter archive is missing expected bin/lib directories.');
@@ -205,7 +223,7 @@ export async function bootstrapFeatherWandJar(
   signal?: AbortSignal,
   targetDir: string = BOOTSTRAPPED_JAR_DIR,
 ): Promise<string> {
-  onProgress?.(`Checking latest release of ${releaseRepo}...`, 5);
+  onProgress?.(`Checking latest release of ${releaseRepo}...`, 5, { step: 'plugin' });
   const release = await fetchJson(`https://api.github.com/repos/${releaseRepo}/releases/latest`);
   const assets = Array.isArray(release.assets) ? (release.assets as Array<{ name?: string; browser_download_url?: string }>) : [];
   const jarAsset = assets.find(
@@ -233,13 +251,13 @@ export async function bootstrapFeatherWandJar(
   await fs.promises.mkdir(targetDir, { recursive: true });
   const destPath = path.join(targetDir, jarAsset.name);
   const stagedPath = `${destPath}.staging-${Date.now()}`;
-  onProgress?.(`Downloading ${jarAsset.name}...`, 15);
+  onProgress?.(`Downloading ${jarAsset.name}...`, 15, { step: 'plugin' });
   try {
     await downloadAndVerify({
       url: jarAsset.browser_download_url,
       destPath: stagedPath,
       expectedSha256,
-      onProgress,
+      onProgress: downloadProgress('plugin', onProgress),
       signal,
     });
     if (!isDaemonCapableJar(stagedPath)) {

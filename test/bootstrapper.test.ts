@@ -107,4 +107,30 @@ describe('bootstrapper downloadAndVerify', () => {
     expect(fs.existsSync(dest)).toBe(false);
     expect(fs.readdirSync(dir)).toEqual([]);
   });
+
+  it('reports bytes and stops without leaving files when cancelled', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Length': 1000 });
+      res.write(Buffer.alloc(400));
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as { port: number };
+    const dir = makeTempDir();
+    const controller = new AbortController();
+    const progress: number[][] = [];
+    await expect(
+      downloadAndVerify({
+        url: `http://127.0.0.1:${port}/`,
+        destPath: path.join(dir, 'jmeter.tgz'),
+        signal: controller.signal,
+        onProgress: (received, total) => {
+          progress.push([received, total]);
+          controller.abort();
+        },
+      }),
+    ).rejects.toThrow();
+    expect(progress).toEqual([[400, 1000]]);
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
 });

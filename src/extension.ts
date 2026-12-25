@@ -3,15 +3,24 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { DaemonClient } from './daemon/daemonClient';
 import { DaemonProcess } from './daemon/daemonProcess';
-import type { RuntimeStatus } from './daemon/types';
+import {
+  daemonStatusText,
+  describeSetupFailure,
+  describeStartFailure,
+  type DaemonState,
+  type SetupProgress,
+} from './daemon/daemonState';
+import type { DaemonHandshake, RuntimeStatus } from './daemon/types';
 import { GROOVY_SCHEME, GroovyScriptProvider } from './editors/groovyScriptProvider';
 import { JmxAgentViewProvider } from './editors/jmxAgentViewProvider';
 import { JmxFixer } from './editors/jmxFixer';
 import { buildMcpConfigs, registerMcpProvider } from './mcp/mcpProvider';
-import { bootstrapFeatherWandJar, bootstrapJMeter } from './runtime/bootstrapper';
+import { bootstrapFeatherWandJar, bootstrapJMeter, type ProgressCallback } from './runtime/bootstrapper';
 import { inspectRuntime, isOlderPlugin, RECOMMENDED_PLUGIN_VERSION } from './runtime/runtimeManager';
 import { normalizeJmxFilename, suggestDefaultJmxName } from './utils/newTestPlan';
 import { FeatherWandSidebarProvider } from './views/sidebarProvider';
+
+const STATUS_BAR_HINT = 'Open active .jmx in Feather Wand Agent View, or create a new JMeter Test Plan';
 
 const EMPTY_JMX_TEMPLATE = `<?xml version="1.0" encoding="UTF-8"?>
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
@@ -64,6 +73,7 @@ export function activate(context: vscode.ExtensionContext) {
   const daemonProcess = new DaemonProcess();
   let daemonClient: DaemonClient | undefined;
   let daemonStartPromise: Promise<DaemonClient> | undefined;
+  let startGeneration = 0;
   let editorProvider: JmxAgentViewProvider | undefined;
   let isUpdateOffered = false;
 
@@ -71,7 +81,7 @@ export function activate(context: vscode.ExtensionContext) {
   const sidebarView = vscode.window.createTreeView('featherWand.sidebar', { treeDataProvider: sidebar });
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   statusBarItem.text = 'Feather Wand';
-  statusBarItem.tooltip = 'Open active .jmx in Feather Wand Agent View, or create a new JMeter Test Plan';
+  statusBarItem.tooltip = STATUS_BAR_HINT;
   statusBarItem.command = 'featherWand.openOrNewTestPlan';
   statusBarItem.show();
   context.subscriptions.push(output, sidebarView, statusBarItem);
@@ -91,44 +101,97 @@ export function activate(context: vscode.ExtensionContext) {
     return status;
   };
 
-  const bootstrapAll = async (onProgress?: (msg: string, pct?: number) => void): Promise<RuntimeStatus> => {
+  const setDaemonState = (state: DaemonState) => {
+    editorProvider?.setDaemonState(state);
+    const text = daemonStatusText(state);
+    const needsAttention = ['needsRuntime', 'failed', 'stopped'].includes(state.phase);
+    const isWorking = ['checking', 'setup', 'starting'].includes(state.phase);
+    const icon = needsAttention ? '$(error) ' : isWorking ? '$(loading~spin) ' : state.phase === 'ready' ? '$(pass-filled) ' : '';
+    statusBarItem.text = `${icon}Feather Wand${needsAttention || isWorking ? `: ${text}` : ''}`;
+    statusBarItem.backgroundColor = needsAttention ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
+    statusBarItem.tooltip = [text && `${text}.`, STATUS_BAR_HINT].filter(Boolean).join(' ');
+  };
+
+  let setupPromise: Promise<RuntimeStatus> | undefined;
+  let setupController: AbortController | undefined;
+  let isSetupDeclined = false;
+
+  /** Downloads whatever is missing. A cancelled setup resolves to a runtime that is not ready. */
+  const bootstrapAll = (): Promise<RuntimeStatus> => {
+    setupPromise ??= runSetup().finally(() => {
+      setupPromise = undefined;
+      setupController = undefined;
+    });
+    return setupPromise;
+  };
+
+  const runSetup = async (): Promise<RuntimeStatus> => {
     const cfg = vscode.workspace.getConfiguration('featherWand');
     const releaseRepo = getGlobalString(cfg, 'releaseRepo', 'QAInsights/jmeter-ai') || 'QAInsights/jmeter-ai';
-    const status = await getRuntimeStatus();
+    const controller = new AbortController();
+    setupController = controller;
+    const runtime = await getRuntimeStatus();
+    let setup: SetupProgress | undefined;
 
-    await vscode.window.withProgress(
-      {
-        location: vscode.ProgressLocation.Notification,
-        title: 'Feather Wand: Bootstrapping JMeter runtime',
-        cancellable: true,
-      },
-      async (progress, token) => {
-        const controller = new AbortController();
-        token.onCancellationRequested(() => controller.abort());
-        let lastPct = 0;
-        const report = (message: string, pct?: number) => {
-          const increment = pct !== undefined ? Math.max(0, pct - lastPct) : 0;
-          if (pct !== undefined) {
-            lastPct = Math.max(lastPct, pct);
-          }
-          progress.report({ message, increment });
-          onProgress?.(message, pct);
-          output.appendLine(`[bootstrap] ${message}`);
-        };
-        if (!status.jmeterHome) {
-          await bootstrapJMeter(report, controller.signal);
+    const download = async (onReport?: (message: string, percent?: number) => void) => {
+      const report: ProgressCallback = (message, percent, step) => {
+        if (step) {
+          setup = step;
+          setDaemonState({ phase: 'setup', runtime, setup });
         }
-        if (!status.daemonJar) {
-          await bootstrapFeatherWandJar(releaseRepo, report, controller.signal);
-        }
-      },
-    );
-    return getRuntimeStatus();
+        if (!step?.totalBytes) output.appendLine(`[bootstrap] ${message}`);
+        onReport?.(message, percent);
+      };
+      if (!runtime.jmeterHome) {
+        await bootstrapJMeter(report, controller.signal);
+      }
+      controller.signal.throwIfAborted();
+      if (!runtime.daemonJar) {
+        await bootstrapFeatherWandJar(releaseRepo, report, controller.signal);
+      }
+      controller.signal.throwIfAborted();
+    };
+
+    setDaemonState({ phase: 'setup', runtime });
+    try {
+      if (editorProvider?.hasVisiblePanel) {
+        await download();
+      } else {
+        await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: 'Feather Wand: Setting up JMeter', cancellable: true },
+          (progress, token) => {
+            token.onCancellationRequested(() => controller.abort());
+            return download((message) => progress.report({ message }));
+          },
+        );
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        const detail = err instanceof Error ? err.message : String(err);
+        output.appendLine(`[bootstrap] failed: ${detail}`);
+        setDaemonState({
+          phase: 'failed',
+          runtime,
+          failure: describeSetupFailure(detail, setup?.step ?? (runtime.jmeterHome ? 'plugin' : 'jmeter')),
+        });
+        throw err;
+      }
+      output.appendLine('[bootstrap] cancelled');
+      isSetupDeclined = true;
+    }
+    const updated = await getRuntimeStatus();
+    setDaemonState({ phase: updated.ready ? 'idle' : 'needsRuntime', runtime: updated });
+    return updated;
   };
 
   const resetDaemonAndReconnect = async (): Promise<RuntimeStatus> => {
-    await daemonProcess.stop();
+    startGeneration += 1;
+    setupController?.abort();
+    // Cleared first, so panels do not report the closing event stream as an error.
     daemonClient = undefined;
+    setDaemonState({ phase: 'idle' });
+    await daemonProcess.stop();
+    await daemonStartPromise?.catch(() => undefined);
     const status = await getRuntimeStatus();
     if (editorProvider) {
       await editorProvider.reconnectAll();
@@ -210,6 +273,26 @@ export function activate(context: vscode.ExtensionContext) {
     return getRuntimeStatus();
   };
 
+  const selectJava = async (): Promise<RuntimeStatus> => {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: true,
+      canSelectFolders: process.platform === 'darwin',
+      canSelectMany: false,
+      openLabel: 'Select java',
+      title: 'Select the java program in a Java 17 or newer bin folder',
+    });
+    if (picked && picked[0]) {
+      const macHome = path.join(picked[0].fsPath, 'Contents', 'Home');
+      await vscode.workspace.getConfiguration('featherWand').update(
+        'javaPath',
+        fs.existsSync(macHome) ? macHome : picked[0].fsPath,
+        vscode.ConfigurationTarget.Global,
+      );
+      return resetDaemonAndReconnect();
+    }
+    return getRuntimeStatus();
+  };
+
   const selectDaemonJar = async (): Promise<RuntimeStatus> => {
     const picked = await vscode.window.showOpenDialog({
       canSelectFiles: true,
@@ -238,37 +321,69 @@ export function activate(context: vscode.ExtensionContext) {
     if (daemonStartPromise) {
       return daemonStartPromise;
     }
+    const generation = ++startGeneration;
+    // A start replaced by a restart must not overwrite the state of the new one.
+    const report = (state: DaemonState) => {
+      if (generation === startGeneration) setDaemonState(state);
+    };
     daemonStartPromise = (async () => {
+      let startedAt = Date.now();
+      report({ phase: 'checking', elapsedMs: 0 });
       let runtime = await getRuntimeStatus();
-      if (!runtime.ready) {
+      if (!runtime.ready && !isSetupDeclined) {
         const auto = vscode.workspace.getConfiguration('featherWand').get<boolean>('autoBootstrap', false);
         if (auto && runtime.javaVersion !== null && runtime.javaVersion >= 17) {
           runtime = await bootstrapAll();
+          startedAt = Date.now();
         }
       }
       if (!runtime.ready) {
+        report({ phase: 'needsRuntime', runtime });
         throw new Error(runtime.issues.join(' '));
       }
-      const handshake = await daemonProcess.start({
-        runtime,
-        initialPlan: planPath,
-        onLog: (line) => output.appendLine(line),
-        onExit: (code, signal) => {
-          output.appendLine(`[daemon] exited (code=${code}, signal=${signal})`);
-          daemonClient = undefined;
-          sidebar.update(runtime, null);
-          mcpProvider.notifyChanged();
-        },
-      });
-      daemonClient = new DaemonClient(handshake);
+      if (generation !== startGeneration) {
+        throw new Error('JMeter was restarted.');
+      }
+      report({ phase: 'starting', runtime, elapsedMs: Date.now() - startedAt });
+      let handshake: DaemonHandshake;
+      try {
+        handshake = await daemonProcess.start({
+          runtime,
+          initialPlan: planPath,
+          onLog: (line) => output.appendLine(line),
+          onExit: (code, signal, isCrash) => {
+            output.appendLine(`[daemon] exited (code=${code}, signal=${signal})`);
+            if (generation !== startGeneration) return;
+            daemonClient = undefined;
+            sidebar.update(runtime, null);
+            mcpProvider.notifyChanged();
+            if (isCrash) report({ phase: 'stopped', runtime });
+          },
+        });
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        report({
+          phase: 'failed',
+          runtime,
+          elapsedMs: Date.now() - startedAt,
+          failure: describeStartFailure(detail, runtime),
+        });
+        throw err;
+      }
+      if (generation !== startGeneration) {
+        throw new Error('JMeter was restarted.');
+      }
+      const client = new DaemonClient(handshake);
+      daemonClient = client;
       sidebar.update(runtime, handshake.mcpUrl);
       mcpProvider.notifyChanged();
       output.appendLine(`[daemon] ready at ${handshake.url} (MCP: ${handshake.mcpUrl})`);
+      report({ phase: 'ready', runtime, elapsedMs: Date.now() - startedAt });
       if (!isUpdateOffered && isOlderPlugin(handshake.version, RECOMMENDED_PLUGIN_VERSION)) {
         isUpdateOffered = true;
         void offerPluginUpdate(handshake.version);
       }
-      return daemonClient;
+      return client;
     })().finally(() => {
       daemonStartPromise = undefined;
     });
@@ -332,7 +447,14 @@ export function activate(context: vscode.ExtensionContext) {
     getRuntimeStatus,
     ensureDaemon,
     getDaemonClient: () => daemonClient,
-    bootstrapAll,
+    setUpRuntime: async () => {
+      isSetupDeclined = false;
+      return bootstrapAll();
+    },
+    cancelSetup: () => setupController?.abort(),
+    restartDaemon: resetDaemonAndReconnect,
+    showLog: () => output.show(true),
+    selectJava,
     selectJMeterHome,
     selectDaemonJar,
     copyMcpConfig,

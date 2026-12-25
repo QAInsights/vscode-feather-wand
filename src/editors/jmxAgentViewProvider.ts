@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { DaemonState } from '../daemon/daemonState';
 import type { DaemonClient } from '../daemon/daemonClient';
 import type { LoadedSession, PlanSnapshot, RuntimeStatus, SessionsResponse } from '../daemon/types';
 import { GroovyScriptProvider } from './groovyScriptProvider';
@@ -14,7 +15,11 @@ export interface AgentViewHostHooks {
   getRuntimeStatus: () => Promise<RuntimeStatus>;
   ensureDaemon: (planPath?: string) => Promise<DaemonClient>;
   getDaemonClient: () => DaemonClient | undefined;
-  bootstrapAll: (onProgress: (msg: string, pct?: number) => void) => Promise<RuntimeStatus>;
+  setUpRuntime: () => Promise<RuntimeStatus>;
+  cancelSetup: () => void;
+  restartDaemon: () => Promise<RuntimeStatus>;
+  showLog: () => void;
+  selectJava: () => Promise<RuntimeStatus>;
   selectJMeterHome: () => Promise<RuntimeStatus>;
   selectDaemonJar: () => Promise<RuntimeStatus>;
   copyMcpConfig: () => Promise<void>;
@@ -70,6 +75,10 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
 
   private readonly activePanels = new Set<vscode.WebviewPanel>();
   private readonly reconnectCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
+  /** Connects panels that are open but not connected, without disturbing the others. */
+  private readonly connectIfNeededCallbacks = new Map<vscode.WebviewPanel, () => Promise<void>>();
+  private daemonState: DaemonState = { phase: 'idle' };
+  private connectQueue: Promise<void> = Promise.resolve();
   /** Peek state per plan, kept for this VS Code session only. */
   private readonly peekStates = new Map<string, unknown>();
   private problemSource: JmxProblemSource | undefined;
@@ -120,14 +129,47 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     }
   }
 
-  /** Reconnects all open Agent View panels after a daemon restart or runtime change. */
-  async reconnectAll(): Promise<void> {
+  get hasVisiblePanel(): boolean {
+    return Array.from(this.activePanels).some((panel) => panel.visible);
+  }
+
+  setDaemonState(state: DaemonState) {
+    this.daemonState = state;
+    this.broadcast({ type: 'daemonState', state });
+    if (state.phase === 'stopped') this.forgetRunningWork();
+    if (state.phase !== 'ready') {
+      for (const planPanel of this.planPanels.values()) planPanel.ready = false;
+    }
+    if (state.phase === 'ready') {
+      void this.connectInTurn(this.connectIfNeededCallbacks);
+    }
+  }
+
+  /**
+   * The daemon holds one plan at a time, so panels that load together would show each other's plan.
+   * The active panel goes last and leaves its plan loaded.
+   */
+  private connectInTurn(callbacks: Map<vscode.WebviewPanel, () => Promise<void>>): Promise<void> {
+    const panels = [...callbacks.keys()].sort((a, b) => Number(a.active) - Number(b.active));
+    for (const panel of panels) {
+      this.connectQueue = this.connectQueue.then(() => callbacks.get(panel)?.()).catch(() => undefined);
+    }
+    return this.connectQueue;
+  }
+
+  private forgetRunningWork() {
     this.inFlightTurn = null;
     this.lastCorrelationScanPanelId = null;
     this.lastCorrelationScanId = null;
     this.activeRecordingPanelId = null;
     this.lastRecordedPanelId = null;
-    await Promise.allSettled(Array.from(this.reconnectCallbacks.values(), (fn) => fn()));
+  }
+
+  /** Reconnects all open Agent View panels after a daemon restart or runtime change. */
+  async reconnectAll(): Promise<void> {
+    this.forgetRunningWork();
+    this.broadcast({ type: 'connection', step: 'daemon' });
+    await this.connectInTurn(this.reconnectCallbacks);
   }
 
   async resolveCustomTextEditor(
@@ -153,6 +195,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     let applyingFromDaemon = false;
     let unsubscribeSse: (() => void) | null = null;
     let connectGeneration = 0;
+    let isConnecting = false;
+    let isWebviewReady = false;
     let firstSuccessfulConnect = false;
     let client: DaemonClient | undefined;
     let panelSessionId: string | null = null;
@@ -239,46 +283,26 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       unsubscribeSse?.();
       unsubscribeSse = null;
       client = undefined;
+      planPanel.ready = false;
+      isConnecting = true;
       reloadTracker.reset();
+      post({ type: 'connection', step: 'daemon' });
 
-      let runtime = await this.hooks.getRuntimeStatus();
-      if (gen !== connectGeneration) {
-        return;
-      }
-      post({ type: 'runtimeStatus', runtime });
-      if (!runtime.ready) {
-        const autoBootstrap = vscode.workspace
-          .getConfiguration('featherWand')
-          .get<boolean>('autoBootstrap', false);
-        if (autoBootstrap && runtime.javaVersion !== null && runtime.javaVersion >= 17) {
-          post({ type: 'status', message: 'Auto-bootstrapping Apache JMeter & Feather Wand runtime...' });
-          try {
-            runtime = await this.hooks.bootstrapAll((message, percent) => {
-              post({ type: 'bootstrapProgress', message, percent });
-            });
-            if (gen !== connectGeneration) {
-              return;
-            }
-            post({ type: 'runtimeStatus', runtime });
-          } catch (err) {
-            post({ type: 'daemonError', error: err instanceof Error ? err.message : String(err) });
-            post({ type: 'openRuntimeSetup', runtime });
-            return;
-          }
-        }
-      }
-      if (!runtime.ready) {
-        post({ type: 'openRuntimeSetup', runtime });
+      let connectedClient: DaemonClient;
+      try {
+        connectedClient = await this.hooks.ensureDaemon(
+          findJmxProblems(document.getText()).length === 0 ? document.uri.fsPath : undefined,
+        );
+      } catch {
+        // The daemon state already tells every panel what went wrong.
+        if (gen === connectGeneration) isConnecting = false;
         return;
       }
       try {
-        post({ type: 'status', message: 'Starting Feather Wand headless daemon...' });
-        const connectedClient = await this.hooks.ensureDaemon(
-          findJmxProblems(document.getText()).length === 0 ? document.uri.fsPath : undefined,
-        );
         if (gen !== connectGeneration) {
           return;
         }
+        post({ type: 'connection', step: 'plan' });
         const plan = await loadDocumentIntoDaemon(connectedClient).catch((err: unknown) => {
           // Keep the chat usable for Fix with AI; the plan loads once its text is repaired.
           if (findJmxProblems(document.getText()).length === 0) throw err;
@@ -289,7 +313,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         }
         client = connectedClient;
 
-        const [models, sessions, providers, quickReplies, prompts, health, daemonSettings] = await Promise.all([
+        post({ type: 'connection', step: 'data' });
+        const [runtime, models, sessions, providers, quickReplies, prompts, health, daemonSettings] = await Promise.all([
+          this.hooks.getRuntimeStatus(),
           connectedClient.listModels(false),
           connectedClient.listSessions(),
           connectedClient.listProviders(),
@@ -378,6 +404,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         if (resetSessions) {
           post({ type: 'sessionReset', sessions: resetSessions });
         }
+        post({ type: 'connection', step: 'connected' });
 
         unsubscribeSse = connectedClient.subscribeEvents(
           async (event) => {
@@ -386,7 +413,8 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             }
             if (event.type === 'plan_changed') {
               const eventPlanPath = typeof event.data.planPath === 'string' ? event.data.planPath : null;
-              if (eventPlanPath && !isSamePlan(eventPlanPath)) {
+              // An unsaved plan has no path. It stands in for a broken file, which only its own panel should show.
+              if (eventPlanPath ? !isSamePlan(eventPlanPath) : !webviewPanel.active) {
                 return;
               }
               post({ type: 'sse', eventType: event.type, data: event.data });
@@ -455,20 +483,28 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             }
           },
           (err) => {
-            if (client === connectedClient) {
+            // A stopped daemon has its own message.
+            if (client === connectedClient && this.hooks.getDaemonClient() === connectedClient) {
               post({ type: 'daemonError', error: err.message });
             }
           },
         );
       } catch (err) {
-        if (gen === connectGeneration) {
-          client = undefined;
+        if (gen !== connectGeneration || this.daemonState.phase !== 'ready') {
+          return;
         }
-        post({ type: 'daemonError', error: err instanceof Error ? err.message : String(err) });
+        client = undefined;
+        post({ type: 'connection', step: 'failed', error: err instanceof Error ? err.message : String(err) });
+      } finally {
+        if (gen === connectGeneration) isConnecting = false;
       }
     };
 
+    /** After a crash or a failed start, only an explicit retry starts JMeter again. */
+    const needsExplicitStart = () => ['failed', 'stopped', 'needsRuntime'].includes(this.daemonState.phase);
+
     const ensureConnectedClient = async (): Promise<DaemonClient | undefined> => {
+      if (needsExplicitStart()) return undefined;
       const currentGlobal = this.hooks.getDaemonClient();
       if (!client || (currentGlobal && client !== currentGlobal) || !currentGlobal) {
         await connectAndLoad();
@@ -476,7 +512,14 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       return client;
     };
 
-    this.reconnectCallbacks.set(webviewPanel, connectAndLoad);
+    this.reconnectCallbacks.set(webviewPanel, async () => {
+      // JMeter may have stopped again while an earlier panel was reconnecting.
+      if (!needsExplicitStart()) await connectAndLoad();
+    });
+    this.connectIfNeededCallbacks.set(webviewPanel, async () => {
+      if (this.daemonState.phase !== 'ready') return;
+      if (isWebviewReady && !isConnecting && (!client || client !== this.hooks.getDaemonClient())) await connectAndLoad();
+    });
 
     const postProblems = () => post({ type: 'jmxProblems', problems: this.problemSource?.problemsFor(document) ?? [] });
     const problemListener = this.problemSource?.onDidChangeProblems((changed) => {
@@ -549,6 +592,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
       }
       const currentGlobal = this.hooks.getDaemonClient();
       if (!client || client !== currentGlobal) {
+        if (!isWebviewReady || isConnecting || needsExplicitStart()) return;
         await connectAndLoad();
         return;
       }
@@ -562,7 +606,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         await ensureDocumentActiveOnDaemon(client);
         await ensureSessionActiveOnDaemon(client);
       } catch {
-        await connectAndLoad();
+        if (!needsExplicitStart()) await connectAndLoad();
       }
     });
 
@@ -575,9 +619,12 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
               composerHeight:
                 this.context.globalState.get<number | null>(COMPOSER_HEIGHT_STATE_KEY) ?? null,
               peek: this.peekStates.get(document.uri.toString()) ?? null,
+              fileName: path.basename(document.uri.path),
             });
+            post({ type: 'daemonState', state: this.daemonState });
             postProblems();
-            await connectAndLoad();
+            isWebviewReady = true;
+            if (!needsExplicitStart()) await connectAndLoad();
             break;
           case 'fixProblem':
             await vscode.commands.executeCommand('featherWand.fixWithAi', document.uri, Number(msg.start));
@@ -657,15 +704,24 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
             await this.hooks.copyMcpConfig();
             break;
           case 'runtimeBootstrap': {
-            const updated = await this.hooks.bootstrapAll((message, percent) => {
-              post({ type: 'bootstrapProgress', message, percent });
-            });
-            post({ type: 'runtimeStatus', runtime: updated });
-            if (updated.ready) {
-              await connectAndLoad();
+            const updated = await this.hooks.setUpRuntime().catch(() => null);
+            if (updated?.ready) {
+              await this.reconnectAll();
             }
             break;
           }
+          case 'cancelSetup':
+            this.hooks.cancelSetup();
+            break;
+          case 'restartDaemon':
+            await this.hooks.restartDaemon();
+            break;
+          case 'showLog':
+            this.hooks.showLog();
+            break;
+          case 'runtimeSelectJava':
+            post({ type: 'runtimeStatus', runtime: await this.hooks.selectJava() });
+            break;
           case 'runtimeSelectJMeterHome': {
             const updated = await this.hooks.selectJMeterHome();
             post({ type: 'runtimeStatus', runtime: updated });
@@ -1268,6 +1324,7 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
         this.queuedFixes.delete(planKey);
       }
       this.reconnectCallbacks.delete(webviewPanel);
+      this.connectIfNeededCallbacks.delete(webviewPanel);
       if (this.inFlightTurn?.panelId === panelId) {
         this.inFlightTurn = null;
       }

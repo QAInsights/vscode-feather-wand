@@ -1,20 +1,14 @@
 import React from 'react';
-import type { RuntimeStatus } from '../../daemon/types';
-import {
-  AlertTriangleIcon,
-  DownloadIcon,
-  FeatherWandIcon,
-  FolderIcon,
-} from './Icons';
+import type { StartupAction, StartupView } from '../lib/startupView';
+import { FeatherWandIcon } from './Icons';
+import { StartupSteps } from './StartupSteps';
 
 interface WelcomeViewProps {
-  runtime: RuntimeStatus | null;
-  modelDisplayName: string;
-  bootstrapping: boolean;
+  /** Replaces the starter prompts until JMeter is ready. */
+  startup: StartupView | null;
+  elapsedMs: number;
   onStarter: (prompt: string) => void;
-  onBootstrap: () => void;
-  onSelectJMeterHome: () => void;
-  onOpenRuntime: () => void;
+  onStartupAction: (action: StartupAction) => void;
 }
 
 const STARTERS = [
@@ -36,14 +30,7 @@ const STARTERS = [
   },
 ];
 
-export const WelcomeView: React.FC<WelcomeViewProps> = ({
-  runtime,
-  bootstrapping,
-  onStarter,
-  onBootstrap,
-  onSelectJMeterHome,
-  onOpenRuntime,
-}) => {
+export const WelcomeView: React.FC<WelcomeViewProps> = ({ startup, elapsedMs, onStarter, onStartupAction }) => {
   return (
     <div className="fw-welcome">
       <div className="fw-welcome-head">
@@ -52,50 +39,25 @@ export const WelcomeView: React.FC<WelcomeViewProps> = ({
         </div>
         <h1>Feather Wand</h1>
       </div>
-      <p>Describe the test plan you want to build, inspect, or run.</p>
-
-      {runtime && !runtime.ready && (
-        <div className="fw-setup-card" role="region" aria-label="JMeter runtime setup required">
-          <div className="fw-card-title">
-            <AlertTriangleIcon size={14} />
-            <span>JMeter runtime setup required</span>
+      {startup ? (
+        <StartupSteps view={startup} elapsedMs={elapsedMs} onAction={onStartupAction} />
+      ) : (
+        <>
+          <p>Describe the test plan you want to build, inspect, or run.</p>
+          <div className="fw-starter-list">
+            {STARTERS.map((starter) => (
+              <button
+                key={starter.title}
+                type="button"
+                className="fw-starter-row"
+                onClick={() => onStarter(starter.prompt)}
+              >
+                <span className="fw-starter-title">{starter.title}</span>
+              </button>
+            ))}
           </div>
-          <div className="fw-small">
-            {runtime.issues.join(' ')}
-          </div>
-          <div className="fw-setup-card-actions">
-            <button
-              type="button"
-              className="fw-btn fw-btn-primary"
-              disabled={bootstrapping}
-              onClick={onBootstrap}
-            >
-              <DownloadIcon size={13} />
-              <span>{bootstrapping ? 'Installing...' : 'Install JMeter 5.6.3'}</span>
-            </button>
-            <button type="button" className="fw-btn" onClick={onSelectJMeterHome}>
-              <FolderIcon size={13} />
-              <span>Select JMETER_HOME</span>
-            </button>
-            <button type="button" className="fw-btn fw-btn-ghost" onClick={onOpenRuntime}>
-              Details
-            </button>
-          </div>
-        </div>
+        </>
       )}
-
-      <div className="fw-starter-list">
-        {STARTERS.map((starter) => (
-          <button
-            key={starter.title}
-            type="button"
-            className="fw-starter-row"
-            onClick={() => onStarter(starter.prompt)}
-          >
-            <span className="fw-starter-title">{starter.title}</span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 };

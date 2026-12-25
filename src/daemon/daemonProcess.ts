@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
+import { DAEMON_START_TIMEOUT_MS } from './daemonState';
 import type { DaemonHandshake, RuntimeStatus } from './types';
 
 export interface DaemonProcessOptions {
@@ -8,10 +9,9 @@ export interface DaemonProcessOptions {
   initialPlan?: string;
   handshakeTimeoutMs?: number;
   onLog?: (line: string) => void;
-  onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
+  /** `isCrash` is true when a running daemon exits without `stop()` being called. */
+  onExit?: (code: number | null, signal: NodeJS.Signals | null, isCrash: boolean) => void;
 }
-
-const DEFAULT_HANDSHAKE_TIMEOUT_MS = 90_000;
 
 /**
  * Spawns and supervises the headless Feather Wand JVM daemon process.
@@ -57,7 +57,7 @@ export class DaemonProcess {
       args.push('--plan', options.initialPlan);
     }
 
-    const timeoutMs = options.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS;
+    const timeoutMs = options.handshakeTimeoutMs ?? DAEMON_START_TIMEOUT_MS;
     options.onLog?.(`Starting daemon: ${javaPath} ${args.join(' ')}`);
     const proc = spawn(javaPath, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -125,14 +125,19 @@ export class DaemonProcess {
         if (!settled) {
           settled = true;
           clearTimeout(timer);
+          if (this.proc === proc) this.proc = null;
           reject(err);
         }
       });
 
       proc.on('exit', (code, signal) => {
-        options.onExit?.(code, signal);
-        this.proc = null;
-        this.handshakeInfo = null;
+        const isCurrent = this.proc === proc;
+        const isCrash = isCurrent && this.handshakeInfo !== null;
+        if (isCurrent) {
+          this.proc = null;
+          this.handshakeInfo = null;
+        }
+        options.onExit?.(code, signal, isCrash);
         if (!settled) {
           settled = true;
           clearTimeout(timer);

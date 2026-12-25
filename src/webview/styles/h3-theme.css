@@ -898,22 +898,219 @@ textarea.fw-input {
   white-space: nowrap;
 }
 
-.fw-setup-card {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: var(--fw-radius-md);
-  border: 1px solid color-mix(in srgb, var(--fw-warn) 42%, transparent);
-  background: var(--fw-warn-soft);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* JMeter startup */
+.fw-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.fw-setup-card-actions {
+.fw-spinner {
+  display: block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--fw-link);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: fw-spin 900ms linear infinite;
+}
+
+@keyframes fw-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.fw-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fw-success-fg);
+  forced-color-adjust: none;
+}
+
+.fw-jmeter-status {
+  color: var(--fw-fg-muted);
+  white-space: nowrap;
+}
+
+.fw-jmeter-status[data-kind='attention'] {
+  color: var(--fw-danger-fg);
+}
+
+.fw-jmeter-status[data-kind='attention'] .fw-status-dot {
+  border-radius: 1px;
+  background: var(--fw-danger-fg);
+  transform: rotate(45deg);
+}
+
+.fw-jmeter-status .fw-spinner {
+  width: 10px;
+  height: 10px;
+}
+
+.fw-jmeter-status-popover {
+  display: grid;
+  gap: 8px;
+  width: 260px;
+  padding: 12px;
+  font-size: var(--fw-text-sm);
+}
+
+.fw-jmeter-status-popover dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  margin: 0;
+}
+
+.fw-jmeter-status-popover dt {
+  color: var(--fw-fg-muted);
+}
+
+.fw-jmeter-status-popover dd {
+  margin: 0;
+}
+
+.fw-startup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.fw-startup-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fw-startup h2 {
+  margin: 0;
+  font-size: var(--fw-text-base, 13px);
+  font-weight: 600;
+}
+
+.fw-startup-time {
+  color: var(--fw-fg-muted);
+  font-family: var(--fw-mono);
+  font-size: var(--fw-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.fw-steps {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--fw-border);
+  list-style: none;
+}
+
+.fw-steps li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  min-height: 33px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--fw-border);
+  font-size: var(--fw-text-sm);
+}
+
+.fw-step-icon {
+  display: grid;
+  place-items: center;
+}
+
+.fw-step-label {
+  font-weight: 500;
+}
+
+.fw-steps li[data-status='todo'] .fw-step-label,
+.fw-step-note,
+.fw-step-detail {
+  color: var(--fw-fg-muted);
+}
+
+.fw-step-note {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.fw-step-detail {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
+.fw-step-waiting {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--fw-fg-muted);
+  border-radius: 50%;
+}
+
+.fw-steps li[data-status='done'] .fw-step-icon {
+  color: var(--fw-success-fg);
+}
+
+.fw-steps li[data-status='failed'] .fw-step-icon,
+.fw-steps li[data-status='failed'] .fw-step-note {
+  color: var(--fw-danger-fg);
+}
+
+.fw-steps progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 3px 0;
+  overflow: clip;
+  border: 0 solid;
+  border-radius: 2px;
+  background: var(--fw-border-strong);
+}
+
+.fw-steps progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.fw-steps progress::-webkit-progress-value {
+  background: var(--fw-link);
+  transition: inline-size 150ms;
+}
+
+.fw-startup-error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--fw-border);
+  border-radius: var(--fw-radius-sm);
+  background: var(--fw-code-bg);
+  font-family: var(--fw-mono);
+  font-size: var(--fw-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.fw-startup-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+@media (max-width: 520px) {
+  .fw-steps li {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+
+  .fw-step-note {
+    grid-column: 2;
+    text-align: left;
+  }
 }
 
 /* Messages — native VS Code Chat full-width prompt blocks */
