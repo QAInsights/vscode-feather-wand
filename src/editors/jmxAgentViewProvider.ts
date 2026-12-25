@@ -136,6 +136,9 @@ export class JmxAgentViewProvider implements vscode.CustomTextEditorProvider {
     this.daemonState = state;
     this.broadcast({ type: 'daemonState', state });
     if (state.phase === 'stopped') this.forgetRunningWork();
+    if (state.phase !== 'ready') {
+      for (const planPanel of this.planPanels.values()) planPanel.ready = false;
+    }
     if (state.phase === 'ready') {
       for (const connect of this.connectIfNeededCallbacks.values()) void connect();
     }
