@@ -6,12 +6,6 @@ export function hashJmx(content: string): string {
   return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
 }
 
-/** JMeter stops reading at the closing root tag, so it loads such text without an error and drops the rest. */
-export function hasContentAfterPlan(xml: string): boolean {
-  const end = /<\/jmeterTestPlan\s*>([\s\S]*)$/.exec(xml);
-  return end !== null && end[1].replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g, '').trim() !== '';
-}
-
 export function shouldSyncDocumentToDaemon(
   documentText: string,
   lastSyncedHash: string | null,

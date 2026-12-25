@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { locateElement } from '../src/editors/jmxLocator';
+import { hasBalancedTags, locateElement } from '../src/editors/jmxLocator';
 
 const xml = `<?xml version="1.0"?>
 <jmeterTestPlan version="1.2">
@@ -39,5 +39,24 @@ describe('locateElement', () => {
     expect(at([0, 1], 'Renamed')).toBeUndefined();
     expect(at([0, 5], 'Vars')).toBeUndefined();
     expect(at([], 'Plan')).toBeUndefined();
+  });
+});
+
+describe('hasBalancedTags', () => {
+  it('accepts a complete plan', () => {
+    expect(hasBalancedTags(xml)).toBe(true);
+    expect(hasBalancedTags(`${xml}\n<!-- note -->\n`)).toBe(true);
+  });
+
+  it.each([
+    ['a tag after the root', `${xml}\n<broken>`],
+    ['text after the root', `${xml} text`],
+    ['a tag left open before the root closes', xml.replace('</jmeterTestPlan>', '<unclosed></jmeterTestPlan>')],
+    ['a missing closing tag', xml.replace('</ThreadGroup>', '')],
+    ['a half-typed tag', xml.replace('<hashTree/>', '<hashTree <x/>')],
+    ['a stray angle bracket', xml.replace('</stringProp>', '<</stringProp>')],
+    ['no root', ''],
+  ])('rejects %s', (_case, text) => {
+    expect(hasBalancedTags(text)).toBe(false);
   });
 });

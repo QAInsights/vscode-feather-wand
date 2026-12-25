@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSseBlock } from '../src/daemon/daemonClient';
-import { DocumentReloadTracker, hasContentAfterPlan, hashJmx, shouldSyncDocumentToDaemon } from '../src/editors/jmxSync';
+import { DocumentReloadTracker, hashJmx, shouldSyncDocumentToDaemon } from '../src/editors/jmxSync';
 
 describe('jmxSync', () => {
   it('normalizes CRLF and LF line endings when hashing', () => {
@@ -51,12 +51,5 @@ describe('DocumentReloadTracker', () => {
 
     expect(await sseCheck).toBe(true);
     expect(await tracker.isDocumentOriginated(8)).toBe(false);
-  });
-});
-
-describe('hasContentAfterPlan', () => {
-  it('flags markup or text after the closing root tag, but not whitespace or comments', () => {
-    expect(hasContentAfterPlan('<jmeterTestPlan></jmeterTestPlan>\n<!-- note -->\n')).toBe(false);
-    expect(hasContentAfterPlan('<jmeterTestPlan></jmeterTestPlan>\n<broken>')).toBe(true);
   });
 });

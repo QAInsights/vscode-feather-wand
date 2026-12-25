@@ -6,6 +6,8 @@ export interface JmxRange {
 const MARKUP =
   /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<(\/?)([\w.:-]+)((?:"[^"]*"|'[^']*'|[^"'>])*)>/g;
 
+const ATTRIBUTES = /^(?:\s+[\w.:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*\/?$/;
+
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 function decodeXml(value: string): string {
@@ -47,4 +49,32 @@ export function locateElement(xml: string, path: number[], name: string): JmxRan
     if (!match[3].endsWith('/')) stack.push({ hashTree, path: childPath, count: 0 });
   }
   return undefined;
+}
+
+/**
+ * Whether every tag is complete, matched and inside one root element. JMeter loads some JMX that fails
+ * this without an error and drops the odd parts, so they would be lost when the plan is written back.
+ */
+export function hasBalancedTags(xml: string): boolean {
+  const open: string[] = [];
+  let rootClosed = false;
+  let end = 0;
+  const isText = (text: string) => !text.includes('<') && (open.length > 0 || text.replace(/^\uFEFF/, '').trim() === '');
+  for (const match of xml.matchAll(MARKUP)) {
+    if (!isText(xml.slice(end, match.index))) return false;
+    end = match.index + match[0].length;
+    const [markup, closing, tag, attributes] = match;
+    if (!tag) {
+      if (markup.startsWith('<![CDATA[') && open.length === 0) return false;
+      continue;
+    }
+    if (closing) {
+      if (attributes.trim() !== '' || open.pop() !== tag) return false;
+    } else {
+      if (rootClosed || !ATTRIBUTES.test(attributes)) return false;
+      if (!attributes.endsWith('/')) open.push(tag);
+    }
+    rootClosed = open.length === 0;
+  }
+  return rootClosed && isText(xml.slice(end));
 }
