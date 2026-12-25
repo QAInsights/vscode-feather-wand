@@ -56,6 +56,8 @@ export interface PeekLayout {
 
 interface PlanPeekPanelProps {
   plan: PlanSnapshot | null;
+  /** Shown until a plan has loaded. */
+  emptyText: string;
   selectedId: string | null;
   elementDetails: ElementDetails | null;
   searchResult: PlanSearchResult | null;
@@ -85,6 +87,7 @@ const Highlighted: React.FC<{ text: string; query: string }> = ({ text, query })
 
 export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
   plan,
+  emptyText,
   selectedId,
   elementDetails,
   searchResult,
@@ -576,7 +579,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
 
       {rows.length === 0 ? (
         <div className="fw-tree-scroll fw-peek-empty">
-          <span>{filtering && plan ? 'No matching elements' : 'No test plan loaded.'}</span>
+          <span>{filtering && plan ? 'No matching elements' : emptyText}</span>
           {filtering && plan && (
             <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={clearAll}>
               Clear search

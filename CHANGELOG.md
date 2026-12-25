@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **JMeter status:** an indicator in the Agent View and the status bar shows whether JMeter is ready, starting or needs attention, with its versions, a restart button and the log.
+- **Startup steps:** the Agent View shows each step while JMeter starts or downloads, and says what went wrong and what to do when a step fails.
+- **Early messages:** a message sent while JMeter is starting waits and is sent when JMeter is ready.
+- **Choose Java:** pick a Java installation from the Agent View when the one found is too old.
+
+### Changed
+
+- The starting message no longer appears when JMeter is already running.
+- If JMeter stops unexpectedly, it stays stopped until you restart it.
+
+### Fixed
+
+- A daemon that exited late could mark a newly started one as stopped.
+
 ## 0.2.0
 
 ### Added

@@ -22,6 +22,8 @@ import {
 interface ComposerProps {
   busy: boolean;
   runtimeReady: boolean;
+  /** Messages can be written now and are sent once JMeter is ready. */
+  canQueue: boolean;
   mode: ChatMode;
   reviewMode: ReviewMode;
   selectedModel: ModelInfo | null;
@@ -72,6 +74,7 @@ const mentionOptionId = (cmd: string) => `fw-at-item-${encodeURIComponent(cmd)}`
 export const Composer: React.FC<ComposerProps> = ({
   busy,
   runtimeReady,
+  canQueue,
   mode,
   reviewMode,
   selectedModel,
@@ -145,11 +148,11 @@ export const Composer: React.FC<ComposerProps> = ({
   }, []);
 
   useEffect(() => {
-    if (runtimeReady && !autoFocusedRef.current) {
+    if ((runtimeReady || canQueue) && !autoFocusedRef.current) {
       autoFocusedRef.current = true;
       textareaRef.current?.focus();
     }
-  }, [runtimeReady]);
+  }, [runtimeReady, canQueue]);
 
   React.useEffect(() => {
     if (externalDraft && externalDraft.text) {
@@ -284,7 +287,7 @@ export const Composer: React.FC<ComposerProps> = ({
   }, [restoreDraft]);
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = e.clipboardData?.items;
-    if (!items) return;
+    if (!items || !runtimeReady) return;
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       if (item.type.startsWith('image/')) {
@@ -354,7 +357,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
   const submit = () => {
     const trimmed = text.trim();
-    if (!trimmed || !runtimeReady) return;
+    if (!trimmed || !(runtimeReady || canQueue)) return;
     onSend(trimmed);
     setText('');
     setCaret(0);
@@ -534,7 +537,7 @@ export const Composer: React.FC<ComposerProps> = ({
 
         {queuedMessage && (
           <div className="fw-queued-message">
-            <span className="fw-small fw-muted">Sends after this reply</span>
+            <span className="fw-small fw-muted">{runtimeReady ? 'Sends after this reply' : 'Sends when ready'}</span>
             <span className="fw-queued-message-text" title={queuedMessage.text}>{queuedMessage.text}</span>
             <button type="button" className="fw-btn fw-btn-ghost fw-btn-sm" onClick={onEditQueued}>
               Edit
@@ -564,7 +567,6 @@ export const Composer: React.FC<ComposerProps> = ({
             onClick={trackCaret}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            disabled={!runtimeReady}
             aria-label="Message Feather Wand"
             aria-controls={mentionMenuOpen ? 'fw-at-popover' : undefined}
             aria-expanded={mentionMenuOpen}
@@ -572,9 +574,9 @@ export const Composer: React.FC<ComposerProps> = ({
               mentionMenuOpen && activeMention ? mentionOptionId(activeMention.cmd) : undefined
             }
             placeholder={
-              !runtimeReady
-                ? 'Set up JMeter to start'
-                : suggestion
+              !runtimeReady && !canQueue
+                ? 'Write a message. You can send it when JMeter is ready.'
+                : runtimeReady && suggestion
                   ? ''
                   : 'Ask Feather Wand. Type @ for commands.'
             }
@@ -669,7 +671,7 @@ export const Composer: React.FC<ComposerProps> = ({
                 type="button"
                 className="fw-btn fw-btn-primary fw-btn-sm"
                 aria-label={isNarrow ? 'Send message' : undefined}
-                disabled={!runtimeReady || !text.trim()}
+                disabled={!(runtimeReady || canQueue) || !text.trim()}
                 onClick={submit}
                 title="Send message"
               >
