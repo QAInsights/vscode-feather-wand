@@ -1007,9 +1007,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (status !== 'ready' || busy || !message) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
-    // Queued before models, mode and plan were known, so it is prepared again now.
-    sendMessage(message.text);
-  }, [status, busy, sendMessage]);
+    // Queued before the models and plan were known. The mode is the one shown when it was written.
+    sendPrepared(message.text, expandMessage(message.text), { ...message, model: selectedModelIdRef.current });
+  }, [status, busy, expandMessage, sendPrepared]);
 
   const handleRetry = (assistantIndex: number) => {
     for (let i = assistantIndex - 1; i >= 0; i--) {
