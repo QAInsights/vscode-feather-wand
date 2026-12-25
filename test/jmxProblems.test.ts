@@ -156,6 +156,11 @@ describe('fixLocally', () => {
     expect(trim(plan().replace('"Users"', '"A & B"'))).toBe(plan().replace('"Users"', '"A &amp; B"'));
   });
 
+  it('escapes every separator of a pasted URL', () => {
+    const path = (value: string) => plan('5', `      <stringProp name="HTTPSampler.path">${value}</stringProp>\n`);
+    expect(trim(path('/a?x=1&y=2&z=3&amp;w=4'))).toBe(path('/a?x=1&amp;y=2&amp;z=3&amp;w=4'));
+  });
+
   it('completes an entity that lost its semicolon', () => {
     const script = (value: string) => plan('5', `      <stringProp name="script">${value}</stringProp>\n`);
     expect(trim(script('a &amp&amp; b'))).toBe(script('a &amp;&amp; b'));
