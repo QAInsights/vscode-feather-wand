@@ -266,6 +266,7 @@ export const PlanPeekPanel: React.FC<PlanPeekPanelProps> = ({
     if (matches.length === 0) return;
     const current = matches.indexOf(selectedId ?? '');
     const next = current < 0 ? 0 : (current + delta + matches.length) % matches.length;
+    if (collapsedMatches.size > 0) setExpanded(ancestorsOf(index, matches[next]).map((node) => node.id), true);
     onSelectElement(matches[next]);
   };
   const goTo = (id: string) => {
