@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFix, describeProblem, excerptRange, findJmxProblems, maskSecrets, MAX_EXCERPT, removeTrailingText } from '../src/editors/jmxProblems';
+import { applyFix, describeProblem, excerptRange, findJmxProblems, maskSecrets, MAX_EXCERPT, fixLocally } from '../src/editors/jmxProblems';
 
 const plan = (threads = '5', extra = '') => `<?xml version="1.0"?>
 <jmeterTestPlan version="1.2">
@@ -137,17 +137,23 @@ describe('applyFix', () => {
   });
 });
 
-describe('removeTrailingText', () => {
-  const trim = (xml: string) => removeTrailingText(xml, findJmxProblems(xml)[0]);
+describe('fixLocally', () => {
+  const trim = (xml: string) => fixLocally(xml, findJmxProblems(xml)[0]);
 
   it('deletes leftovers after a complete plan', () => {
     expect(trim(`${plan()}<broken>`)).toBe(plan());
     expect(trim(`${plan()}\n stray text\n`)).toBe(plan());
   });
 
+  it('deletes a stray tag that is used nowhere else', () => {
+    expect(trim(plan('5', '      <unclosed>\n'))).toBe(plan());
+    expect(trim(plan().replace('<hashTree/>', '<hashTree/></oops>'))).toBe(plan());
+  });
+
   it('leaves other problems to the model', () => {
     expect(trim(plan('abc'))).toBeUndefined();
-    expect(trim(plan('5', '<unclosed>\n'))).toBeUndefined();
+    expect(trim(plan('5', '<stringProp name="x">\n'))).toBeUndefined();
+    expect(trim(plan('5', '<hashTree>\n'))).toBeUndefined();
     expect(trim(`${plan()}${plan()}`)).toBeUndefined();
   });
 });

@@ -135,13 +135,15 @@ export function maskSecrets(source: string): MaskedText {
   };
 }
 
+const withoutProblem = (xml: string, problem: JmxProblem) => xml.slice(0, problem.start) + xml.slice(problem.end);
+
 const elementNames = (xml: string) =>
   [...xml.matchAll(/\btestname\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((match) => match[1] ?? match[2]);
 
 /** Named elements that are in the plan before a fix but not after it, leaving out the broken tag itself. */
 function losesElements(xml: string, result: string, problem: JmxProblem): boolean {
   const left = elementNames(result);
-  return elementNames(xml.slice(0, problem.start) + xml.slice(problem.end)).some((name) => {
+  return elementNames(withoutProblem(xml, problem)).some((name) => {
     const at = left.indexOf(name);
     if (at >= 0) left.splice(at, 1);
     return at < 0;
@@ -153,9 +155,6 @@ export function applyFix(xml: string, range: JmxRange, fixed: string, problem: J
   const eol = xml.includes('\r\n') ? '\r\n' : '\n';
   const result = xml.slice(0, range.start) + fixed.replace(/\r?\n/g, eol) + xml.slice(range.end);
   if (result === xml) throw new UnusableFixError('The model did not change anything.');
-  if (losesElements(xml, result, problem)) {
-    throw new UnusableFixError('The suggested fix removed other elements from the plan, so it was discarded.');
-  }
   const before = findJmxProblems(xml);
   const after = findJmxProblems(result);
   const [syntax] = after.filter((item) => item.kind === 'syntax');
@@ -166,17 +165,30 @@ export function applyFix(xml: string, range: JmxRange, fixed: string, problem: J
   const isPlan = /<jmeterTestPlan[\s>]/.test(result) && /<\/jmeterTestPlan\s*>/.test(result);
   const solved = isPlan && (problem.kind === 'syntax' ? !syntax || syntax.start >= fixedEnd : !syntax && after.length < before.length && isValueFixed);
   if (!solved) {
-    throw new UnusableFixError('The suggested fix did not solve the problem, so it was discarded. Try again or use another model.');
+    const left = syntax ? ` After it: ${syntax.message}` : '';
+    throw new UnusableFixError(`The suggested fix did not solve the problem, so it was discarded.${left} Try again or use another model.`);
+  }
+  if (losesElements(xml, result, problem)) {
+    throw new UnusableFixError('The suggested fix removed other elements from the plan, so it was discarded.');
   }
   return result;
 }
 
-/** Leftovers after the end of a complete plan only need deleting. Returns undefined when a model is needed. */
-export function removeTrailingText(xml: string, problem: JmxProblem): string | undefined {
-  if (!problem.message.endsWith(OUTSIDE_PLAN)) return undefined;
+/** Fixes that need no model: leftovers after a complete plan, and a stray tag used nowhere else in the file. */
+export function fixLocally(xml: string, problem: JmxProblem): string | undefined {
+  if (problem.kind !== 'syntax') return undefined;
   const before = xml.slice(0, problem.start);
-  if (!/<\/jmeterTestPlan\s*>/.test(before) || xml.includes('</jmeterTestPlan', problem.start)) return undefined;
-  const result = `${before.trimEnd()}${xml.includes('\r\n') ? '\r\n' : '\n'}`;
+  if (problem.message.endsWith(OUTSIDE_PLAN)) {
+    if (!/<\/jmeterTestPlan\s*>/.test(before) || xml.includes('</jmeterTestPlan', problem.start)) return undefined;
+    const result = `${before.trimEnd()}${xml.includes('\r\n') ? '\r\n' : '\n'}`;
+    return findSyntaxProblem(result) ? undefined : result;
+  }
+  const tag = /^<\/?([\w.:-]+)\s*>$/.exec(xml.slice(problem.start, problem.end))?.[1];
+  if (!tag || xml.split(tag).length !== 2) return undefined;
+  const lineStart = before.lastIndexOf('\n') + 1;
+  const after = /^[ \t]*(?:\r?\n)/.exec(xml.slice(problem.end))?.[0];
+  const ownLine = after !== undefined && before.slice(lineStart).trim() === '';
+  const result = ownLine ? xml.slice(0, lineStart) + xml.slice(problem.end + after.length) : withoutProblem(xml, problem);
   return findSyntaxProblem(result) ? undefined : result;
 }
 
@@ -185,11 +197,12 @@ export function describeProblem(xml: string, problem: JmxProblem, rejected?: str
   const line = xml.slice(0, problem.start).split('\n').length;
   const text = xml.slice(problem.start, Math.min(problem.end, problem.start + 300));
   const outside = problem.message.endsWith(OUTSIDE_PLAN);
+  const isRemovable = problem.kind === 'syntax' && !findSyntaxProblem(withoutProblem(xml, problem));
   const advice = outside
     ? 'The plan is everything from <jmeterTestPlan> to </jmeterTestPlan>. Delete whatever is outside it, except the XML declaration.'
     : problem.kind === 'syntax'
-      ? 'Correct every XML error in the excerpt. Restore a missing or mistyped tag. If a tag or text is stray and is ' +
-        'not part of a JMeter plan, delete it instead of closing it or turning it into a comment.'
+      ? 'Correct every XML error in the excerpt, by restoring the missing or mistyped tag.' +
+        (isRemovable ? ' Deleting only the text named above also makes the whole file valid XML, so do that if it is stray.' : '')
       : 'Replace the value with a sensible valid one.';
   return [`${problem.message} It is on line ${line} of the file: ${text}`, advice, ...(rejected ? [`An earlier attempt failed: ${rejected}`] : [])].join(
     '\n',

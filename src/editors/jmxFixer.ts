@@ -7,7 +7,7 @@ import {
   excerptRange,
   findJmxProblems,
   maskSecrets,
-  removeTrailingText,
+  fixLocally,
   UnusableFixError,
   type JmxProblem,
 } from './jmxProblems';
@@ -157,8 +157,8 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
   }
 
   private async requestFix(uri: vscode.Uri, original: string, problem: JmxProblem): Promise<string> {
-    const trimmed = removeTrailingText(original, problem);
-    if (trimmed !== undefined) return trimmed;
+    const local = fixLocally(original, problem);
+    if (local !== undefined) return local;
     const range = excerptRange(original, problem);
     const masked = maskSecrets(original.slice(range.start, range.end));
     const client = await this.getClient();
@@ -173,7 +173,7 @@ export class JmxFixer implements vscode.CodeActionProvider, vscode.TextDocumentC
         if (message.startsWith('Not found: POST')) {
           throw new Error('This Feather Wand plugin version cannot repair JMX text. Update the plugin and try again.');
         }
-        const unusable = err instanceof UnusableFixError || /did not return a fix: [\s\S]*```/.test(message);
+        const unusable = err instanceof UnusableFixError || /did not return a (?:usable fix|fix: [\s\S]*FIND)/.test(message);
         if (!unusable || attempt === MAX_ATTEMPTS) throw err;
         rejected = message;
       }
