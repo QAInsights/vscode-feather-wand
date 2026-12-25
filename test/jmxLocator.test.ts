@@ -46,6 +46,7 @@ describe('hasBalancedTags', () => {
   it('accepts a complete plan', () => {
     expect(hasBalancedTags(xml)).toBe(true);
     expect(hasBalancedTags(`${xml}\n<!-- note -->\n`)).toBe(true);
+    expect(hasBalancedTags(xml.replace('<jmeterTestPlan', '<!DOCTYPE jmeterTestPlan>\n<jmeterTestPlan'))).toBe(true);
   });
 
   it.each([
