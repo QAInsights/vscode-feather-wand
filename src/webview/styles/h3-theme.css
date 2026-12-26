@@ -2015,7 +2015,6 @@ textarea.fw-input {
   left: 0;
   right: 0;
   color: var(--fw-fg-muted);
-  opacity: 0.65;
   pointer-events: none;
   overflow: hidden;
   text-overflow: ellipsis;
