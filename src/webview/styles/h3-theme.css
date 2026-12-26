@@ -40,7 +40,8 @@
   --fw-shadow-sm: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
   --fw-shadow-md: 0 8px 24px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.44));
   --fw-font: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
-  --fw-mono: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  /* The fallbacks follow the editor font, which may be one that is not installed. */
+  --fw-mono: var(--vscode-editor-font-family, ui-monospace), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --fw-text-sm: 12px;
   --fw-text-md: 13px;
   --fw-text-lg: 15px;

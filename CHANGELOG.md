@@ -10,6 +10,10 @@
 
 - **Edit** and **Copy** on your own messages. Edit puts the message back in the message box.
 
+### Fixed
+
+- Code in chat replies uses a monospace font even when the font set for the editor is not installed.
+
 ## 0.2.0
 
 ### Added
