@@ -35,35 +35,71 @@ const CodeBlock: React.FC<{ language: string; code: string; onCopy: (text: strin
   );
 };
 
+const INLINE_TOKEN = new RegExp(
+  [
+    '`[^`]+`',
+    String.raw`\[[^\]]+\]\(\s*https?:\/\/(?:[^\s()]|\([^\s()]*\))+\s*\)`,
+    String.raw`(?<![\p{L}\p{N}_@])https?:\/\/[^\s<>"'\x60]+`,
+    String.raw`\*\*[^*]+\*\*`,
+    String.raw`\*[^*\n]+\*`,
+  ].join('|'),
+  'giu',
+);
+
+/** Drops the sentence punctuation and closing brackets that follow a URL in running text. */
+function trimBareUrl(url: string): string {
+  let end = url.length;
+  while (end > 0) {
+    const last = url[end - 1];
+    const open = last === ')' ? '(' : last === ']' ? '[' : '';
+    const body = url.slice(0, end);
+    if (open ? body.split(last).length > body.split(open).length : '.,;:!?*'.includes(last)) end--;
+    else break;
+  }
+  return url.slice(0, end);
+}
+
+/** JMeter variables such as https://${host} are not addresses a browser can open. */
+function isOpenableUrl(url: string): boolean {
+  return !url.includes('${') && URL.canParse(url);
+}
+
 function renderInline(input: string, keyPrefix: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
-  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
   let lastIndex = 0;
   let idx = 0;
-  let match: RegExpExecArray | null;
 
-  while ((match = pattern.exec(input)) !== null) {
-    if (match.index > lastIndex) {
-      nodes.push(input.slice(lastIndex, match.index));
-    }
-    const token = match[0];
-    if (token.startsWith('`') && token.endsWith('`')) {
-      nodes.push(
-        <code key={`${keyPrefix}-c-${idx++}`} className="fw-inline-code">
+  for (const match of input.matchAll(INLINE_TOKEN)) {
+    let token = match[0];
+    const key = `${keyPrefix}-${idx++}`;
+    let node: React.ReactNode;
+    if (token.startsWith('`')) {
+      node = (
+        <code key={key} className="fw-inline-code">
           {token.slice(1, -1)}
-        </code>,
+        </code>
       );
-    } else if (token.startsWith('**') && token.endsWith('**')) {
-      nodes.push(<strong key={`${keyPrefix}-b-${idx++}`}>{token.slice(2, -2)}</strong>);
-    } else if (token.startsWith('*') && token.endsWith('*')) {
-      nodes.push(<em key={`${keyPrefix}-i-${idx++}`}>{token.slice(1, -1)}</em>);
+    } else if (token.startsWith('**')) {
+      node = <strong key={key}>{renderInline(token.slice(2, -2), key)}</strong>;
+    } else if (token.startsWith('*')) {
+      node = <em key={key}>{renderInline(token.slice(1, -1), key)}</em>;
+    } else {
+      const labelEnd = token.startsWith('[') ? token.indexOf('](') : -1;
+      if (labelEnd < 0) token = trimBareUrl(token);
+      const url = labelEnd < 0 ? token : token.slice(labelEnd + 2, -1).trim();
+      if (!isOpenableUrl(url)) continue;
+      node = (
+        <a key={key} href={url} title={url}>
+          {labelEnd < 0 ? url : token.slice(1, labelEnd).replace(/[`*]/g, '')}
+        </a>
+      );
     }
+    if (match.index > lastIndex) nodes.push(input.slice(lastIndex, match.index));
+    nodes.push(node);
     lastIndex = match.index + token.length;
   }
 
-  if (lastIndex < input.length) {
-    nodes.push(input.slice(lastIndex));
-  }
+  if (lastIndex < input.length) nodes.push(input.slice(lastIndex));
   return nodes;
 }
 
@@ -243,7 +279,7 @@ export function parseMarkdownBlocks(text: string): MarkdownBlock[] {
 
 /**
  * Lightweight, CSP-safe React Markdown renderer (no dangerouslySetInnerHTML).
- * Supports fenced code blocks, inline code, bold/italic, headings, lists,
+ * Supports fenced code blocks, inline code, links, bold/italic, headings, lists,
  * blockquotes, and GFM tables.
  */
 export const MarkdownView: React.FC<MarkdownViewProps> = ({ text, onCopy }) => {

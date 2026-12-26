@@ -63,7 +63,7 @@ const CardBody: React.FC<{
         <>
           <div className="fw-peek-request">
             {card.method && (
-              <span className={`fw-badge fw-tabular ${METHOD_TONES[card.method.toUpperCase()] ?? ''}`}>
+              <span className={`fw-badge fw-mono ${METHOD_TONES[card.method.toUpperCase()] ?? ''}`}>
                 {card.method}
               </span>
             )}
@@ -101,7 +101,7 @@ const CardBody: React.FC<{
       return (
         <div className="fw-peek-pills">
           {card.names.map((name) => (
-            <span key={name} className="fw-badge fw-badge-info fw-tabular">{`\${${name}}`}</span>
+            <span key={name} className="fw-badge fw-badge-info fw-mono">{`\${${name}}`}</span>
           ))}
         </div>
       );
@@ -210,7 +210,7 @@ export const PlanPeekInspector: React.FC<PlanPeekInspectorProps> = ({
             <div className="fw-peek-card-head">
               <h4>{card.title}</h4>
               {card.kind === 'code' && card.language && (
-                <span className="fw-badge fw-tabular">{card.language}</span>
+                <span className="fw-badge fw-mono">{card.language}</span>
               )}
               {card.kind !== 'notice' && (
                 <CopyButton label={`Copy ${card.title}`} text={cardText(card)} onCopy={onCopy} />
