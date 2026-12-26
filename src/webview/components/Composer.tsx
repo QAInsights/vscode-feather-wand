@@ -35,7 +35,7 @@ interface ComposerProps {
   suggestion: string;
   onDraftEmptyChange?: (empty: boolean) => void;
   /** Text to add to the draft; `inline` keeps it on the current line and focuses the composer. */
-  externalDraft?: { id: number; text: string; inline?: boolean } | null;
+  externalDraft?: { id: number; text: string; inline?: boolean; focus?: boolean } | null;
   height: number | null;
   onHeightChange: (height: number | null) => void;
   queuedMessage?: QueuedMessage | null;
@@ -161,7 +161,7 @@ export const Composer: React.FC<ComposerProps> = ({
         : externalDraft.text;
       setText(nextText);
       setCaret(nextText.length);
-      if (externalDraft.inline) {
+      if (externalDraft.inline || externalDraft.focus) {
         window.requestAnimationFrame(() => {
           textareaRef.current?.focus();
           textareaRef.current?.setSelectionRange(nextText.length, nextText.length);

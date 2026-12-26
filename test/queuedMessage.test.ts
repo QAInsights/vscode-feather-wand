@@ -4,6 +4,7 @@ import { appendQueuedMessage, type QueuedMessage } from '../src/webview/lib/queu
 const first: QueuedMessage = {
   text: 'first',
   expanded: 'first expanded',
+  mentions: [{ token: '@[Login]', id: 'a', type: 'HTTP Request' }],
   mode: 'chat',
   reviewMode: 'review',
   model: 'model-one',
@@ -14,6 +15,7 @@ describe('appendQueuedMessage', () => {
     const second: QueuedMessage = {
       text: ' second ',
       expanded: 'second expanded',
+      mentions: [{ token: '@[Login]', id: 'b', type: 'HTTP Request' }],
       mode: 'agent',
       reviewMode: 'full-auto',
       model: 'model-two',
@@ -24,6 +26,7 @@ describe('appendQueuedMessage', () => {
       ...first,
       text: 'first\n\nsecond',
       expanded: 'first expanded\n\nsecond expanded',
+      mentions: [...first.mentions, ...second.mentions],
     });
   });
 

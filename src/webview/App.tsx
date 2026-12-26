@@ -7,6 +7,7 @@ import type {
   ElementDetails,
   FeatherWandSettings,
   LoadedSession,
+  ModelInfo,
   ModelsResponse,
   PlanNode,
   PlanSearchResult,
@@ -56,6 +57,7 @@ import { connectionStatus, startupView, type Connection, type StartupAction } fr
 import { useElapsed } from './lib/useElapsed';
 import { appendQueuedMessage, type QueuedMessage } from './lib/queuedMessage';
 import { panesForBreakpoint, togglePane } from './lib/responsivePanes';
+import { replySource } from './lib/messageMeta';
 import { splitNextSuggestions } from './lib/transcript';
 import { buildElementNames } from './lib/toolLabels';
 import { preflightSeverityLabel, preflightSummaryLabel } from './lib/preflight';
@@ -68,7 +70,10 @@ import type {
 } from './webviewTypes';
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'> & { isFix?: boolean };
+type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'> & {
+  mentions?: ElementMention[];
+  isFix?: boolean;
+};
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -146,6 +151,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     id: number;
     text: string;
     inline?: boolean;
+    focus?: boolean;
   } | null>(null);
   const mentionsRef = useRef<ElementMention[]>([]);
   const [composerEmpty, setComposerEmpty] = useState(true);
@@ -332,6 +338,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
   selectedModelIdRef.current = selectedModelId;
   const queuedMessageRef = useRef<QueuedMessage | null>(queuedMessage);
   queuedMessageRef.current = queuedMessage;
+  const modelsRef = useRef<ModelInfo[]>([]);
+  modelsRef.current = modelsResponse?.models ?? [];
   const sendPreparedRef = useRef<(text: string, expanded: string, options: PreparedMessageOptions) => void>(
     () => undefined,
   );
@@ -385,6 +393,8 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           role: 'assistant',
           turnId,
           text: '',
+          createdAt: Date.now(),
+          source: replySource(selectedModelIdRef.current, modelsRef.current, modeRef.current),
           streaming: true,
         };
         return [...prev, updater(created)];
@@ -406,6 +416,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (!message || (statusRef.current === 'starting' && !isEdit)) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
+    mentionsRef.current.push(...message.mentions);
     setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
   }, []);
 
@@ -562,7 +573,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
           } else {
             setEntries((prev) => [
               ...prev,
-              { id: uid(), role: 'assistant', text: '', smokeRun: run, streaming: false },
+              { id: uid(), role: 'assistant', text: '', createdAt: Date.now(), smokeRun: run, streaming: false },
             ]);
           }
           break;
@@ -769,6 +780,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
               return {
                 id: uid(),
                 role: t.role,
+                createdAt: t.timestamp || undefined,
                 text: parsed?.text ?? t.text,
                 ...(parsed && parsed.suggestions.length > 0 ? { suggestions: parsed.suggestions } : {}),
                 streaming: false,
@@ -804,6 +816,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                 id: uid(),
                 role: 'assistant',
                 text: `Smoke test completed: **${result.passed}/${result.totalSamples}** passed in ${result.elapsedMs} ms.`,
+                createdAt: Date.now(),
                 streaming: false,
               },
             ]);
@@ -912,7 +925,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     return unsubscribe;
   }, [activeBridge, flushQueuedMessage, handleSse, openSettings, post, restoreQueuedMessage, setElapsed]);
 
-  const expandMessage = useCallback((text: string) => {
+  const expandMessage = useCallback((text: string, mentions: ElementMention[]) => {
     let expanded = text;
     if (text.includes('@this') && elementDetailsRef.current) {
       const el = elementDetailsRef.current;
@@ -921,7 +934,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (text.includes('@testplan') && planRef.current) {
       expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
     }
-    for (const { token, id, type } of mentionedElements(text, mentionsRef.current)) {
+    for (const { token, id, type } of mentionedElements(text, mentions)) {
       expanded = `${expanded}\n\n[Mentioned element: ${token.slice(2, -1)} (${type}), id=${id}]`;
     }
     return expanded;
@@ -936,10 +949,12 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     (text: string, expanded: string, options: PreparedMessageOptions) => {
       if (!text.trim()) return;
       const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
+      const createdAt = Date.now();
+      const source = replySource(options.model, modelsRef.current, options.mode);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text, ...(options.isFix ? { fixPrompt: expanded } : {}) },
-        { id: uid(), role: 'assistant', text: '', streaming: true },
+        { id: uid(), role: 'user', text, createdAt, mentions: options.mentions, ...(options.isFix ? { fixPrompt: expanded } : {}) },
+        { id: uid(), role: 'assistant', text: '', createdAt, source, streaming: true },
       ]);
       if (!options.isFix) setAttachments([]);
       setBusy(true);
@@ -972,7 +987,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     (rawMessage: string) => {
       const text = rawMessage.trim();
       if (!text) return;
-      sendPrepared(text, expandMessage(text), {
+      const mentions = mentionedElements(text, mentionsRef.current);
+      sendPrepared(text, expandMessage(text, mentions), {
+        mentions,
         mode: modeRef.current,
         reviewMode: reviewModeRef.current,
         model: selectedModelIdRef.current,
@@ -992,9 +1009,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     }
     const text = message.trim();
     if (!text) return;
+    const mentions = mentionedElements(text, mentionsRef.current);
     const next = appendQueuedMessage(queuedMessageRef.current, {
       text,
-      expanded: expandMessage(text),
+      expanded: expandMessage(text, mentions),
+      mentions,
       mode: modeRef.current,
       reviewMode: reviewModeRef.current,
       model: selectedModelIdRef.current,
@@ -1009,7 +1028,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     queuedMessageRef.current = null;
     setQueuedMessage(null);
     // Queued before the models and plan were known. The mode is the one shown when it was written.
-    sendPrepared(message.text, expandMessage(message.text), { ...message, model: selectedModelIdRef.current });
+    sendPrepared(message.text, expandMessage(message.text, message.mentions), { ...message, model: selectedModelIdRef.current });
   }, [status, busy, expandMessage, sendPrepared]);
 
   const handleRetry = (assistantIndex: number) => {
@@ -1452,6 +1471,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   onUndoReview={handleUndoReview}
                   onAnswerQuestion={handleAnswerQuestion}
                   onDecideConfirm={handleDecideConfirm}
+                  onEdit={({ text, mentions = [] }) => {
+                    mentionsRef.current.push(...mentions);
+                    setExternalDraft({ id: Date.now(), text, focus: true });
+                  }}
                   onSaveAsPrompt={(text) => {
                     const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
                     openSettings('prompts', { promptDraft: { name: firstLine, body: text } });

@@ -1,3 +1,4 @@
+import type { ElementMention } from './lib/planPeek';
 import type {
   ConfirmRequest,
   QuestionRequest,
@@ -35,6 +36,11 @@ export interface TranscriptEntry {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  createdAt?: number;
+  /** Model and mode that produced a reply. Unknown for replies loaded from history. */
+  source?: string;
+  /** Elements the message refers to, so an edited copy still means the same ones. */
+  mentions?: ElementMention[];
   /** What was sent for a Fix with AI request, when it differs from the shown text. */
   fixPrompt?: string;
   turnId?: string;

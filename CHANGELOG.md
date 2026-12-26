@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Chat messages look like the JMeter plugin's: your messages are rounded bubbles on the right, and each message shows who sent it and when. New replies also show the model and mode.
+
+### Added
+
+- **Edit** and **Copy** on your own messages. Edit puts the message back in the message box.
+
+### Fixed
+
+- Code in chat replies, and numbers in the model list, use a monospace font even when the font set for the editor is not installed.
+
 ## 0.2.0
 
 ### Added
