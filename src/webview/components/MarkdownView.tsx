@@ -38,7 +38,7 @@ const CodeBlock: React.FC<{ language: string; code: string; onCopy: (text: strin
 const INLINE_TOKEN = new RegExp(
   [
     '`[^`]+`',
-    String.raw`\[[^\]]+\]\(\s*https?:\/\/(?:[^\s()]|\([^\s()]*\))+\s*\)`,
+    String.raw`\[(?<label>[^\]]+)\]\(\s*(?<url>https?:\/\/(?:[^\s()\\]|\\[()]|\\(?![()])|\([^\s()]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`,
     String.raw`(?<![\p{L}\p{N}_@])https?:\/\/[^\s<>"'\x60]+`,
     String.raw`\*\*[^*]+\*\*`,
     String.raw`\*[^*\n]+\*`,
@@ -84,13 +84,13 @@ function renderInline(input: string, keyPrefix: string): React.ReactNode[] {
     } else if (token.startsWith('*')) {
       node = <em key={key}>{renderInline(token.slice(1, -1), key)}</em>;
     } else {
-      const labelEnd = token.startsWith('[') ? token.indexOf('](') : -1;
-      if (labelEnd < 0) token = trimBareUrl(token);
-      const url = labelEnd < 0 ? token : token.slice(labelEnd + 2, -1).trim();
+      const label = match.groups?.label;
+      if (!label) token = trimBareUrl(token);
+      const url = match.groups?.url?.replace(/\\([()])/g, '$1') ?? token;
       if (!isOpenableUrl(url)) continue;
       node = (
         <a key={key} href={url} title={url}>
-          {labelEnd < 0 ? url : token.slice(1, labelEnd).replace(/[`*]/g, '')}
+          {label ? label.replace(/[`*]/g, '') : url}
         </a>
       );
     }

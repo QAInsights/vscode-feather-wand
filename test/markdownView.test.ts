@@ -51,6 +51,13 @@ describe('MarkdownView links', () => {
     expect(render('[a](https://x.test/A_(b))')).toContain(link('https://x.test/A_(b)', 'a'));
   });
 
+  it('accepts link titles and escaped parentheses', () => {
+    expect(render('[docs](https://x.test/a "The docs")')).toBe(
+      `<div class="fw-md"><p>${link('https://x.test/a', 'docs')}</p></div>`,
+    );
+    expect(render('[a](https://x.test/A_\\(b\\))')).toContain(link('https://x.test/A_(b)', 'a'));
+  });
+
   it('links bare URLs without the punctuation around them', () => {
     expect(render('Open https://x.test/a_(b), then (https://x.test/c).')).toContain(
       `Open ${link('https://x.test/a_(b)')}, then (${link('https://x.test/c')}).`,
