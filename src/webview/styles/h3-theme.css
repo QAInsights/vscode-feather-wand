@@ -146,8 +146,16 @@ select:focus-visible,
 }
 
 .fw-tabular {
-  font-family: var(--fw-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.fw-mono {
+  font-family: var(--fw-mono);
+}
+
+::placeholder {
+  color: var(--fw-fg-muted);
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -994,7 +1002,7 @@ textarea.fw-input {
 
 .fw-startup h2 {
   margin: 0;
-  font-size: var(--fw-text-base, 13px);
+  font-size: var(--fw-text-md);
   font-weight: 600;
 }
 
@@ -1166,11 +1174,6 @@ textarea.fw-input {
   display: flex;
   align-items: center;
   gap: 4px;
-  opacity: 0.78;
-}
-
-.fw-msg-actions:hover {
-  opacity: 1;
 }
 
 .fw-msg-user-wrap {
@@ -1293,9 +1296,17 @@ textarea.fw-input {
 .fw-md code.fw-inline-code {
   padding: 1px 5px;
   border-radius: 4px;
-  background: var(--fw-code-bg);
+  /* Themes pair these two, so using only one can make the text unreadable. */
+  background: var(--vscode-textPreformat-background, var(--fw-code-bg));
+  color: var(--vscode-textPreformat-foreground, var(--fw-fg));
   font-family: var(--fw-mono);
   font-size: var(--fw-text-sm);
+}
+
+.fw-md a {
+  color: var(--fw-link);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 
 .fw-code-block {
@@ -1314,7 +1325,7 @@ textarea.fw-input {
   border-bottom: 1px solid var(--fw-border);
   font-size: var(--fw-text-sm);
   color: var(--fw-fg-muted);
-  background: rgba(0, 0, 0, 0.14);
+  background: rgba(0, 0, 0, 0.08);
 }
 
 .fw-code-block pre {
@@ -1324,6 +1335,13 @@ textarea.fw-input {
   font-family: var(--fw-mono);
   font-size: var(--fw-text-sm);
   line-height: 1.45;
+}
+
+.fw-code-block pre code {
+  padding: 0;
+  background: transparent;
+  color: var(--fw-fg);
+  font-family: inherit;
 }
 
 .fw-md table {
@@ -1583,6 +1601,7 @@ textarea.fw-input {
 }
 
 .fw-workload-command {
+  flex-shrink: 0;
   margin: 0;
 }
 
@@ -1996,7 +2015,6 @@ textarea.fw-input {
   left: 0;
   right: 0;
   color: var(--fw-fg-muted);
-  opacity: 0.65;
   pointer-events: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2389,8 +2407,15 @@ textarea.fw-input {
 }
 
 .fw-tree-row.disabled {
-  opacity: 0.52;
   text-decoration: line-through;
+}
+
+.fw-tree-row.disabled:not(.selected) {
+  color: var(--fw-fg-muted);
+}
+
+.fw-tree-row.disabled svg {
+  opacity: 0.52;
 }
 
 .fw-tree-change {
@@ -2818,12 +2843,13 @@ body.vscode-high-contrast .fw-tree-row.is-agent-active {
   gap: 10px;
 }
 
-.fw-record-host-filter {
+.fw-field.fw-record-host-filter {
   flex-direction: row;
   align-items: center;
-  align-self: end;
+  align-self: start;
   gap: 8px;
-  padding-bottom: 6px;
+  min-height: 28px;
+  margin-top: 22px;
 }
 
 .fw-record-host-filter.is-disabled {
@@ -2927,9 +2953,19 @@ body.vscode-high-contrast .fw-tree-row.is-agent-active {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px 14px;
   border-top: 1px solid var(--fw-border);
+}
+
+.fw-modal-footer > span {
+  flex: 1 1 240px;
+}
+
+.fw-modal-footer > .fw-header-group {
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 /* Settings page */

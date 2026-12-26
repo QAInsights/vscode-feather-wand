@@ -12,7 +12,12 @@
 
 ### Fixed
 
-- Code in chat replies, and numbers in the model list, use a monospace font even when the font set for the editor is not installed.
+- Code in chat replies uses a monospace font even when the font set for the editor is not installed.
+- Links in chat replies are clickable instead of showing as `[text](url)`.
+- Inline code in chat replies is readable in the High Contrast Light theme.
+- In a narrow panel, the Workload designer shows the JMeter command and the Correlation finder shows its **Correlate** button.
+- Commands, variables, tool names and proxy addresses use a monospace font. Counts and prices use the normal one.
+- Hint text, message actions and disabled test plan elements are easier to read.
 
 ## 0.2.0
 
