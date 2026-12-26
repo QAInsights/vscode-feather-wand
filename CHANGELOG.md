@@ -12,7 +12,7 @@
 
 ### Fixed
 
-- Code in chat replies uses a monospace font even when the font set for the editor is not installed.
+- Code in chat replies, and numbers in the model list, use a monospace font even when the font set for the editor is not installed.
 
 ## 0.2.0
 

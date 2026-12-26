@@ -70,7 +70,10 @@ import type {
 } from './webviewTypes';
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'> & { isFix?: boolean };
+type PreparedMessageOptions = Pick<QueuedMessage, 'mode' | 'reviewMode' | 'model'> & {
+  mentions?: ElementMention[];
+  isFix?: boolean;
+};
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
@@ -413,6 +416,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (!message || (statusRef.current === 'starting' && !isEdit)) return;
     queuedMessageRef.current = null;
     setQueuedMessage(null);
+    mentionsRef.current.push(...message.mentions);
     setRestoreDraft({ text: message.text, nonce: ++restoreDraftNonceRef.current });
   }, []);
 
@@ -921,7 +925,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     return unsubscribe;
   }, [activeBridge, flushQueuedMessage, handleSse, openSettings, post, restoreQueuedMessage, setElapsed]);
 
-  const expandMessage = useCallback((text: string) => {
+  const expandMessage = useCallback((text: string, mentions: ElementMention[]) => {
     let expanded = text;
     if (text.includes('@this') && elementDetailsRef.current) {
       const el = elementDetailsRef.current;
@@ -930,7 +934,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     if (text.includes('@testplan') && planRef.current) {
       expanded = `${expanded}\n\n[Active test plan: ${planRef.current.planName} (${planRef.current.planPath ?? 'unsaved'})]`;
     }
-    for (const { token, id, type } of mentionedElements(text, mentionsRef.current)) {
+    for (const { token, id, type } of mentionedElements(text, mentions)) {
       expanded = `${expanded}\n\n[Mentioned element: ${token.slice(2, -1)} (${type}), id=${id}]`;
     }
     return expanded;
@@ -946,11 +950,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
       if (!text.trim()) return;
       const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
       const createdAt = Date.now();
-      const mentions = mentionedElements(text, mentionsRef.current);
       const source = replySource(options.model, modelsRef.current, options.mode);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text, createdAt, mentions, ...(options.isFix ? { fixPrompt: expanded } : {}) },
+        { id: uid(), role: 'user', text, createdAt, mentions: options.mentions, ...(options.isFix ? { fixPrompt: expanded } : {}) },
         { id: uid(), role: 'assistant', text: '', createdAt, source, streaming: true },
       ]);
       if (!options.isFix) setAttachments([]);
@@ -984,7 +987,9 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     (rawMessage: string) => {
       const text = rawMessage.trim();
       if (!text) return;
-      sendPrepared(text, expandMessage(text), {
+      const mentions = mentionedElements(text, mentionsRef.current);
+      sendPrepared(text, expandMessage(text, mentions), {
+        mentions,
         mode: modeRef.current,
         reviewMode: reviewModeRef.current,
         model: selectedModelIdRef.current,
@@ -1004,9 +1009,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     }
     const text = message.trim();
     if (!text) return;
+    const mentions = mentionedElements(text, mentionsRef.current);
     const next = appendQueuedMessage(queuedMessageRef.current, {
       text,
-      expanded: expandMessage(text),
+      expanded: expandMessage(text, mentions),
+      mentions,
       mode: modeRef.current,
       reviewMode: reviewModeRef.current,
       model: selectedModelIdRef.current,
@@ -1021,7 +1028,7 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
     queuedMessageRef.current = null;
     setQueuedMessage(null);
     // Queued before the models and plan were known. The mode is the one shown when it was written.
-    sendPrepared(message.text, expandMessage(message.text), { ...message, model: selectedModelIdRef.current });
+    sendPrepared(message.text, expandMessage(message.text, message.mentions), { ...message, model: selectedModelIdRef.current });
   }, [status, busy, expandMessage, sendPrepared]);
 
   const handleRetry = (assistantIndex: number) => {
