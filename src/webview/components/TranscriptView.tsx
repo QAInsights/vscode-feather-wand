@@ -52,7 +52,7 @@ interface TranscriptViewProps {
     cancelled: boolean,
   ) => void;
   onDecideConfirm: (confirmId: string, allow: boolean) => void;
-  onEdit: (text: string) => void;
+  onEdit: (entry: TranscriptEntry) => void;
   onSaveAsPrompt?: (text: string) => void;
 }
 
@@ -536,7 +536,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({
                     type="button"
                     className="fw-btn fw-btn-ghost fw-btn-sm"
                     title="Load this prompt back into the message box"
-                    onClick={() => onEdit(entry.text)}
+                    onClick={() => onEdit(entry)}
                   >
                     <EditIcon size={12} />
                     <span>Edit</span>

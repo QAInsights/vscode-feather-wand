@@ -946,10 +946,11 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
       if (!text.trim()) return;
       const attachmentIds = options.isFix ? [] : attachments.map((a) => a.id);
       const createdAt = Date.now();
+      const mentions = mentionedElements(text, mentionsRef.current);
       const source = replySource(options.model, modelsRef.current, options.mode);
       setEntries((prev) => [
         ...prev,
-        { id: uid(), role: 'user', text, createdAt, ...(options.isFix ? { fixPrompt: expanded } : {}) },
+        { id: uid(), role: 'user', text, createdAt, mentions, ...(options.isFix ? { fixPrompt: expanded } : {}) },
         { id: uid(), role: 'assistant', text: '', createdAt, source, streaming: true },
       ]);
       if (!options.isFix) setAttachments([]);
@@ -1463,7 +1464,10 @@ export const App: React.FC<AppProps> = ({ bridge }) => {
                   onUndoReview={handleUndoReview}
                   onAnswerQuestion={handleAnswerQuestion}
                   onDecideConfirm={handleDecideConfirm}
-                  onEdit={(text) => setExternalDraft({ id: Date.now(), text, focus: true })}
+                  onEdit={({ text, mentions = [] }) => {
+                    mentionsRef.current.push(...mentions);
+                    setExternalDraft({ id: Date.now(), text, focus: true });
+                  }}
                   onSaveAsPrompt={(text) => {
                     const firstLine = text.split('\n')[0].trim().slice(0, 40) || 'Saved prompt';
                     openSettings('prompts', { promptDraft: { name: firstLine, body: text } });
