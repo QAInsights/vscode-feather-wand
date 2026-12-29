@@ -69,4 +69,4 @@ jobs:
           path: .
 
       - name: Publish to Open VSX with trusted publishing
-        run: npx ovsx publish ./*.vsix --trusted-publishing
+        run: npx --yes --ignore-scripts ovsx@1.5.0 publish ./*.vsix --trusted-publishing
