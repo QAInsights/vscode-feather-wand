@@ -48,3 +48,25 @@ jobs:
         with:
           files: "*.vsix"
           generate_release_notes: true
+
+  publish-open-vsx:
+    name: Publish to Open VSX
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment: publish
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download VSIX artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: .
+
+      - name: Publish to Open VSX with trusted publishing
+        run: npx --yes --ignore-scripts ovsx@1.5.0 publish ./*.vsix --trusted-publishing
